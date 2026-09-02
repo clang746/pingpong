@@ -472,6 +472,56 @@ def ball_flight_rate(path, t0, t1, max_frames=600):
     return n_ev / max(len(per_frame) / fps, 1e-6)
 
 
+# --- 判据之五:整片常驻讲解字幕 -------------------------------------------
+# 讲解片每帧底部都压着整行讲解字幕("So remember, against backspin..."、
+# "Let me demonstrate: get down, drive up")。好素材也偶有字幕
+# ("EXERCISE #2"、"WHOOPS!"、片尾赞助),但那是**偶发**,不是每帧都有。
+#
+# 量「底部 22% 条带里 Canny 边缘密度 > 0.06 的帧占比」。回归集 11 个样本:
+#
+#     好素材    5% 10% 20% 25%
+#     坏素材   10% 10% 15% 20% 45% 65% 95%
+#
+# 门槛 40%:抓住 3 个讲解片(45%/65%/95%),误杀 0 个好素材(最高 25%)。
+# 其中 65% 那个就是本来漏网 234 秒的 rLrnvlDBmTs。
+#
+# **余量不厚,而且好样本只有 4 个** —— 所以:
+#   1. 只在 strict(网上爬的素材)模式下用;
+#   2. **用户上传绝不用** —— 用户的视频完全可能自带字幕,
+#      而他的素材丢错了找不回来。
+SUBTITLE_FRAME_RATE_MAX = 0.40
+_SUB_BAND = 0.78      # 从画面高度的这个比例往下算"底部条带"
+_SUB_EDGE_MIN = 0.06  # 条带里 Canny 边缘密度超过这个值算"这一帧有字幕"
+
+
+def subtitle_rate(path, n=20):
+    """→ 有常驻字幕的帧占比。读不出返回 0.0(不误杀)。"""
+    cap = open_video(path)
+    if not cap.isOpened():
+        return 0.0
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    if total <= 0:
+        cap.release()
+        return 0.0
+    idx = np.linspace(0, max(0, total - 2), n).astype(int)
+    hits = []
+    for i in idx:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
+        ok, fr = cap.read()
+        if not ok:
+            continue
+        h, w = fr.shape[:2]
+        if w > 640:
+            fr = cv2.resize(fr, (640, int(h * 640 / w)))
+            h, w = fr.shape[:2]
+        g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
+        band = g[int(h * _SUB_BAND):, :]
+        dens = float(cv2.Canny(band, 80, 200).mean()) / 255.0
+        hits.append(1.0 if dens > _SUB_EDGE_MIN else 0.0)
+    cap.release()
+    return float(np.mean(hits)) if hits else 0.0
+
+
 # --- 判据之四:这片子是不是渲染/动画,不是实拍 -------------------------------
 # 抽查发现的全新失败模式:队列里有一个视频是 **3D 动画** ——
 # 线框网格人物、黑底网格背景,标着 ADVANCED/BEGINNER。
@@ -816,10 +866,16 @@ def condense(path, out_prefix, device="cpu", verbose=True, strict=True):
     但**用户完全可能一个人练球** —— 对发球机、教练在画面外、
     自己架手机拍单人多球。用严格模式会把这些全拒掉。
     """
-    # 先看是不是渲染/动画 —— 整片级判断,一票否决,后面的都不用跑了
+    # 先做整片级的一票否决 —— 便宜(几秒),否掉就不用跑后面上千秒的姿态估计
     rendered, z = looks_rendered(path)
     if rendered:
         return [], "是渲染/动画不是实拍(零梯度像素 %.0f%%)" % (100 * z)
+    if strict:
+        # 常驻讲解字幕。**只在严格模式下用**:用户上传的视频完全可能自带字幕,
+        # 而他的素材丢错了找不回来。
+        sub = subtitle_rate(path)
+        if sub >= SUBTITLE_FRAME_RATE_MAX:
+            return [], "整片压着讲解字幕(%.0f%% 的帧),是教学片不是训练素材" % (100 * sub)
     shots, fps, total = detect_shots(path)
     if not shots:
         return [], "切不出镜头"
