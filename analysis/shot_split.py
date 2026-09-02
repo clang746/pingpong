@@ -369,6 +369,109 @@ def _stats_from_series(d, dt):
             "speed_med": float(np.median(v))}
 
 
+# --- 判据之三点五:看见球在飞 = 肯定有效(充分条件,只加不减) ------------------
+#
+# **这是球判据的正确用法。** 前三版都拿它做**否定**(没球就丢),
+# 每次都被"机位远看不见球"打败 —— 女子多球全片检不到球,
+# 是分辨率的物理限制(球只有两三个像素,小于 8 平方像素的检测门槛),
+# 不是那段没在打。
+#
+# 改成做**肯定**:只要看见球真的飞过一次,这段就一定是有效对打;
+# 检不到球时**什么都不说**,回退到挥拍判据。
+# 这样只会增加召回,绝不会减少。
+#
+# 怎么算"飞":静止杂物(备用球盆、墙上插座)会被三帧差分反复检出但**不动**;
+# 飞行的球在连续几帧里朝一个方向移动。所以要求连上 >=4 帧、
+# 总路径 >=45 像素、且净位移/路径长度 >=0.65(排除原地抖动)。
+#
+# **链长要 >=6 帧。** 第一版取 4,画中画教学片的**动画图形**(滑入的字幕条、
+# 红框、台标)也能连成 4~5 帧的直线,被误当成球 —— 那片子因此从
+# 废弃变成留 125 秒。可视化对比一看就明白:
+#
+#     画中画(误检)   链长全是 4~5 帧,面积 8~91,  亮度 162~199
+#     真对打         链长有 11/23/23 帧,面积 152~434,亮度 210~219
+#
+# 真球飞跨球台要很多帧,动画图形只滑一下。提到 6 帧后误检清零。
+#
+# 13 个片段扫描(事件/秒,链长>=6):
+#     好素材  1.29 1.19 0.00(女子多球) 1.25 1.15 1.11
+#     坏素材  0.00 0.00 0.15 0.05 0.00 0.20 0.95(少儿课站着)
+#
+# 门槛 1.0:**肯定 5/6 好段,误判 0/7 坏段**。
+# 女子多球那个 0.00 是机位太远球只有两三个像素,预期之内 —— 不否定它,
+# 回退挥拍判据。
+# **余量不厚**(好段最低 1.11,坏段最高 0.95),新素材上要复查。
+BALL_FLIGHT_CONFIRM = 1.0
+_FLIGHT_MIN_LEN = 6          # 至少连上几帧
+_FLIGHT_MIN_TRAVEL = 45.0    # 总路径长度(像素,960 宽)
+_FLIGHT_MIN_STRAIGHT = 0.65  # 净位移/路径长度
+_FLIGHT_LINK_GATE = 90.0     # 帧间最大关联距离
+
+
+def ball_flight_rate(path, t0, t1, max_frames=600):
+    """→ 每秒检出多少次"球在飞"。检不到返回 0.0(表示"不知道",不是"没有")。"""
+    import ball_tracker as BT
+    cap = open_video(path)
+    if not cap.isOpened():
+        return 0.0
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    cap.set(cv2.CAP_PROP_POS_FRAMES, int(t0 * fps))
+    n = min(max_frames, int((t1 - t0) * fps))
+    buf, per_frame = [], []
+    for _ in range(max(0, n)):
+        ok, fr = cap.read()
+        if not ok:
+            break
+        g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
+        h, w = g.shape
+        if w > 960:
+            g = cv2.resize(g, (960, int(h * 960 / w)))
+        buf.append(g)
+        if len(buf) > 3:
+            buf.pop(0)
+        if len(buf) == 3:
+            per_frame.append([(c[0], c[1]) for c in
+                              BT.detect_candidates(buf[0], buf[1], buf[2])])
+    cap.release()
+    if len(per_frame) < _FLIGHT_MIN_LEN + 2:
+        return 0.0
+    chains, done = [], []
+    for pts in per_frame:
+        used = [False] * len(pts)
+        alive = []
+        for ch in chains:
+            lx, ly = ch[-1]
+            best, bd = -1, _FLIGHT_LINK_GATE
+            for j, (x, y) in enumerate(pts):
+                if used[j]:
+                    continue
+                d = ((x - lx) ** 2 + (y - ly) ** 2) ** 0.5
+                if d < bd:
+                    best, bd = j, d
+            if best >= 0:
+                used[best] = True
+                ch.append(pts[best])
+                alive.append(ch)
+            else:
+                done.append(ch)
+        for j, pt in enumerate(pts):
+            if not used[j]:
+                alive.append([pt])
+        chains = alive
+    done.extend(chains)
+    n_ev = 0
+    for ch in done:
+        if len(ch) < _FLIGHT_MIN_LEN:
+            continue
+        arr = np.array(ch, dtype=float)
+        path_len = float(np.linalg.norm(np.diff(arr, axis=0), axis=1).sum())
+        net = float(np.linalg.norm(arr[-1] - arr[0]))
+        if (path_len >= _FLIGHT_MIN_TRAVEL
+                and net / max(path_len, 1e-6) >= _FLIGHT_MIN_STRAIGHT):
+            n_ev += 1
+    return n_ev / max(len(per_frame) / fps, 1e-6)
+
+
 # --- 判据之四:这片子是不是渲染/动画,不是实拍 -------------------------------
 # 抽查发现的全新失败模式:队列里有一个视频是 **3D 动画** ——
 # 线框网格人物、黑底网格背景,标着 ADVANCED/BEGINNER。
@@ -679,6 +782,10 @@ def refine_segment(path, a, b, fps, series=None, dt=None, sframes=None):
         st = _stats_from_series(series[sel], dt) if sel.any() else None
         good = (st and st["peaks_per_s"] >= SWING_PEAKS_PER_S
                 and st["speed_med"] >= SWING_SPEED_MIN)
+        if not good:
+            # 挥拍不达标时,看这一窗有没有球在飞 —— 看见就肯定它
+            good = ball_flight_rate(path, t / float(fps),
+                                    t2 / float(fps)) >= BALL_FLIGHT_CONFIRM
         if good:
             # 和上一个通过的窗口相邻就接起来
             if ok_wins and ok_wins[-1][1] == t:
@@ -739,10 +846,16 @@ def condense(path, out_prefix, device="cpu", verbose=True, strict=True):
             continue
         if not long_seg and (st["peaks_per_s"] < SWING_PEAKS_PER_S
                              or st["speed_med"] < SWING_SPEED_MIN):
-            x["keep"] = False
-            x["why"] = ("没有真正击球(每秒 %.2f 板,腕速 %.2f)"
-                        % (x["peaks_per_s"], x["speed_med"]))
-            continue
+            # 挥拍不达标,但**看见球在飞就足以肯定**这段有效。
+            # 只加不减:检不到球时不做任何判断,该丢还是丢。
+            fr_ = ball_flight_rate(path, x["start"] / fps, x["end"] / fps)
+            x["flight"] = fr_
+            if fr_ < BALL_FLIGHT_CONFIRM:
+                x["keep"] = False
+                x["why"] = ("没有真正击球(每秒 %.2f 板,腕速 %.2f,"
+                            "也没看到球在飞 %.2f/秒)"
+                            % (x["peaks_per_s"], x["speed_med"], fr_))
+                continue
         # 球的数值**只记录,不参与丢弃**。理由是实测出来的:
         #
         # 一开始把它当成"必须同时满足"的条件,是在**一个视频上标定**的
