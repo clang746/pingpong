@@ -133,7 +133,23 @@ PERSON_MIN_H = 0.25     # 低于此:人太小,关键点测不准
 # 同样两个人、同样在打,只因为量出来的人高越了线。
 # 讲解片的真正特征是**不挥拍**,那由腕速门槛管(实测 5/5 判对)。
 PERSON_MAX_H = 0.80     # 仅作记录,不参与丢弃
-PERSON_MIN_FRAMES = 0.6  # 至少这么多比例的抽样帧里要有人
+PERSON_MIN_FRAMES = 0.6
+
+# 画面里至少要有第二个人。**纯讲解片是一个人对镜头讲,真对打至少两个人。**
+# 实测 10 个样本(>=2 人的帧占比):
+#
+#     好素材            87% ~ 100%
+#     讲解片 eL0BF7sp2-8   0%      (100% 的帧只有一个人)
+#     讲解片 6z2i0V0n6ow   0%
+#     讲解片 hs6lq7lPPOo   0%
+#     讲解片 rLrnvlDBmTs  83%      <- 这条抓不住,靠腕速判据
+#     画中画 o6RWbZFB0oE  97%      <- 这条抓不住,靠腕速判据
+#
+# 三个纯讲解片 0% vs 好素材 87~100%,完全不重叠。门槛取 30%,离两边都远。
+#
+# **注意方向**:之前试过按"人数上限"过滤(以为好素材人少),结论相反 ——
+# 好素材人**更多**(观众、邻桌、教练),那条会毁掉最好的素材。这里管的是下限。
+TWO_PERSON_MIN_RATE = 0.30  # 至少这么多比例的抽样帧里要有人
 
 
 def _make_model(device="cpu"):
@@ -155,7 +171,7 @@ def _make_model(device="cpu"):
     return BodyWithFeet(mode="lightweight", backend="onnxruntime", device=device)
 
 
-def score_shots(path, shots, per_shot=5, device="cpu"):
+def score_shots(path, shots, per_shot=5, device="cpu", strict=True):
     """给每个镜头打分。→ [{start,end,secs,person_rate,person_h,motion,keep,why}]
 
     用轻量模型只做人体检测,不跑完整姿态 —— 姿态贵得多,
@@ -167,7 +183,7 @@ def score_shots(path, shots, per_shot=5, device="cpu"):
     out = []
     for (a, b) in shots:
         idx = np.linspace(a, max(a, b - 1), per_shot).astype(int)
-        hs, n_ok = [], 0
+        hs, n_ok, n_two = [], 0, 0
         for i in idx:
             cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
             ok, fr = cap.read()
@@ -176,6 +192,14 @@ def score_shots(path, shots, per_shot=5, device="cpu"):
             kp, sc = model(fr)
             if kp is None or len(kp) == 0:
                 continue
+            # 数一下画面里有几个"够大的"人 —— 太小的是背景路人,不算
+            n_big = 0
+            for jj in range(len(kp)):
+                pp = kp[jj][sc[jj] > 0.3]
+                if len(pp) >= 5 and                         (pp[:, 1].max() - pp[:, 1].min()) / fr.shape[0] >= PERSON_MIN_H:
+                    n_big += 1
+            if n_big >= 2:
+                n_two += 1
             # 取置信度最高的那个人
             j = int(np.argmax([np.nanmean(s) for s in sc]))
             pts, ss = kp[j], sc[j]
@@ -185,6 +209,7 @@ def score_shots(path, shots, per_shot=5, device="cpu"):
             n_ok += 1
             hs.append((good[:, 1].max() - good[:, 1].min()) / fr.shape[0])
         rate = n_ok / len(idx)
+        two_rate = n_two / len(idx)
         h = float(np.median(hs)) if hs else 0.0
         why = ""
         keep = True
@@ -192,10 +217,13 @@ def score_shots(path, shots, per_shot=5, device="cpu"):
             keep, why = False, "大部分帧里没人"
         elif h < PERSON_MIN_H:
             keep, why = False, "人太小(占画面 %.0f%%),关键点测不准" % (h * 100)
+        elif strict and two_rate < TWO_PERSON_MIN_RATE:
+            keep, why = False, ("画面里始终只有一个人(有第二人的帧仅 %.0f%%),"
+                                "多半是对镜头讲解" % (two_rate * 100))
         # 不再因为"人占画面大"丢弃 —— 见 PERSON_MAX_H 处的实测数据
         out.append({"start": a, "end": b, "secs": (b - a) / fps,
                     "person_rate": rate, "person_h": h,
-                    "keep": keep, "why": why})
+                    "two_rate": two_rate, "keep": keep, "why": why})
     cap.release()
     return out
 
@@ -227,12 +255,16 @@ SWING_PEAKS_PER_S = 0.30    # 低于此:大约 3 秒都凑不出一板,不是在
 #   教学片                中     87%    82%    78%    76%    76%
 #   少儿集体课            坏     94%    94%    94%    89%    83%
 #
-# 1.20 处**好素材保留 100%(零代价)**,而一个讲解片被完全清除、另一个腰斩。
-# 再往上好素材开始掉,不划算。原值 0.55 太松:讲解片腕速中位 0.84~0.95,
-# 轻松通过 —— 标注队列里抽 3 个有 2 个是讲解片。
-# 少儿集体课在任何门槛下都是 94%:那个视频的问题是"该测谁"(3~5 人轮流
-# 上台),不是阈值,见 项目现状.md。
-SWING_SPEED_MIN = 1.20      # 手腕速度中位(每秒多少个躯干长)
+# **1.20 砍到了真对打,已降回 1.00。** 人工核对 OfDJZjwTLlg 的中间带
+# (腕速 0.9~1.4 的窗口):306/311/316/342/347/352 秒全是两人在实际回合 ——
+# 球拍举起、击球姿态、对面在接,和腕速 2.x 的段是同一类内容,
+# 只是这段是慢一点的落点练习,腕速自然低。
+# 真正的间歇(0.1~0.5)长这样:近处那位根本不在画面里,只剩对面一人拿着球站着。
+#
+# 降到 1.00 会让讲解片的窗口通过率回升(rLrnvlDBmTs 37%->45%,
+# eL0BF7sp2-8 0%->33%),所以**同时加了"必须有第二个人"**来补 ——
+# 两个判据依据不同(一个看动作快慢,一个看画面里几个人),才有互补价值。
+SWING_SPEED_MIN = 1.00      # 手腕速度中位(每秒多少个躯干长)
 
 _LW, _RW, _LS, _RS, _LH, _RH = 9, 10, 5, 6, 11, 12
 
@@ -658,11 +690,24 @@ def refine_segment(path, a, b, fps, series=None, dt=None, sframes=None):
     return [(x, y) for x, y in ok_wins if (y - x) / float(fps) >= MIN_SEG_S]
 
 
-def condense(path, out_prefix, device="cpu", verbose=True):
+def condense(path, out_prefix, device="cpu", verbose=True, strict=True):
     """切镜头 -> 只留真在击球的 -> **按机位分组** -> 每组出一个视频。
 
     返回 [(输出路径, 统计), ...]。同一机位的接成一个文件(= 一个拍摄场次),
     不同机位分开 —— 混在一起会毁掉分组评估。
+
+    ## strict 的意义:网上素材和用户上传要用不同的严格度
+
+    `strict=True`(网上爬的):可以宁可错杀。素材是免费的、可再爬的,
+    留下一段垃圾的代价 = 标注人员白花时间;丢掉一段好的代价 ≈ 0。
+
+    `strict=False`(用户自己上传的):**丢错了找不回来**。用户拍的
+    是自己的练习,没有第二份。所以只做明显、可靠的剔除。
+
+    目前唯一按此区分的是「必须有第二个人」那条:
+    它是在网上爬的素材上标定的(纯讲解片都是一个人对镜头讲),
+    但**用户完全可能一个人练球** —— 对发球机、教练在画面外、
+    自己架手机拍单人多球。用严格模式会把这些全拒掉。
     """
     # 先看是不是渲染/动画 —— 整片级判断,一票否决,后面的都不用跑了
     rendered, z = looks_rendered(path)
@@ -671,7 +716,7 @@ def condense(path, out_prefix, device="cpu", verbose=True):
     shots, fps, total = detect_shots(path)
     if not shots:
         return [], "切不出镜头"
-    scored = score_shots(path, shots, device=device)
+    scored = score_shots(path, shots, device=device, strict=strict)
     model = _make_model(device)
     for x in scored:
         if not x["keep"]:

@@ -127,8 +127,12 @@ def auto_condense(con, v, device="cpu"):
     tmp_dir = os.path.join(D.UPLOAD_DIR, "_condensed")
     os.makedirs(tmp_dir, exist_ok=True)
     try:
+        # **strict=False:用户上传的素材丢错了找不回来。**
+        # 「必须有第二个人」那条是在网上爬的素材上标定的(纯讲解片都是
+        # 一个人对镜头讲),但用户完全可能一个人练球 —— 对发球机、
+        # 教练在画面外、自己架手机拍单人多球。严格模式会把这些全拒掉。
         outs, err = S.condense(src, os.path.join(tmp_dir, "c_" + stem),
-                               device=device, verbose=False)
+                               device=device, verbose=False, strict=False)
     except Exception as e:
         return None, "剪辑出错(保持原样):" + str(e)[:80]
     if not outs:
