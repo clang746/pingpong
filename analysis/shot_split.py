@@ -230,7 +230,27 @@ def _person_center(pts, sc):
     return g.mean(axis=0) if len(g) >= 5 else None
 
 
-def swing_stats(path, a, b, model, stride=2, want_series=False):
+# 采样密度:每秒取多少个姿态样本。**按时间定,不按帧数定。**
+# 原来写死 stride=2,于是 60fps 的视频每秒采 30 个点、30fps 的只采 15 个 ——
+# 同样的分析,高帧率视频白花一倍钱。一拍动作约 0.3~0.5 秒,每秒 15 个点足够。
+#
+# 实测(5 个片子,前 60 秒):
+#     专业多球 50fps  stride 2->3   板/秒 +2%   腕速 -2%   73s->50s
+#     女子多球 60fps  stride 2->4   板/秒 -6%   腕速 -2%   85s->43s
+#     少儿课   29fps  stride 2->4   板/秒 -6%   腕速 -2%   35s->19s
+#
+# **腕速(真正当门槛用的那个)很稳,±6% 以内;板/秒不稳,能飘到 -35%。**
+# 峰值检测对采样密度敏感,中位速度不敏感 —— 所以门槛靠腕速是对的,
+# 而 SWING_PEAKS_PER_S 只当粗筛(0.30 很低,飘 35% 也很少越线)。
+SAMPLES_PER_S = 15.0
+
+
+def stride_for(fps):
+    """按目标采样密度算 stride。至少 2,免得低帧率视频退化成逐帧。"""
+    return max(2, int(round((fps or 30.0) / SAMPLES_PER_S)))
+
+
+def swing_stats(path, a, b, model, stride=None, want_series=False):
     """一个镜头里的挥拍节奏。→ {peaks_per_s, speed_med} 或 None。
 
     **必须稳定跟同一个人**:每帧独立取"置信度最高的人",画面里有教练/陪练/
@@ -239,6 +259,8 @@ def swing_stats(path, a, b, model, stride=2, want_series=False):
     """
     cap = open_video(path)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    if stride is None:
+        stride = stride_for(fps)
     cap.set(cv2.CAP_PROP_POS_FRAMES, int(a))
     P, S, prev_c = [], [], None
     F = []                      # 每个样本对应的真实帧号
