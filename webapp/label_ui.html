@@ -1,0 +1,731 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>乒乓逐拍标注</title>
+<style>
+ body{margin:0;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;background:#141414;color:#eee}
+ header{padding:10px 16px;background:#1e1e1e;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+ select,button,input{font:inherit;background:#2b2b2b;color:#eee;border:1px solid #444;border-radius:5px;padding:5px 9px}
+ button{cursor:pointer} button:hover{background:#3a3a3a}
+ .main{display:flex;gap:14px;padding:14px;align-items:flex-start}
+ .left{flex:1;min-width:0} .right{width:330px;flex-shrink:0}
+ video{width:100%;background:#000;border-radius:6px}
+ .tl{position:relative;height:40px;background:#222;border-radius:5px;margin-top:8px;cursor:pointer;overflow:hidden}
+ .tl i{position:absolute;top:8px;bottom:8px;width:2px;background:#5a5a5a;cursor:pointer;transition:width .08s,background .08s}
+ /* 和绿柱一样:视觉细,热区宽,不然点不中 */
+ .tl i::before{content:'';position:absolute;left:-5px;right:-5px;top:-8px;bottom:-8px}
+ .tl i:hover{width:5px;background:#aaa;z-index:1}
+ /* 默认细(2px),和系统提示刻度区分靠颜色不靠粗细。
+    只有鼠标移上去/选中才变粗 —— 平时一片粗条会糊成一团。 */
+ .tl b{position:absolute;top:0;bottom:0;width:2px;background:#3ba55d;
+      border-radius:1px;cursor:pointer;transition:width .08s,box-shadow .08s}
+ /* 视觉上细,但热区左右各撑 5px,不然 2px 宽的东西根本点不中 */
+ .tl b::before{content:'';position:absolute;left:-5px;right:-5px;top:0;bottom:0}
+ .tl b:hover{width:6px;box-shadow:0 0 0 1px #fff6;z-index:2}
+ .tl b.on{width:6px;box-shadow:0 0 0 2px #fff9;z-index:3}
+ .tl b.bad{background:#e04f4f}
+ .tl u{position:absolute;top:0;bottom:0;width:2px;background:#ffd23f;pointer-events:none}
+ #nodeinfo{background:#1e1e1e;border:1px solid #2c2c2c;border-radius:6px;padding:10px 12px;margin-top:8px;font-size:13px;display:none}
+ #nodeinfo .k{color:#888;font-size:12px;margin-right:4px}
+ #nodeinfo .v{color:#ddd;margin-right:14px}
+ .vbtn{display:flex;gap:8px;margin-top:10px}
+ .vbtn button{flex:1;padding:9px;font-size:14px}
+ .vbtn .done{background:#1d4a2c;border-color:#2a6b41;color:#bfe6cd}
+ .vbtn .void{background:#3a2a12;border-color:#7a5a20;color:#ffd9a0}
+ .vtag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;margin-left:6px}
+ .vtag.done{background:#1d4a2c;color:#8fe0ab}
+ .vtag.void{background:#3a2a12;color:#ffd9a0}
+ .box{background:#1e1e1e;border-radius:6px;padding:12px;margin-bottom:12px}
+ .box h3{margin:0 0 8px;font-size:13px;color:#9ad}
+ .grp{margin-bottom:6px}
+ .grp span.g{display:inline-block;width:34px;color:#888;font-size:12px;vertical-align:top}
+ .t{display:inline-block;padding:3px 8px;margin:2px;border:1px solid #444;border-radius:4px;cursor:pointer;font-size:13px}
+ .t:hover{background:#333} .t.on{background:#2d6cdf;border-color:#2d6cdf}
+ #time{font-family:monospace;font-size:20px;color:#ffd23f}
+ table{width:100%;border-collapse:collapse;font-size:12px}
+ td{padding:3px 4px;border-bottom:1px solid #2a2a2a}
+ .kbd{color:#888;font-size:12px;line-height:1.9}
+ .kbd code{background:#2b2b2b;padding:1px 5px;border-radius:3px}
+ /* 视频选择:两个框 + 展开列表 */
+ .picks{display:flex;gap:10px;margin:0 0 8px}
+ .pick{flex:1;background:#1e1e1e;border:1px solid #2c2c2c;border-radius:8px;
+      padding:10px 14px;cursor:pointer;transition:.12s;min-width:150px}
+ .pick:hover{background:#252a33;border-color:#2d6cdf}
+ .pick.on{background:#252a33;border-color:#2d6cdf}
+ .pick .t{font-size:13px;color:#9ad}
+ .pick .c{font-size:24px;font-family:monospace;color:#ffd23f;line-height:1.25}
+ .pick .s{font-size:11px;color:#777}
+ #vlist{max-height:260px;overflow-y:auto;background:#1a1a1a;border:1px solid #2c2c2c;
+      border-radius:8px;margin-bottom:10px;display:none}
+ #vlist .it{padding:7px 12px;cursor:pointer;font-size:13px;
+      border-bottom:1px solid #242424;display:flex;gap:8px;align-items:baseline}
+ #vlist .it:hover{background:#252a33}
+ #vlist .it.cur{background:#2d6cdf22;border-left:3px solid #2d6cdf}
+ #vlist .it .nm{flex:1;color:#ddd;word-break:break-all}
+ #vlist .it .meta{color:#888;font-size:12px;white-space:nowrap}
+</style>
+<script src="/topbar.js"></script>
+<header>
+  <b>逐拍标注</b>
+  <select id="vid" style="display:none"></select>
+  <span id="curname" style="color:#9ad;font-size:13px;max-width:320px;
+        overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+  <label style="color:#888;font-size:12px"><input type="checkbox" id="onlyskel" checked
+    onchange="fillList()" style="vertical-align:-2px"> 只看已画骨架的</label>
+  <span id="skelinfo" style="color:#888;font-size:12px"></span>
+  <span id="time">0.00s</span>
+  <button onclick="jump(-1)">← 上一个疑似挥拍</button>
+  <button onclick="jump(1)">下一个疑似挥拍 →</button>
+  <span id="stat" style="color:#888"></span>
+</header>
+<div class="main">
+  <div class="left">
+    <div class="picks">
+      <div class="pick" id="pk-todo">
+        <div class="t">▶ 未标注</div>
+        <div class="c" id="n-todo">–</div>
+        <div class="s">点开选一段开始标</div>
+      </div>
+      <div class="pick" id="pk-done">
+        <div class="t">✓ 已标注</div>
+        <div class="c" id="n-done">–</div>
+        <div class="s">点开可回头补充或核对</div>
+      </div>
+    </div>
+    <div id="vlist"></div>
+    <div id="warn" style="display:none;background:#3a2a12;border:1px solid #7a5a20;
+         color:#ffd9a0;border-radius:6px;padding:10px 12px;margin-bottom:10px;
+         font-size:13px;line-height:1.6"></div>
+    <div style="position:relative;line-height:0">
+      <video id="v" controls preload="metadata"></video>
+      <canvas id="ov" style="position:absolute;left:0;top:0;width:100%;height:100%;
+              pointer-events:none"></canvas>
+    </div>
+    <div style="color:#888;font-size:12px;margin-top:4px">
+      <label><input type="checkbox" id="showskel" checked onchange="drawSkel()"
+             style="vertical-align:-2px"> 显示骨架叠加</label>
+      <span id="skelstat" style="margin-left:10px"></span>
+    </div>
+    <div class="tl" id="tl" title="灰=系统检测到的挥拍(仅提示,可无视); 绿/红=你标的; 黄=当前位置"></div>
+    <div id="nodeinfo"></div>
+    <div class="vbtn">
+      <button class="done" id="btn-done">✓ 这个视频标完了</button>
+      <button class="void" id="btn-void">✕ 这个视频作废</button>
+    </div>
+    <div class="box kbd" style="margin-top:10px">
+      <code>空格</code> 播放/暂停 &nbsp; <code>J</code>/<code>L</code> 退/进 0.5 秒 &nbsp;
+      <code>,</code>/<code>.</code> 逐帧 &nbsp; <code>Y</code> 规范 <code>N</code> 不规范 &nbsp;
+      <code>回车</code> 记录当前这一拍 &nbsp; <code>1..9</code> 快选技术
+      <div style="margin-top:6px;color:#666">
+        看到要标的动作就暂停,在右边选完按回车。灰色刻度只是系统的猜测,不必跟着它走 ——
+        它漏掉的、标错的,你都可以自己在任意时刻记录。</div>
+    </div>
+  </div>
+  <div class="right">
+    <div class="box" id="pbox" style="display:none">
+      <h3>这段视频里有哪些人?(可多选)</h3>
+      <div style="color:#999;font-size:12px;margin-bottom:8px">
+        勾上<b>该被分析的人</b>。两个对打的人可以都勾。
+        骨架跟错人的话,标得越多错得越多 —— 先在画面上核对颜色对不对得上。
+      </div>
+      <div id="plist"></div>
+      <button id="psave" style="width:100%;margin-top:8px">保存选择</button>
+      <div id="pmsg" style="font-size:12px;margin-top:6px"></div>
+    </div>
+    <div class="box">
+      <h3>1. 这一拍是什么技术</h3>
+      <div id="techs"></div>
+    </div>
+    <div class="box">
+      <h3>2. 身体动作是否规范</h3>
+      <span class="t" id="okY" onclick="setOk('规范')">规范 (Y)</span>
+      <span class="t" id="okN" onclick="setOk('不规范')">不规范 (N)</span>
+      <span class="t" id="okU" onclick="setOk('拿不准')">拿不准</span>
+      <div style="color:#888;font-size:12px;margin-top:6px">
+        只看身体姿态。球出界、判断失误、旋转不够不算在这一列。</div>
+    </div>
+    <div class="box" id="dfbox" style="display:none">
+      <h3>3. 主要姿态缺陷</h3>
+      <select id="defect" style="width:100%"></select>
+    </div>
+    <div class="box">
+      <h3>非姿态问题(可选)</h3>
+      <select id="nonpose" style="width:100%"></select>
+      <input id="note" placeholder="备注,例如 骨架跟错人 / 看不清" style="width:100%;margin-top:6px">
+    </div>
+    <button style="width:100%;padding:10px;background:#2d6cdf;border-color:#2d6cdf"
+            onclick="save()">记录这一拍 (回车)</button>
+    <div id="savemsg" style="text-align:center;font-size:13px;min-height:20px;margin-top:6px"></div>
+  </div>
+</div>
+<script>
+// 所有请求统一带上登录令牌:本地工具会忽略它,平台后端靠它鉴权。
+// 令牌存在浏览器本地,不随代码走。
+function tok(){ try { return localStorage.getItem('pp_token') || ''; } catch(e){ return ''; } }
+async function api(path, opt){
+  opt = opt || {};
+  opt.headers = Object.assign({'X-Token': tok()}, opt.headers || {});
+  var r = await fetch(path, opt);
+  if (r.status === 403){ alert('没有标注权限。请到账号页申请成为工作人员,管理员通过后即可标注。'); }
+  return r;
+}
+var V = document.getElementById('v'), meta = null, hints = [], labels = [];
+var cur = {tech: '', ok: ''};
+function q(s){ return document.getElementById(s); }
+// 多人骨架:每个人一个颜色,画面上和列表里用同一个色,才对得上
+var PCOL = ['#ffd23f','#4fc3f7','#81c784','#ff8a65','#ba68c8','#f06292',
+            '#a1887f','#90a4ae'];
+var PERSONS = null, PSEL = {};
+function esc(s){ return String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+var ALL = [];
+async function loadVideos(){
+  ALL = await (await api('/api/videos')).json();
+  fillList();
+  var first = ALL.filter(function(v){ return v.skeleton; })[0] || ALL[0];
+  if (first) pick(first.name);
+}
+var VMODE = null;      // 'todo' / 'done' / null(收起)
+
+function fillList(){
+  var onlySkel = q('onlyskel').checked;
+  var vs = ALL.filter(function(v){ return !onlySkel || v.skeleton; });
+  // 作废的不进任何一栏(不再出现在待标视野里);标完的算"已标注"
+  vs = vs.filter(function(v){ return v.lstatus !== 'void'; });
+  // **分栏看的是"标没标完",不是"有没有标注"。**
+  // 原来只要有 1 条标注就算"已标注" —— 实测 46 个有标注的视频里
+  // 只有 4 个覆盖率到 80%,其余 42 个是半成品,却全被塞进已标注框,
+  // 等于把没干完的活藏起来,里面还有上千拍没标。
+  // 现在:已标注 = 按过「这个视频标完了」;标了一半的留在未标注,
+  // 并按进度倒序排 —— 快标完的排前面,接着标最省力。
+  var todo = vs.filter(function(v){ return v.lstatus !== 'done'; })
+               .sort(function(a, b){
+                 // 比例封顶 1:有的视频标注数**超过**自动检出数
+                 // (实测 27 条标注 / 只检出 5 拍),那是漏检不是标得多,
+                 // 不封顶的话这种假高分会压过真正快标完的视频。
+                 var pa = Math.min(1, a.strokes ? (a.labeled||0)/a.strokes : 0);
+                 var pb = Math.min(1, b.strokes ? (b.labeled||0)/b.strokes : 0);
+                 return pb - pa;
+               });
+  var done_ = vs.filter(function(v){ return v.lstatus === 'done'; })
+               .sort(function(a, b){ return (b.labeled||0) - (a.labeled||0); });
+  q('n-todo').textContent = todo.length;
+  q('n-done').textContent = done_.length;
+  // select 仍然是状态载体(四处代码读 q('vid').value),只是藏起来不给人点。
+  // **重建 innerHTML 会把选中值重置成第一项** —— 实测因此把标注存到了
+  // 别的视频上(选了 4 号,存进了 1 号)。所以重建前后必须保住当前值。
+  var keep = q('vid').value;
+  q('vid').innerHTML = vs.map(function(v){
+    return '<option value="' + esc(v.name) + '">' + esc(v.name) + '</option>';
+  }).join('');
+  if (keep && q('vid').querySelector('option[value="' + CSS.escape(keep) + '"]')){
+    q('vid').value = keep;
+  }
+  var n = ALL.filter(function(v){ return v.skeleton; }).length;
+  q('skelinfo').textContent = '共 ' + ALL.length + ' 段,有骨架 ' + n + ' 段';
+  renderList(todo, done_);
+}
+
+function renderList(todo, done){
+function prog(v){
+  // 标注进度文案。**标注数超过检出数时不能显示百分比** ——
+  // 那不是"标了 540%",是自动挥拍检测漏了拍。如实说明,
+  // 免得看到一个荒唐的数字反而不知道该信哪个。
+  if (!v.strokes) return '已标 ' + v.labeled + ' 条';
+  if (v.labeled > v.strokes)
+    return '已标 ' + v.labeled + ' 条(自动只检出 ' + v.strokes + ' 拍,有漏检)';
+  return '已标 ' + v.labeled + '/' + v.strokes + ' 拍 (' +
+         Math.round(100 * v.labeled / v.strokes) + '%)';
+}
+
+  var box = q('vlist');
+  q('pk-todo').classList.toggle('on', VMODE === 'todo');
+  q('pk-done').classList.toggle('on', VMODE === 'done');
+  if (!VMODE){ box.style.display = 'none'; return; }
+  var arr = VMODE === 'todo' ? todo : done;
+  if (!arr.length){
+    box.innerHTML = '<div class="it"><span class="nm" style="color:#888">' +
+      (VMODE === 'todo' ? '都标完了。' : '还没有标注过的视频。') + '</span></div>';
+    box.style.display = 'block'; return;
+  }
+  var cur = q('vid').value;
+  box.innerHTML = arr.map(function(v){
+    return '<div class="it' + (v.name === cur ? ' cur' : '') +
+      '" data-v="' + esc(v.name) + '">' +
+      '<span class="nm">' + esc(v.orig || v.name) + '</span>' +
+      '<span class="meta">' + esc(v.subset) +
+      (v.labeled ? ' · ' + prog(v) : '') +
+      (v.lstatus === 'done' ? ' · ✓标完' : '') +
+      (v.skeleton ? '' : ' · 无骨架') + '</span></div>';
+  }).join('');
+  // 必须显式写 'block'。样式表里有 #vlist{display:none},
+  // 而 style.display='' 是**清掉内联样式**,反而让那条 CSS 生效 ——
+  // 结果列表填好了 51 条却一直看不见。
+  box.style.display = 'block';
+  Array.prototype.forEach.call(box.querySelectorAll('.it'), function(el){
+    var name = el.getAttribute('data-v');
+    if (!name) return;
+    el.onclick = function(){
+      q('vid').value = name;
+      q('vid').dispatchEvent(new Event('change'));
+      // 选完就收起列表,把画面让给视频
+      VMODE = null;
+      fillList();
+    };
+  });
+}
+
+q('pk-todo').onclick = function(){ VMODE = (VMODE === 'todo') ? null : 'todo'; fillList(); };
+q('pk-done').onclick = function(){ VMODE = (VMODE === 'done') ? null : 'done'; fillList(); };
+
+async function pick(name){
+  meta = await (await api('/api/meta/' + encodeURIComponent(name))).json();
+  if (meta.error){ alert(meta.error); return; }
+  // <video src> 发不出自定义头,所以令牌走查询参数。
+  // 视频接口现在是要鉴权的 —— 不挡的话按 id 数一遍就能把别人的视频全拉走。
+  V.src = '/video/' + encodeURIComponent(name) + '?t=' + encodeURIComponent(tok());
+  loadPersons(name);
+  hints = meta.hints || []; labels = meta.labels || [];
+  var h = '';
+  for (var g in meta.taxonomy){
+    h += '<div class="grp"><span class="g">' + g + '</span>';
+    h += meta.taxonomy[g].map(function(x){
+      return '<span class="t" data-t="' + x[1] + '" onclick="setTech(\'' + x[1] + '\')">' + x[1] + '</span>';
+    }).join('');
+    h += '</div>';
+  }
+  q('techs').innerHTML = h;
+  q('defect').innerHTML = '<option value="">(不填)</option>' +
+    meta.defects.posture.map(function(d){ return '<option>' + d + '</option>'; }).join('');
+  q('nonpose').innerHTML = '<option value="">(无)</option>' +
+    meta.defects.nonpose.map(function(d){ return '<option>' + d + '</option>'; }).join('');
+  var w = meta.warnings || [];
+  var wb = q('warn');
+  if (w.length){
+    wb.style.display = 'block';
+    wb.innerHTML = '<b>这段视频质检有问题,标注前请留意:</b><br>' +
+      w.map(function(x){ return '· ' + esc(x); }).join('<br>') +
+      '<br><span style="color:#c9a">骨架若跟错了人,这段的标注就是无效的 —— ' +
+      '请先核对骨架画在谁身上,拿不准就在备注里写一句。</span>';
+  } else { wb.style.display = 'none'; }
+  setTech(''); setOk(''); render(); loadKp(name);
+}
+
+function setTech(t){
+  cur.tech = t;
+  var all = document.querySelectorAll('#techs .t');
+  for (var i = 0; i < all.length; i++)
+    all[i].className = 't' + (all[i].dataset.t === t && t ? ' on' : '');
+}
+function setOk(o){
+  cur.ok = o;
+  q('okY').className = 't' + (o === '规范' ? ' on' : '');
+  q('okN').className = 't' + (o === '不规范' ? ' on' : '');
+  q('okU').className = 't' + (o === '拿不准' ? ' on' : '');
+  q('dfbox').style.display = (o === '不规范') ? 'block' : 'none';
+}
+
+// 点开时间轴上某个已标节点:跳到该时刻,并把这一条的详情摊开。
+// 取代原来右下角那张长表格 —— 标注多了以后表格要滚半天才找得到一条。
+function showNode(t){
+  var r = labels.filter(function(x){ return Math.abs(x['时间点秒'] - t) < 0.01; })[0];
+  var box = q('nodeinfo');
+  if (!r){ box.style.display = 'none'; return; }
+  V.currentTime = t; V.pause();
+  Array.prototype.forEach.call(q('tl').querySelectorAll('b'), function(el){
+    el.classList.toggle('on',
+      Math.abs(parseFloat(el.getAttribute('data-t')) - t) < 0.01);
+  });
+  var bits = [['时刻', (+t).toFixed(1) + 's'],
+              ['技术', r['动作类型'] || '—'],
+              ['规范', r['身体动作是否规范'] || '—']];
+  if (r['主要姿态缺陷']) bits.push(['缺陷', r['主要姿态缺陷']]);
+  if (r['非姿态问题']) bits.push(['非姿态', r['非姿态问题']]);
+  if (r['备注']) bits.push(['备注', r['备注']]);
+  box.innerHTML = bits.map(function(kv){
+      return '<span class="k">' + kv[0] + '</span><span class="v">' +
+             esc(String(kv[1])) + '</span>';
+    }).join('') +
+    '<button style="padding:3px 12px;margin-left:8px" ' +
+    'onclick="del(' + t + ')">删除这条</button>';
+  box.style.display = 'block';
+}
+
+// 这段视频标完了 / 作废。作废**不删数据**,只是不再出现在待标列表里。
+async function setVideoStatus(st){
+  var vid = q('vid').value;
+  var note = '';
+  if (st === 'void'){
+    note = prompt('作废理由(会记下来,以后能查):', '');
+    if (note === null) return;
+  } else if (st === 'done'){
+    if (!confirm('把这个视频标记为「标完了」?\n\n它会从待标列表里移走,需要时还能改回来。')) return;
+  }
+  var r = await api('/api/video_status', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({video: vid, status: st, note: note})});
+  var d = await r.json().catch(function(){ return {}; });
+  if (!d.ok){ alert('保存失败'); return; }
+  for (var i = 0; i < ALL.length; i++){
+    if (ALL[i].name === vid){ ALL[i].lstatus = st; ALL[i].lnote = note; break; }
+  }
+  fillList();
+  showVideoTag();
+}
+
+function showVideoTag(){
+  var v = ALL.filter(function(x){ return x.name === q('vid').value; })[0];
+  var tag = v && v.lstatus === 'done' ? '<span class="vtag done">已标完</span>'
+          : v && v.lstatus === 'void' ? '<span class="vtag void">已作废</span>' : '';
+  var base = v ? ((v.orig || v.name) +
+      (v.labeled ? '  (已标 ' + v.labeled + ' 条)' : '  (未标注)')) : '';
+  q('curname').innerHTML = esc(base) + tag;
+  q('btn-done').textContent = (v && v.lstatus === 'done') ? '↺ 取消「标完了」' : '✓ 这个视频标完了';
+  q('btn-void').textContent = (v && v.lstatus === 'void') ? '↺ 取消作废' : '✕ 这个视频作废';
+}
+
+
+function render(){
+  // 元数据没到时 duration 是 NaN,算出的 left 全是 NaN,节点画了也看不见。
+  // 直接跳过,等 loadedmetadata 触发时再画一次。
+  if (!V.duration || !isFinite(V.duration)) return;
+  var D = V.duration || 1, h = '';
+  hints.forEach(function(t){
+    // 灰柱也要能点 —— 它标的是系统检测到的挥拍,点它跳过去正是标注的主动线。
+    h += '<i data-t="' + t + '" style="left:' + (t / D * 100) +
+         '%" title="系统检测到的挥拍 ' + t.toFixed(1) + 's,点击跳过去标它"></i>';
+  });
+  // 已标注的节点:绿色(不规范为红),鼠标移上去变粗方便点中,点开看详情
+  labels.slice().sort(function(x, y){ return x['时间点秒'] - y['时间点秒']; })
+        .forEach(function(r){
+    var bad = r['身体动作是否规范'] === '不规范';
+    h += '<b class="' + (bad ? 'bad' : '') + '" data-t="' + r['时间点秒'] +
+         '" style="left:' + (r['时间点秒'] / D * 100) + '%" title="' +
+         esc((r['动作类型'] || '') + ' ' + (r['身体动作是否规范'] || '') +
+             '  点击查看') + '"></b>';
+  });
+  h += '<u id="cursor" style="left:' + ((V.currentTime || 0) / D * 100) + '%"></u>';
+  q('tl').innerHTML = h;
+  // 节点点击:跳到该时刻 + 展开这一条的详情。不再在右边堆一张长表格。
+  Array.prototype.forEach.call(q('tl').querySelectorAll('b'), function(el){
+    el.onclick = function(ev){
+      ev.stopPropagation();          // 别让时间轴的"点哪跳哪"抢走
+      showNode(parseFloat(el.getAttribute('data-t')));
+    };
+  });
+  // 灰柱:跳过去并收起详情(它还没标注,没有详情可看)
+  Array.prototype.forEach.call(q('tl').querySelectorAll('i'), function(el){
+    el.onclick = function(ev){
+      ev.stopPropagation();
+      var t = parseFloat(el.getAttribute('data-t'));
+      if (!isFinite(t)) return;
+      V.currentTime = t; V.pause();
+      q('nodeinfo').style.display = 'none';
+      Array.prototype.forEach.call(q('tl').querySelectorAll('b'), function(x){
+        x.classList.remove('on');
+      });
+      flash('跳到 ' + t.toFixed(1) + 's(系统检测的挥拍,还没标注)', true);
+    };
+  });
+  q('stat').textContent = '系统检测 ' + hints.length + ' 拍 / 你已标 ' + labels.length + ' 条';
+}
+
+function seek(t){ V.currentTime = t; V.pause(); }
+
+// ---- 骨架叠加 ----
+// 播放原视频 + canvas 实时画骨架。不用预渲染的 _skeleton.mp4,
+// 因为那是 OpenCV 的 mp4v 编码,浏览器放不了(只认 H.264)。
+var KP = null;
+async function loadKp(name){
+  KP = null; q('skelstat').textContent = '骨架加载中...';
+  try {
+    var d = await (await api('/api/keypoints/' + encodeURIComponent(name))).json();
+    if (d && d.has){
+      KP = d;
+      KP.byFrame = {};
+      for (var i = 0; i < d.frames.length; i++) KP.byFrame[d.frames[i]] = i;
+      q('skelstat').textContent = '骨架数据 ' + d.frames.length + ' 帧';
+    } else {
+      q('skelstat').textContent = '此片段还没有骨架数据(需重跑姿态识别)';
+    }
+  } catch(e){ q('skelstat').textContent = '骨架加载失败'; }
+  drawSkel();
+}
+async function loadPersons(name){
+  PERSONS = null; PSEL = {};
+  q('pbox').style.display = 'none';
+  var r = await api('/api/persons/' + encodeURIComponent(name));
+  if (!r.ok) return;
+  var d = await r.json().catch(function(){ return {}; });
+  if (!d.has || !d.persons || !d.persons.length) return;
+  PERSONS = d;
+  var h = '';
+  d.persons.forEach(function(p, i){
+    var f = p.info;
+    // 还没人选过时给个默认:人够大、手腕够活跃的先勾上,由人确认。
+    // 默认只是省事,不是结论 —— 最终以人的勾选为准。
+    var def = (p.chosen === null)
+      ? (f['人高占画面'] >= 0.25 && f['手腕活动量'] >= 0.3) : p.chosen;
+    PSEL[p.track_id] = def;
+    var col = PCOL[i % PCOL.length];
+    h += '<label style="display:block;padding:5px 0;border-bottom:1px solid #2a2a2a">' +
+      '<input type="checkbox" data-tid="' + p.track_id + '"' + (def ? ' checked' : '') +
+      ' style="vertical-align:-2px"> ' +
+      '<span style="display:inline-block;width:10px;height:10px;background:' + col +
+      ';border-radius:2px;margin:0 6px"></span>' +
+      '<b>' + (i + 1) + '号</b> ' +
+      '<span style="color:#888;font-size:12px">高' +
+      Math.round(f['人高占画面'] * 100) + '% · 腕动' + f['手腕活动量'] +
+      (f['持拍手'] ? ' · ' + (f['持拍手'] === 'right' ? '右手' : '左手') : '') +
+      '</span></label>';
+  });
+  q('plist').innerHTML = h;
+  q('pbox').style.display = '';
+  Array.prototype.forEach.call(q('plist').querySelectorAll('input'), function(cb){
+    cb.onchange = function(){
+      PSEL[cb.getAttribute('data-tid')] = cb.checked;
+      drawSkel();
+    };
+  });
+  drawSkel();
+}
+
+async function savePersons(){
+  if (!PERSONS) return;
+  var picks = PERSONS.persons.map(function(p){
+    return {track_id: p.track_id, chosen: !!PSEL[p.track_id],
+            racket_hand: p.info['持拍手'], facing: p.info['朝向']};
+  });
+  // api() 的第二个参数是 fetch 选项,不是 body —— 直接传对象不会发出去
+  var r = await api('/api/persons/' + encodeURIComponent(q('vid').value), {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({picks: picks})
+  });
+  var d = await r.json().catch(function(){ return {}; });
+  q('pmsg').innerHTML = d.ok
+    ? '<span style="color:#8fe0ab">已保存,选中 ' + d.chosen + ' 人</span>'
+    : '<span style="color:#f0a8ae">保存失败</span>';
+}
+
+function drawSkel(){
+  var c = q('ov'), V2 = V;
+  if (!c) return;
+  var W = V2.videoWidth, H = V2.videoHeight;
+  if (!W || !H) return;
+  if (c.width !== W || c.height !== H){ c.width = W; c.height = H; }
+  var g = c.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  if (!q('showskel').checked) return;
+
+  // 有多人数据就画多人:每人一个颜色,和右边列表的色块一一对应。
+  // 勾选的画实线加粗,没勾的画虚线变暗 —— 一眼能看出"我选的是不是这个人"。
+  if (PERSONS && PERSONS.persons && PERSONS.persons.length){
+    var fps = PERSONS.fps || 30;
+    var fi = Math.round(V2.currentTime * fps);
+    PERSONS.persons.forEach(function(p, pi){
+      var k = -1, best = 1e9;
+      for (var t = 0; t < p.frames.length; t++){
+        var d = Math.abs(p.frames[t] - fi);
+        if (d < best){ best = d; k = t; }
+      }
+      if (k < 0 || best > fps * 0.3) return;    // 附近没有该人的帧
+      var on = !!PSEL[p.track_id];
+      var col = PCOL[pi % PCOL.length];
+      var P = p.pts[k], ms = PERSONS.min_score;
+      g.save();
+      g.globalAlpha = on ? 1.0 : 0.35;
+      g.setLineDash(on ? [] : [6, 5]);
+      g.lineWidth = Math.max(2, W / (on ? 320 : 500));
+      g.strokeStyle = col;
+      PERSONS.bones.forEach(function(b){
+        var a = P[b[0]], z = P[b[1]];
+        if (a[2] < ms || z[2] < ms) return;
+        g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(z[0], z[1]); g.stroke();
+      });
+      g.fillStyle = col;
+      P.forEach(function(pt){
+        if (pt[2] < ms) return;
+        g.beginPath(); g.arc(pt[0], pt[1], Math.max(2, W / (on ? 300 : 420)), 0, 6.283);
+        g.fill();
+      });
+      // 在头顶标上编号,和列表里的"人 N"对上
+      var head = P[0];
+      if (head && head[2] >= ms){
+        g.globalAlpha = 1;
+        g.font = 'bold ' + Math.max(16, W / 45) + 'px sans-serif';
+        g.fillStyle = col;
+        g.strokeStyle = 'rgba(0,0,0,.8)';
+        g.lineWidth = Math.max(3, W / 300);
+        g.setLineDash([]);
+        var tx = head[0] - 8, ty = head[1] - Math.max(10, W / 90);
+        g.strokeText(String(pi + 1), tx, ty);
+        g.fillText(String(pi + 1), tx, ty);
+      }
+      g.restore();
+    });
+    return;
+  }
+
+  // 没有多人数据时退回原来的单人画法
+  if (!KP) return;
+  var fi2 = Math.round(V2.currentTime * (KP.fps || 30));
+  var i = KP.byFrame[fi2];
+  if (i === undefined){
+    for (var d2 = 1; d2 <= 3 && i === undefined; d2++)
+      i = KP.byFrame[fi2 - d2] !== undefined ? KP.byFrame[fi2 - d2] : KP.byFrame[fi2 + d2];
+  }
+  if (i === undefined) return;
+  var P2 = KP.pts[i], ms2 = KP.min_score;
+  g.lineWidth = Math.max(2, W / 400); g.strokeStyle = '#31d158';
+  KP.bones.forEach(function(b){
+    var a = P2[b[0]], z = P2[b[1]];
+    if (a[2] < ms2 || z[2] < ms2) return;
+    g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(z[0], z[1]); g.stroke();
+  });
+  g.fillStyle = '#ff3b30';
+  P2.forEach(function(pt){
+    if (pt[2] < ms2) return;
+    g.beginPath(); g.arc(pt[0], pt[1], Math.max(3, W / 300), 0, 6.283); g.fill();
+  });
+}
+
+// 标完一条就更新计数,让这段视频立刻从"未标注"挪进"已标注"。
+// 只改本地缓存不重新拉列表:重拉会打断标注者的节奏(下拉重置、列表跳动)。
+function bumpLabeled(name, delta){
+  for (var i = 0; i < ALL.length; i++){
+    if (ALL[i].name === name){
+      ALL[i].labeled = Math.max(0, (ALL[i].labeled || 0) + delta);
+      break;
+    }
+  }
+  // 计数口径必须和上面分栏一致,否则数字和点开的列表对不上
+  q('n-todo').textContent = ALL.filter(function(v){
+    return v.lstatus !== 'done' && v.lstatus !== 'void'; }).length;
+  q('n-done').textContent = ALL.filter(function(v){
+    return v.lstatus === 'done'; }).length;
+  var v = ALL.filter(function(x){ return x.name === name; })[0];
+  if (v) q('curname').textContent = (v.orig || v.name) +
+      (v.labeled ? '  (' + prog(v) + ')' : '  (未标注)');
+  if (VMODE) fillList();      // 列表开着就跟着更新
+}
+
+async function save(){
+  if (!cur.tech && !cur.ok){ flash('至少选一个技术,或选规范/不规范', false); return; }
+  var body = {video: q('vid').value, t: V.currentTime, tech: cur.tech, ok: cur.ok,
+              defect: cur.ok === '不规范' ? q('defect').value : '',
+              nonpose: q('nonpose').value, note: q('note').value};
+  var r = await api('/api/label', {method: 'POST',
+    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  var d = await r.json().catch(function(){ return {}; });
+  // **必须看返回**。之前不看,服务端拒绝(比如时间戳超出时长)时前端照样
+  // 把这条塞进列表,标注者以为存上了,其实库里没有。
+  if (!r.ok || d.error){
+    flash(d.error || ('保存失败(HTTP ' + r.status + ')'), false);
+    return;
+  }
+  labels.push({'视频文件名': body.video, '时间点秒': +body.t.toFixed(2),
+    '动作类型': body.tech, '身体动作是否规范': body.ok,
+    '主要姿态缺陷': body.defect, '非姿态问题': body.nonpose, '备注': body.note});
+  q('note').value = ''; render();
+  bumpLabeled(body.video, +1);
+  flash('已记录 ' + (+body.t).toFixed(1) + 's  ' +
+        (body.tech || '') + ' ' + (body.ok || ''), true);
+}
+
+// 保存反馈。标注是"按一下就过"的高频操作,没有反馈就不知道成没成 ——
+// 用 alert 会打断节奏,所以用就地提示 + 按钮闪一下。
+var _flashTimer = null;
+function flash(msg, ok){
+  var e = q('savemsg');
+  if (e){
+    e.innerHTML = '<span style="color:' + (ok ? '#8fe0ab' : '#f0a8ae') + '">' +
+                  (ok ? '✓ ' : '✗ ') + esc(msg) + '</span>';
+    clearTimeout(_flashTimer);
+    _flashTimer = setTimeout(function(){ e.innerHTML = ''; }, ok ? 2200 : 5000);
+  }
+  var btn = document.querySelector('button[onclick="save()"]');
+  if (btn && ok){
+    btn.style.background = '#1d4a2c';
+    setTimeout(function(){ btn.style.background = ''; }, 260);
+  }
+}
+
+async function del(t){
+  // 删除要二次确认。这个按钮和'看'按钮挨着,误触一次就少一条标注且无任何提示 ——
+  // 我自己测试时就误删过一条(505 -> 504),事后无法确定删的是哪条。
+  var row = labels.filter(function(r){ return Math.abs(r['时间点秒'] - t) < 0.01; })[0];
+  var desc = row ? ((row['动作类型'] || '') + ' ' + (row['身体动作是否规范'] || '')) : '';
+  if (!confirm('删除 ' + (+t).toFixed(1) + 's 这条标注?\n' + desc +
+               '\n\n删掉就找不回来了。')) return;
+  await api('/api/delete', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({video: q('vid').value, t: t})});
+  labels = labels.filter(function(r){ return Math.abs(r['时间点秒'] - t) > 0.01; });
+  render();
+  bumpLabeled(q('vid').value, -1);
+}
+
+function jump(d){
+  var t = V.currentTime;
+  var c = hints.filter(function(x){ return d > 0 ? x > t + 0.05 : x < t - 0.05; });
+  if (!c.length) return;
+  V.currentTime = d > 0 ? Math.min.apply(null, c) : Math.max.apply(null, c);
+  V.pause();
+}
+
+q('vid').onchange = function(e){
+  pick(e.target.value);
+  q('nodeinfo').style.display = 'none';   // 上一段的节点详情别留在屏幕上
+  showVideoTag();
+};
+document.addEventListener('keydown', function(e){
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  var k = e.key.toLowerCase();
+  if (k === ' '){ e.preventDefault(); if (V.paused) V.play(); else V.pause(); }
+  else if (k === 'j') V.currentTime -= 0.5;
+  else if (k === 'l') V.currentTime += 0.5;
+  else if (k === ',') V.currentTime -= 1 / 30;
+  else if (k === '.') V.currentTime += 1 / 30;
+  else if (k === 'y') setOk('规范');
+  else if (k === 'n') setOk('不规范');
+  else if (k === 'enter'){ e.preventDefault(); save(); }
+  else if (k >= '1' && k <= '9'){
+    var all = document.querySelectorAll('#techs .t');
+    var i = +k - 1; if (all[i]) setTech(all[i].dataset.t);
+  }
+});
+// 没有标注权限的人进来,得看见原因,而不是一个空列表
+document.addEventListener('pp-me', function(e){
+  var m = e.detail, box = q('warn');
+  if (m.logged_in && (m.role === 'annotator' || m.role === 'admin')) return;
+  box.style.display = 'block';
+  box.innerHTML = m.logged_in
+    ? '你现在是<b>普通用户</b>,还不能标注。请到<a href="/account" style="color:#7ab7ff">账号页</a>' +
+      '申请成为工作人员,管理员通过后刷新本页即可。'
+    : '标注需要工作人员权限。请先<a href="/account" style="color:#7ab7ff">登录</a>。';
+});
+q('psave').onclick = savePersons;
+function curStatus(){
+  var v = ALL.filter(function(x){ return x.name === q('vid').value; })[0];
+  return v ? (v.lstatus || '') : '';
+}
+q('btn-done').onclick = function(){ setVideoStatus(curStatus() === 'done' ? '' : 'done'); };
+q('btn-void').onclick = function(){ setVideoStatus(curStatus() === 'void' ? '' : 'void'); };
+// —— 视频事件 ——
+// 这一块曾被我的编辑误删,症状是:进度条节点不显示、黄色游标不动、
+// 骨架不跟着播放刷新。三个功能同时失效,而页面看起来是正常的。
+V.addEventListener('loadedmetadata', function(){ render(); drawSkel(); });
+V.addEventListener('durationchange', function(){ render(); });
+V.addEventListener('timeupdate', function(){
+  q('time').textContent = (V.currentTime || 0).toFixed(2) + 's';
+  var c = q('cursor');
+  if (c && V.duration && isFinite(V.duration))
+    c.style.left = (V.currentTime / V.duration * 100) + '%';
+  drawSkel();
+});
+V.addEventListener('seeked', function(){ drawSkel(); });
+
+loadVideos();
+</script>

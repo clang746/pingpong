@@ -1,0 +1,74 @@
+# 网络素材候选清单 —— 一行一个视频地址。
+# 以 # 开头的行是注释,会被跳过。
+#
+# 用法:  python backend/import_trial.py --file urls.txt
+# 看结果:python backend/import_trial.py --report
+#
+# 这些地址会被下载到隔离目录、走一遍质检,**不会进主库**。
+# 只是为了得到一个数字:网上的素材到底有多少能用。
+#
+# ---------------------------------------------------------------
+# 找什么样的视频(按有用程度排序)
+# ---------------------------------------------------------------
+#
+# 【最有用】多球训练 / 定点练习
+#   三脚架固定机位、单人、同一个动作连续几十板。
+#   搜索词参考:多球训练 正手攻球 / 定点 反手拨 / 发球机 练习
+#
+# 【有用】业余爱好者自拍练球
+#   手机架住、能看到完整的人。
+#
+# 【基本没用,别浪费时间】
+#   - 比赛转播:切镜头、推拉摇移,实测机位位移 6-8%,必被拒收
+#   - 教学讲解:多为零碎片段,且常有运镜
+#   这两类是网上最多的,但通过率极低。
+#
+# ---------------------------------------------------------------
+# 最缺这些动作(拍到任何一个都比再多十段反手推挡有用)
+# ---------------------------------------------------------------
+#   正手前冲弧圈   正手高吊弧圈   正手扣杀   正手滑板攻   侧身正手攻
+#   反手快拨       反手远攻       反手扣杀   侧下旋发球   左推右攻
+#
+# ---------------------------------------------------------------
+# 关于来源
+# ---------------------------------------------------------------
+# 各站点的服务条款、以及素材的版权归属,请自行判断。
+# 工具不预设任何站点,只处理你在下面明确写出的地址。
+#
+# ---------------------------------------------------------------
+# 在下面贴地址,一行一个:
+# ---------------------------------------------------------------
+
+# --- 2026-08-31 首批测试:多球/定点训练类(最可能通过的一类) ---
+https://www.youtube.com/watch?v=KdxhX2PQdmk
+https://www.youtube.com/watch?v=ShDaoL1YBjE
+https://www.youtube.com/watch?v=Lih7Py0yP6U
+https://www.youtube.com/watch?v=aRaUgqpV9uQ
+https://www.youtube.com/watch?v=KpfWFIHckKE
+# --- 对照:教学讲解类(预测会被拒,用来验证预测) ---
+https://youtube.com/watch?v=WneLGwFy_Rg
+# --- 2026-08-31 第二批:按缺口定向找(正手弧圈/反手/扣杀) ---
+https://www.youtube.com/watch?v=XcS7ol2GP10
+https://www.youtube.com/watch?v=NpiQ5YIebaE
+https://www.youtube.com/watch?v=8XSv6UK2CMI
+https://www.youtube.com/watch?v=OWxOQZlbuY8
+https://www.youtube.com/watch?v=C2_YtAiriZs
+https://www.youtube.com/watch?v=CsJ7zX8hNUY
+https://www.youtube.com/watch?v=MMsWj9uZc0s
+https://www.youtube.com/watch?v=GcniLzKkPQE
+https://www.youtube.com/watch?v=9hNxowBZMJc
+https://www.youtube.com/watch?v=cgdeQllLahE
+https://www.youtube.com/watch?v=W_ZfwwhGsl8
+https://www.youtube.com/watch?v=o6RWbZFB0oE
+https://www.youtube.com/watch?v=hs6lq7lPPOo
+https://www.youtube.com/watch?v=SU4sksLuQQY
+https://www.youtube.com/watch?v=WjtMv9mqrqw
+# --- 2026-09-01 第三批:两人对打/固定机位(用户要求) ---
+# 下面两条是同一场对打的左右两个机位 —— 同技术不同机位,正是打破共线最直接的素材
+https://www.youtube.com/watch?v=RdvK_ig4vis
+https://www.youtube.com/watch?v=goV7r0UDHV8
+https://www.youtube.com/watch?v=0EnXattqA4Y
+https://www.youtube.com/watch?v=OfDJZjwTLlg
+https://www.youtube.com/watch?v=eSUgaQuZb44
+https://www.youtube.com/watch?v=0-BAugiIQvI
+https://www.youtube.com/watch?v=DpkVfC9Dyqw

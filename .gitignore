@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 模型权重:体积大、可重新生成或重新下载,不进版本库
+# (analysis/models 里 11 个 joblib + 一个 64MB 的 VideoPose3D 权重,合计约 110MB,
+#  占了项目目录 120MB 的九成)
+analysis/models/*.joblib
+analysis/models/**/*.bin
+analysis/models/**/*.onnx
+analysis/models/**/*.pth
+
+# 数据不在项目目录里(在 PINGPONG_DATA / E:\pingpong_data),
+# 这几条是防止有人把数据拷进来
+*.mp4
+*.webm
+*.mkv
+*.avi
+*.db
+*.sqlite
+*.sqlite3
+
+# 打包产物
+*.tar.gz
+*.zip
+
+# 临时/输出
+*.log
+_check_*.png
+_q_*.png
+_r2*.png
+_balls_*.png
+_who.png
+_final_*.png

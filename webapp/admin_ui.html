@@ -1,0 +1,121 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>管理 · 乒乓动作分析平台</title>
+<style>
+ body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
+      background:#141414;color:#eee}
+ .wrap{max-width:900px;margin:0 auto;padding:34px 20px 60px}
+ h1{font-size:22px;margin:0 0 18px}
+ .card{background:#1e1e1e;border-radius:10px;padding:20px;margin-bottom:18px}
+ .card h2{font-size:15px;margin:0 0 12px;color:#9ad}
+ table{width:100%;border-collapse:collapse;font-size:14px}
+ th,td{text-align:left;padding:8px 6px;border-bottom:1px solid #2a2a2a;
+       vertical-align:top}
+ th{color:#888;font-weight:400;font-size:13px}
+ button{font:inherit;background:#2b2b2b;color:#eee;border:1px solid #444;
+       border-radius:5px;padding:5px 12px;cursor:pointer;margin-right:6px}
+ button.ok{background:#1d4a2c;border-color:#2a6b41;color:#bfe6cd}
+ button.no{background:#3a1d20;border-color:#7a3238;color:#f0c4c8}
+ select{font:inherit;background:#2b2b2b;color:#eee;border:1px solid #444;
+       border-radius:5px;padding:4px 8px}
+ .role{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px}
+ .r-uploader{background:#333;color:#bbb}
+ .r-annotator{background:#1d4a2c;color:#8fe0ab}
+ .r-admin{background:#4a3a12;color:#ffd88a}
+ .empty{color:#777;font-size:14px}
+ .why{color:#aaa;font-size:13px;background:#242424;padding:7px 10px;
+      border-radius:5px;margin-top:5px}
+ a{color:#7ab7ff} .nav{margin-bottom:18px;font-size:14px}
+ .warn{background:#33191b;border:1px solid #7a3238;color:#f0c4c8;
+      padding:14px;border-radius:8px}
+ .dot{display:inline-block;min-width:20px;height:20px;line-height:20px;
+      text-align:center;background:#e5484d;color:#fff;border-radius:10px;
+      font-size:12px;font-weight:700;padding:0 6px;margin-left:6px}
+ .quiet{color:#6a6a6a;font-size:13px}
+ .card.hot{border:1px solid #7a3238;background:#241a1c}
+</style>
+<script src="/topbar.js"></script>
+<div class="wrap">
+  <h1>管理台</h1>
+  <div id="body">读取中...</div>
+</div>
+<script>
+function q(s){ return document.getElementById(s); }
+function esc(s){ return String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function tok(){ try { return localStorage.getItem('pp_token') || ''; } catch(e){ return ''; } }
+async function api(path, body){
+  var opt = {headers: {'X-Token': tok()}};
+  if (body){ opt.method='POST'; opt.headers['Content-Type']='application/json';
+             opt.body=JSON.stringify(body); }
+  var r = await fetch(path, opt);
+  return {status: r.status, data: await r.json().catch(function(){ return {}; })};
+}
+var ROLE_CN = {uploader:'普通用户', annotator:'工作人员', admin:'管理员'};
+
+async function refresh(){
+  var rq = await api('/api/admin/requests');
+  if (rq.status === 403){
+    q('body').innerHTML = '<div class="warn">需要管理员权限。' +
+      '请先<a href="/account">用管理员账号登录</a>。</div>';
+    return;
+  }
+  var us = await api('/api/admin/users');
+  var h = '';
+
+  // 有待审时整块高亮 + 红点:管理员一眼看到"有事要办",
+  // 没有时明确说"暂无",而不是留一块空白让人猜是不是没加载出来
+  var hot = rq.data.length > 0;
+  h += '<div class="card' + (hot ? ' hot' : '') + '"><h2>待审批的申请' +
+       (hot ? '<span class="dot">' + rq.data.length + '</span>' : '') + '</h2>';
+  if (!rq.data.length) h += '<div class="quiet">暂无待审批的申请。</div>';
+  else {
+    h += '<table><tr><th>用户</th><th>申请</th><th>提交时间</th><th></th></tr>';
+    rq.data.forEach(function(r){
+      h += '<tr><td><b>' + esc(r.username) + '</b><br>' +
+           '<span class="role r-' + r.cur_role + '">' + (ROLE_CN[r.cur_role]||r.cur_role) + '</span></td>' +
+           '<td>' + (ROLE_CN[r.want_role]||r.want_role) +
+           (r.reason ? '<div class="why">' + esc(r.reason) + '</div>' : '') + '</td>' +
+           '<td style="color:#888;font-size:13px">' + r.created_at + '</td>' +
+           '<td style="white-space:nowrap">' +
+           '<button class="ok" onclick="decide(' + r.id + ',true)">通过</button>' +
+           '<button class="no" onclick="decide(' + r.id + ',false)">拒绝</button></td></tr>';
+    });
+    h += '</table>';
+  }
+  h += '</div>';
+
+  h += '<div class="card"><h2>所有账号 (' + us.data.length + ')</h2>' +
+       '<table><tr><th>用户名</th><th>身份</th><th>已标注</th><th>注册时间</th><th>变更身份</th></tr>';
+  us.data.forEach(function(u){
+    h += '<tr><td>' + esc(u.username) + '</td>' +
+         '<td><span class="role r-' + u.role + '">' + (ROLE_CN[u.role]||u.role) + '</span></td>' +
+         '<td>' + (u.n_labels || 0) + ' 条</td>' +
+         '<td style="color:#888;font-size:13px">' + u.created_at + '</td>' +
+         '<td><select data-u="' + esc(u.username) + '" onchange="setRole(this)">' +
+         ['uploader','annotator','admin'].map(function(r){
+            return '<option value="' + r + '"' + (r===u.role?' selected':'') + '>' +
+                   ROLE_CN[r] + '</option>'; }).join('') +
+         '</select></td></tr>';
+  });
+  h += '</table><div style="color:#777;font-size:13px;margin-top:10px">' +
+       '身份可以随时变更,包括把工作人员降回普通用户(撤销标注权限)。' +
+       '已经标注过的数据不会因为降权而删除。</div></div>';
+  q('body').innerHTML = h;
+}
+
+async function decide(id, approve){
+  var note = approve ? '' : (prompt('拒绝理由(会显示给申请人,可留空):') || '');
+  if (!approve && note === null) return;
+  await api('/api/admin/decide', {id: id, approve: approve, note: note});
+  refresh();
+}
+async function setRole(sel){
+  var username = sel.getAttribute('data-u');
+  var r = await api('/api/admin/set_role', {username: username, role: sel.value});
+  if (!r.data.ok) alert(r.data.error || '变更失败');
+  refresh();
+}
+refresh();
+</script>

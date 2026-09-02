@@ -1,0 +1,771 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+平台后端 —— 上传、质检、鉴权、标注入库。
+
+用户 2026-08-30 定的产品形态:
+    任意用户上传 → 自动质检(不合格拒收,但别太严格) → 自动骨架处理
+    → 授权工作人员标注 → 入库 → 数据攒够自动重训。
+
+角色:
+    uploader   任何人,只能上传自己的视频、看自己的质检结果
+    annotator  **经授权的工作人员**,才能标注
+    admin      发放/撤销授权,看全局
+
+标注界面复用 `webapp/label_ui.html`,一行前端代码都不用改 ——
+本服务实现了和 label_server 完全相同的路由契约,只是数据从 CSV 换成了数据库。
+
+将来上服务器:把 DB_PATH / UPLOAD_DIR 指到服务器磁盘,
+用 `uvicorn backend.server:app --host 0.0.0.0` 起即可;
+数据层换 PostgreSQL 只需改 db.py。
+
+启动: python backend/server.py   (默认 http://127.0.0.1:8620)
+"""
+import os
+import shutil
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "..", "analysis"))
+
+from fastapi import FastAPI, Request, UploadFile, File, Form, Header
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse, Response
+
+import db as D
+
+app = FastAPI(title="乒乓动作分析平台")
+
+# 开放到局域网后必须有的上限。取 500MB:手机拍的几十秒 1080p 视频远低于此。
+MAX_UPLOAD_BYTES = int(os.environ.get("PINGPONG_MAX_UPLOAD_MB", "500")) * 1024 * 1024
+MIN_FREE_BYTES = int(os.environ.get("PINGPONG_MIN_FREE_GB", "2")) * 1024**3
+HOST = os.environ.get("PINGPONG_HOST", "0.0.0.0")   # 0.0.0.0 = 局域网可访问
+PORT = int(os.environ.get("PINGPONG_PORT", "8620"))
+_W = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "webapp")
+UI_LABEL = os.path.join(_W, "label_ui.html")
+UI_UPLOAD = os.path.join(_W, "upload_ui.html")
+UI_HOME = os.path.join(_W, "home_ui.html")
+UI_ACCOUNT = os.path.join(_W, "account_ui.html")
+UI_ADMIN = os.path.join(_W, "admin_ui.html")
+
+
+def _con():
+    return D.init()
+
+
+def _who(token):
+    """→ (用户行 或 None)。先按登录会话查,查不到再兼容旧式固定令牌。"""
+    if not token:
+        return None
+    con = _con()
+    return D.user_by_session(con, token) or D.user_by_token(con, token)
+
+
+def _need(token, roles):
+    u = _who(token)
+    if u is None or u["role"] not in roles:
+        return None
+    return u
+
+
+def _deny(msg="需要工作人员权限。请联系管理员授权后再操作。"):
+    return JSONResponse({"error": msg}, status_code=403)
+
+
+# ---------------------------------------------------------------- 限流 --
+# 实测过:不限流的话每秒能试 7 次密码,一夜就能把弱口令跑完。
+# 内存计数够用了 —— 重启清零不是问题,攻击是连续的。
+# 真正要抗分布式爆破得靠反向代理(nginx limit_req),这里是最后一道。
+_HITS = {}
+RATE = {"login": (10, 300), "register": (5, 3600)}   # (次数, 窗口秒)
+
+
+def _rate_ok(kind, who):
+    import time as _t
+    n, win = RATE[kind]
+    now = _t.time()
+    key = (kind, who)
+    hits = [t for t in _HITS.get(key, []) if now - t < win]
+    if len(hits) >= n:
+        _HITS[key] = hits
+        return False
+    hits.append(now)
+    _HITS[key] = hits
+    if len(_HITS) > 10000:          # 别让它无限长大
+        for k in list(_HITS)[:5000]:
+            _HITS.pop(k, None)
+    return True
+
+
+def _client_ip(req):
+    # 上服务器后前面会有 nginx,真实 IP 在 X-Forwarded-For 里
+    fwd = req.headers.get("x-forwarded-for", "")
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return req.client.host if req.client else "?"
+
+
+# ------------------------------------------------------------ 账号与授权 --
+@app.post("/api/register")
+async def api_register(req: Request):
+    """任何人都能注册。默认是普通用户(只能上传),标注要另行申请。"""
+    if not _rate_ok("register", _client_ip(req)):
+        return JSONResponse({"error": "注册太频繁了,过一会儿再试。"},
+                            status_code=429)
+    b = await req.json()
+    con = _con()
+    try:
+        u = D.register(con, b.get("username", ""), b.get("password", ""))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return {"ok": True, "token": D.new_session(con, u["id"]),
+            "username": u["username"], "role": u["role"]}
+
+
+@app.post("/api/login")
+async def api_login(req: Request):
+    b = await req.json()
+    ip = _client_ip(req)
+    name = (b.get("username") or "")[:64]
+    # 按 IP 和按账号各限一次:只按 IP 挡不住换 IP 打同一个管理员账号,
+    # 只按账号又会被人拿来锁死别人的号(所以账号维度放宽一些)。
+    if not _rate_ok("login", ip) or not _rate_ok("login", "u:" + name):
+        return JSONResponse({"error": "尝试次数过多,请过几分钟再试。"},
+                            status_code=429)
+    con = _con()
+    u = D.verify_password(con, b.get("username", ""), b.get("password", ""))
+    if not u:
+        return JSONResponse({"error": "用户名或密码不对"}, status_code=401)
+    return {"ok": True, "token": D.new_session(con, u["id"]),
+            "username": u["username"], "role": u["role"]}
+
+
+@app.post("/api/logout")
+async def api_logout(x_token: str = Header(default="")):
+    D.logout(_con(), x_token)
+    return {"ok": True}
+
+
+@app.post("/api/change_password")
+async def api_change_password(req: Request, x_token: str = Header(default="")):
+    """改密码。必须先验旧密码 —— 否则谁捡到令牌都能改掉密码把号占了。"""
+    u = _who(x_token)
+    if not u:
+        return JSONResponse({"error": "请先登录"}, status_code=401)
+    b = await req.json()
+    con = _con()
+    if u["pw_hash"] and not D.verify_password(con, u["username"],
+                                              b.get("old", "")):
+        return JSONResponse({"error": "原密码不对"}, status_code=400)
+    new_pw = b.get("new", "")
+    if len(new_pw) < 6:
+        return JSONResponse({"error": "新密码至少 6 位"}, status_code=400)
+    D.set_password(con, u["username"], new_pw)
+    return {"ok": True, "message": "密码已修改。"}
+
+
+@app.get("/api/me")
+def api_me(x_token: str = Header(default="")):
+    u = _who(x_token)
+    if not u:
+        return {"logged_in": False}
+    con = _con()
+    r = D.my_request(con, u["id"])
+    out = {"logged_in": True, "username": u["username"], "role": u["role"],
+           "request": ({"status": r["status"], "want_role": r["want_role"],
+                        "note": r["decision_note"]} if r else None)}
+    # 管理员额外带上待办数,顶栏才能显示红点提示 ——
+    # 否则申请提交了没人知道,得靠管理员主动去翻管理台。
+    if u["role"] == "admin":
+        out["pending"] = con.execute(
+            "SELECT COUNT(*) c FROM role_requests WHERE status='pending'"
+        ).fetchone()["c"]
+    return out
+
+
+@app.post("/api/request_role")
+async def api_request_role(req: Request, x_token: str = Header(default="")):
+    """申请成为工作人员 —— 交给管理员审批。"""
+    u = _who(x_token)
+    if not u:
+        return JSONResponse({"error": "请先登录"}, status_code=401)
+    if u["role"] in ("annotator", "admin"):
+        return JSONResponse({"error": "你已经是工作人员了"}, status_code=400)
+    b = await req.json()
+    r, is_new = D.request_role(_con(), u["id"], "annotator",
+                               (b.get("reason") or "").strip()[:400])
+    return {"ok": True, "new": is_new,
+            "message": "申请已提交,等管理员审批。" if is_new
+                       else "你已经提交过申请了,请等管理员处理。"}
+
+
+@app.get("/api/admin/requests")
+def api_admin_requests(x_token: str = Header(default="")):
+    if not _need(x_token, ("admin",)):
+        return _deny("需要管理员权限")
+    return [{"id": r["id"], "username": r["username"], "cur_role": r["cur_role"],
+             "want_role": r["want_role"], "reason": r["reason"],
+             "created_at": r["created_at"]}
+            for r in D.pending_requests(_con())]
+
+
+@app.post("/api/admin/decide")
+async def api_admin_decide(req: Request, x_token: str = Header(default="")):
+    u = _need(x_token, ("admin",))
+    if not u:
+        return _deny("需要管理员权限")
+    b = await req.json()
+    ok = D.decide_request(_con(), int(b["id"]), bool(b.get("approve")),
+                          u["id"], (b.get("note") or "")[:200])
+    return {"ok": bool(ok)}
+
+
+@app.get("/api/admin/users")
+def api_admin_users(x_token: str = Header(default="")):
+    if not _need(x_token, ("admin",)):
+        return _deny("需要管理员权限")
+    return [dict(r) for r in D.list_users(_con())]
+
+
+@app.post("/api/admin/set_role")
+async def api_admin_set_role(req: Request, x_token: str = Header(default="")):
+    """管理员直接改身份 —— 身份可以随时变更,包括撤销。"""
+    if not _need(x_token, ("admin",)):
+        return _deny("需要管理员权限")
+    b = await req.json()
+    if b.get("role") not in ("uploader", "annotator", "admin"):
+        return JSONResponse({"error": "角色不对"}, status_code=400)
+    D.set_role(_con(), b["username"], b["role"])
+    return {"ok": True}
+
+
+@app.get("/account", response_class=HTMLResponse)
+def account_page():
+    with open(UI_ACCOUNT, encoding="utf-8") as f:
+        return f.read()
+
+
+@app.get("/admin", response_class=HTMLResponse)
+def admin_page():
+    with open(UI_ADMIN, encoding="utf-8") as f:
+        return f.read()
+
+
+# ------------------------------------------------------------------ 上传 --
+@app.post("/api/upload")
+async def api_upload(file: UploadFile = File(...),
+                     session_key: str = Form(""),
+                     view_hint: str = Form(""),
+                     x_token: str = Header(default="")):
+    """注册用户都能传。质检不通过就拒收,并说明**具体怎么改**。
+
+    要求登录:视频要能追溯到人,否则出了问题(拍错、传错、重复刷量)
+    既找不到人问,也没法整批撤下。
+    """
+    con = _con()
+    user = _who(x_token)
+    if not user:
+        return JSONResponse(
+            {"ok": False, "need_login": True,
+             "message": "请先注册或登录再上传。"}, status_code=401)
+    os.makedirs(D.UPLOAD_DIR, exist_ok=True)
+    # 磁盘满了不只是这个服务挂 —— SQLite 写不进去会连数据一起坏。
+    # 留 2GB 余量,到线就停止收视频。
+    free = shutil.disk_usage(D.UPLOAD_DIR).free
+    if free < MIN_FREE_BYTES:
+        return JSONResponse(
+            {"ok": False, "message": "服务器磁盘快满了,暂时不能收新视频。"
+                                     "请联系管理员。"}, status_code=507)
+    safe = f"{int(time.time()*1000)}_{os.path.basename(file.filename)}"
+    # 存成 ASCII 名:OpenCV 在 Windows 打不开非 ASCII 路径(本项目老坑)
+    safe = "".join(c if ord(c) < 128 and c not in '\\/:*?"<>|' else "_"
+                   for c in safe)
+    dst = os.path.join(D.UPLOAD_DIR, safe)
+    # 边写边计大小:服务开放到局域网后,不限大小等于把硬盘交出去。
+    # 不能先读进内存再判断 —— 那样一个大文件就能把内存吃光。
+    written = 0
+    too_big = False
+    with open(dst, "wb") as f:
+        while True:
+            chunk = file.file.read(1024 * 1024)
+            if not chunk:
+                break
+            written += len(chunk)
+            if written > MAX_UPLOAD_BYTES:
+                too_big = True
+                break
+            f.write(chunk)
+    if too_big:
+        os.remove(dst)
+        return {"ok": False, "message":
+                f"文件太大(超过 {MAX_UPLOAD_BYTES // (1024*1024)} MB)。"
+                "请裁剪成短片段再传 —— 我们只需要有挥拍动作的那几十秒。"}
+
+    import intake
+    ok, why, checks, meta = intake.check(dst)
+    row, is_new = D.add_video(con, file.filename, dst,
+                              uploader_id=user["id"],
+                              session_key=session_key or None,
+                              view_hint=view_hint or None, meta=meta)
+    if not is_new:
+        os.remove(dst)
+        return {"ok": False, "duplicate": True, "video_id": row["id"],
+                "message": "这段视频已经在库里了(按内容判重,改文件名也认得出)。"}
+    for c in checks:
+        D.add_check(con, row["id"], c["name"], c["passed"], c["detail"])
+    D.set_status(con, row["id"], "accepted" if ok else "rejected", why)
+    return {"ok": ok, "video_id": row["id"], "checks": checks,
+            "message": "已接收,排队做骨架处理。" if ok else why}
+
+
+@app.get("/api/upload_result/{vid}")
+def api_upload_result(vid: int, x_token: str = Header(default="")):
+    """质检结果里有拍摄细节,只给上传者本人和工作人员看。"""
+    u = _who(x_token)
+    if not u:
+        return JSONResponse({"error": "请先登录"}, status_code=401)
+    con = _con()
+    own = con.execute("SELECT uploader_id FROM videos WHERE id=?", (vid,)).fetchone()
+    if u["role"] not in ("annotator", "admin") and (
+            not own or own["uploader_id"] != u["id"]):
+        return JSONResponse({"error": "只能看自己上传的"}, status_code=403)
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if not v:
+        return JSONResponse({"error": "没有这个视频"}, status_code=404)
+    ck = con.execute("SELECT name,passed,detail FROM intake_checks"
+                     " WHERE video_id=?", (vid,)).fetchall()
+    return {"status": v["status"], "reason": v["reject_reason"],
+            "checks": [dict(c) for c in ck]}
+
+
+# ------------------------------------------------- 标注(需工作人员授权) --
+@app.get("/api/videos")
+def api_videos(x_token: str = Header(default="")):
+    if not _need(x_token, ("annotator", "admin")):
+        return _deny()
+    con = _con()
+    rows = con.execute(
+        "SELECT v.*, (SELECT COUNT(*) FROM labels l WHERE l.video_id=v.id"
+        "  AND l.deleted_at IS NULL) n"
+        " FROM videos v WHERE v.status='processed' ORDER BY v.id").fetchall()
+    out = []
+    for r in rows:
+        # 以前这里写死 True,不管有没有关键点都说"有骨架" ——
+        # 结果标注台那个"只看已画骨架的"过滤器形同虚设,
+        # 标注者点开才发现叠不出骨架,白费一次点击。
+        wd = _work_dir(r)
+        has_skel = False
+        try:
+            has_skel = any(f.endswith("_keypoints.npz") for f in os.listdir(wd))
+        except OSError:
+            pass
+        out.append({"name": str(r["id"]),
+                    "subset": r["session_key"] or "未分场次",
+                    "skeleton": has_skel, "labeled": r["n"],
+                    # 自动检出的总拍数,用来显示「标了 N/M 拍」。
+                    # 实测 46 个"有标注"的视频里只有 4 个真标完了 ——
+                    # 光看"有没有标注"会把一堆半成品当成已完成。
+                    "strokes": (r["n_strokes"] if "n_strokes" in r.keys()
+                                and r["n_strokes"] else 0),
+                    "orig": r["orig_name"],
+                    "lstatus": (r["label_status"] or ""),
+                    "lnote": (r["label_note"] or "")})
+    return out
+
+
+@app.get("/api/meta/{vid}")
+def api_meta(vid: str, x_token: str = Header(default="")):
+    if not _need(x_token, ("annotator", "admin")):
+        return _deny()
+    con = _con()
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if not v:
+        return JSONResponse({"error": "找不到该视频"}, status_code=404)
+    from technique_taxonomy import TAXONOMY
+    import build_label_batch as blb
+    return {
+        "name": str(v["id"]),
+        "hints": _hints(v),
+        "labels": [{"视频文件名": str(v["id"]), "时间点秒": r["t_sec"],
+                    "动作类型": r["technique"] or "",
+                    "身体动作是否规范": r["quality"] or "",
+                    "主要姿态缺陷": r["defect"] or "",
+                    "非姿态问题": r["nonpose"] or "",
+                    "备注": r["note"] or ""} for r in D.labels_of(con, v["id"])],
+        "taxonomy": {g: [[s, cn] for s, cn, _a in items]
+                     for g, items in TAXONOMY.items()},
+        "defects": {"posture": [n for n, _d in blb.POSTURE_DEFECTS],
+                    "nonpose": list(blb.NON_POSTURE)},
+        # 质检里没通过的项 → 标注台顶部显示警告。
+        # 存了不显示等于没存:跟错人的视频标得越多错得越多。
+        "warnings": [f"{c['name']}:{c['detail']}" for c in con.execute(
+            "SELECT name,detail FROM intake_checks WHERE video_id=? AND passed=0",
+            (v["id"],)).fetchall()],
+    }
+
+
+def _work_dir(v):
+    """分析结果目录。迁移进来的老视频有 work_dir,指向原来的分析目录;
+    新上传的按 id 放在 processed/ 下。"""
+    try:
+        if v["work_dir"]:
+            return v["work_dir"]
+    except (KeyError, IndexError):
+        pass
+    return os.path.join(D.UPLOAD_DIR, "..", "processed", str(v["id"]))
+
+
+def _hints(v):
+    """系统检测到的挥拍时刻(只作提示,标注者可无视)。"""
+    import glob
+    try:
+        from compare_to_reference import (read_angle_csv, find_contacts,
+                                          infer_fps)
+        ac = glob.glob(os.path.join(_work_dir(v), "*_angles.csv"))
+        if not ac:
+            return []
+        cols = read_angle_csv(ac[0])
+        f = infer_fps(cols)
+        return [round(c / f - 0.12, 2)
+                for c in find_contacts(cols["wrist_speed_px_s"], f)]
+    except Exception:
+        return []
+
+
+@app.post("/api/label")
+async def api_label(req: Request, x_token: str = Header(default="")):
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    con = _con()
+    # 时间戳不能超出视频时长。实测迁移数据里出现过"31 秒的标注,视频只有 28.3 秒"
+    # —— 同名不同长的两个文件被按文件名匹配,标注挂错了视频。
+    v = con.execute("SELECT duration FROM videos WHERE id=?",
+                    (int(b["video"]),)).fetchone()
+    if v and v["duration"] and float(b.get("t", 0)) > v["duration"] + 0.5:
+        return JSONResponse(
+            {"error": "时间点 %.1fs 超出视频时长 %.1fs,没有保存。"
+                      % (float(b["t"]), v["duration"])}, status_code=400)
+    lid = D.add_label(con, int(b["video"]), float(b.get("t", 0)),
+                      labeler_id=u["id"], technique=b.get("tech"),
+                      quality=b.get("ok"), defect=b.get("defect"),
+                      nonpose=b.get("nonpose"), note=b.get("note"))
+    return {"ok": True, "id": lid}
+
+
+@app.post("/api/delete")
+async def api_delete(req: Request, x_token: str = Header(default="")):
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    con = _con()
+    rows = [r for r in D.labels_of(con, int(b["video"]))
+            if abs(r["t_sec"] - float(b.get("t", -1))) < 0.01]
+    # 软删除:标记而不真删。误删可恢复,也留下谁在什么时候删的。
+    for r in rows[:1]:
+        D.delete_label(con, r["id"], user_id=u["id"])
+    return {"ok": True, "removed": len(rows[:1])}
+
+
+@app.post("/api/video_status")
+async def api_video_status(req: Request, x_token: str = Header(default="")):
+    """标注者把一段视频标记为"标完了"或"作废"。
+
+    和处理状态 `status` 是两回事:那个说骨架跑没跑,这个说人标没标完。
+    作废不删数据 —— 只是不再出现在待标列表里,理由记在 label_note,
+    以后想翻出来还能翻。
+    """
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    st = (b.get("status") or "").strip()
+    if st not in ("", "done", "void"):
+        return JSONResponse({"error": "状态只能是 空/done/void"}, status_code=400)
+    con = _con()
+    D.set_label_status(con, int(b["video"]), st, b.get("note", ""), u["id"])
+    return {"ok": True, "status": st}
+
+
+@app.get("/api/keypoints/{vid}")
+def api_keypoints(vid: str, x_token: str = Header(default="")):
+    if not _need(x_token, ("annotator", "admin")):
+        return _deny()
+    con = _con()
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if not v:
+        return JSONResponse({"error": "找不到"}, status_code=404)
+    from skeleton_sequence import load_keypoints
+    got = load_keypoints(_work_dir(v))
+    if got is None:
+        return {"has": False}
+    kp, sc, frames, fps = got
+    import analyze_reference_video as arv
+    keep = sorted({i for pair in arv.SKELETON for i in pair})
+    idx = {j: k for k, j in enumerate(keep)}
+    return {"has": True, "fps": fps, "min_score": arv.MIN_SCORE,
+            "frames": [int(f) for f in frames], "joints": keep,
+            "bones": [[idx[a], idx[b]] for a, b in arv.SKELETON],
+            "pts": [[[round(float(kp[i, j, 0]), 1),
+                      round(float(kp[i, j, 1]), 1),
+                      round(float(sc[i, j]), 2)] for j in keep]
+                    for i in range(len(frames))]}
+
+
+@app.get("/api/persons/{vid}")
+def api_persons(vid: str, x_token: str = Header(default="")):
+    """这个视频里所有人的骨架 + 每个人的摘要 + 已有的选择。
+
+    用户要求「让程序生成多个人的骨架,让工作人员来选择应该被关注的人,
+    以免骨架对象错误」。本项目实测吃过亏:骨架跟到旁观者身上,
+    连累一整批标注作废,而机器选错了人还看不出来。
+    """
+    if not _need(x_token, ("annotator", "admin")):
+        return _deny()
+    con = _con()
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if not v:
+        return JSONResponse({"error": "找不到"}, status_code=404)
+    import glob
+    wd = _work_dir(v)
+    hit = glob.glob(os.path.join(wd, "*_persons.npz"))
+    if not hit:
+        return {"has": False, "reason": "这段视频还没跑多人骨架"}
+    import multi_person as MP
+    import analyze_reference_video as arv
+    tracks, fps = MP.load(hit[0])
+    W = v["width"] or 1920
+    H = v["height"] or 1080
+    keep = sorted({i for pair in arv.SKELETON for i in pair})
+    idx = {j: k for k, j in enumerate(keep)}
+    chosen = {r["track_id"]: r for r in D.get_subjects(con, v["id"])}
+    out = []
+    for t in tracks:
+        kp, sc, fr = t["kp"], t["sc"], t["frames"]
+        # 摘要用 multi_person 的同一套算法,免得两处口径不一致
+        info = MP.summarize(t["tid"], kp, sc, fr, fps, W, H)
+        c = chosen.get(t["tid"])
+        out.append({
+            "track_id": t["tid"], "info": info,
+            "chosen": (bool(c["chosen"]) if c else None),   # None = 还没人选过
+            "frames": [int(x) for x in fr],
+            "pts": [[[round(float(kp[i, j, 0]), 1),
+                      round(float(kp[i, j, 1]), 1),
+                      round(float(sc[i, j]), 2)] for j in keep]
+                    for i in range(len(fr))],
+        })
+    return {"has": True, "fps": fps, "w": W, "h": H,
+            "joints": keep, "min_score": arv.MIN_SCORE,
+            "bones": [[idx[a], idx[b]] for a, b in arv.SKELETON],
+            "persons": out}
+
+
+@app.post("/api/persons/{vid}")
+async def api_set_persons(vid: str, req: Request,
+                          x_token: str = Header(default="")):
+    """记录该分析哪些人。**多选** —— 两个对打的人可能都要分析。"""
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    picks = b.get("picks") or []
+    con = _con()
+    n = D.set_subjects(con, int(vid), picks, user_id=u["id"])
+    return {"ok": True, "chosen": n}
+
+
+@app.get("/video/{vid}")
+def api_video(vid: str, request: Request, x_token: str = Header(default=""),
+              t: str = ""):
+    """带 Range 支持 —— 没有它浏览器拖不动进度条。
+
+    **必须鉴权**:视频里是真人。不挡的话,任何人按 id 从 1 数到 N
+    就能把所有人上传的训练视频全部拉走。
+    <video src> 发不出自定义头,所以这里额外接受 ?t= 查询参数里的令牌。
+    """
+    import re
+    u = _who(x_token) or _who(t)
+    if not u:
+        return Response(status_code=401)
+    # 上传者能看自己的;标注要看全部,那是工作人员的活
+    con = _con()
+    own = con.execute("SELECT uploader_id FROM videos WHERE id=?", (vid,)).fetchone()
+    if u["role"] not in ("annotator", "admin") and (
+            not own or own["uploader_id"] != u["id"]):
+        return Response(status_code=403)
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if not v or not os.path.exists(v["stored_path"]):
+        return Response(status_code=404)
+    path, size = v["stored_path"], os.path.getsize(v["stored_path"])
+    rng = request.headers.get("range")
+    if not rng:
+        def whole():
+            with open(path, "rb") as f:
+                while True:
+                    ch = f.read(512 * 1024)
+                    if not ch:
+                        break
+                    yield ch
+        return StreamingResponse(whole(), media_type="video/mp4",
+                                 headers={"Accept-Ranges": "bytes",
+                                          "Content-Length": str(size)})
+    m = re.match(r"bytes=(\d*)-(\d*)", rng)
+    start = int(m.group(1)) if m and m.group(1) else 0
+    end = min(int(m.group(2)) if m and m.group(2) else size - 1, size - 1)
+
+    def part():
+        with open(path, "rb") as f:
+            f.seek(start)
+            left = end - start + 1
+            while left > 0:
+                ch = f.read(min(512 * 1024, left))
+                if not ch:
+                    break
+                left -= len(ch)
+                yield ch
+    return StreamingResponse(part(), status_code=206, media_type="video/mp4",
+                             headers={"Content-Range":
+                                      f"bytes {start}-{end}/{size}",
+                                      "Accept-Ranges": "bytes",
+                                      "Content-Length": str(end - start + 1)})
+
+
+# ------------------------------------------------------------ 管理与状态 --
+@app.get("/api/status")
+def api_status():
+    con = _con()
+    cnt = {r["status"]: r["c"] for r in con.execute(
+        "SELECT status, COUNT(*) c FROM videos GROUP BY status").fetchall()}
+    return {"videos": cnt,
+            "wanted": D.wanted(con, limit=10),
+            "labels": con.execute("SELECT COUNT(*) c FROM labels"
+                                  " WHERE deleted_at IS NULL"
+                                  ).fetchone()["c"],
+            "coverage": D.coverage(con),
+            "since_last_train": D.since_last_train(con)}
+
+
+@app.get("/topbar.js")
+def topbar_js():
+    """全站共用顶栏。单独一个文件,免得五个页面各写一份再改不同步。"""
+    with open(os.path.join(_W, "topbar.js"), encoding="utf-8") as f:
+        return Response(f.read(), media_type="application/javascript")
+
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    """首页 = 导航页。用户反馈"没看懂怎么用、没有启动页面",
+    所以给一个能看到平台现状、并指向下一步的入口。"""
+    with open(UI_HOME, encoding="utf-8") as f:
+        return f.read()
+
+
+@app.get("/upload", response_class=HTMLResponse)
+def upload_page():
+    with open(UI_UPLOAD, encoding="utf-8") as f:
+        return f.read()
+
+
+@app.get("/label", response_class=HTMLResponse)
+def label_page():
+    """标注台。页面本身谁都能打开,但里面所有接口都要工作人员令牌。"""
+    with open(UI_LABEL, encoding="utf-8") as f:
+        return f.read()
+
+
+def _lan_ips():
+    """本机在局域网里的地址。
+
+    返回 [(ip, 是不是主网卡)]。机器上常有 WSL / Hyper-V / VMware 的虚拟网卡,
+    它们的 IP 手机根本连不上 —— 必须把真正的出口网卡排在第一个并标出来,
+    否则用户照着虚拟网卡的地址试半天连不通。
+    """
+    import socket
+    primary = None
+    try:
+        sk = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sk.connect(("8.8.8.8", 80))      # 不真的发包,只为让系统选出出口网卡
+        primary = sk.getsockname()[0]
+        sk.close()
+    except OSError:
+        pass
+    others = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None,
+                                       socket.AF_INET):
+            ip = info[4][0]
+            if not ip.startswith("127.") and ip != primary:
+                others.add(ip)
+    except OSError:
+        pass
+    out = ([(primary, True)] if primary else []) +           [(ip, False) for ip in sorted(others)]
+    return out
+
+
+def _warn_weak_admin():
+    """启动时检查有没有管理员在用弱口令。
+
+    管理员能改任何人的身份,这个号被爆开就等于整个平台被接管。
+    只试很少几个最常见的弱口令 —— 目的是提醒粗心,不是穷举。
+    """
+    WEAK = ["admin888", "admin123", "123456", "12345678", "password",
+            "admin", "888888", "qwerty123"]
+    try:
+        con = D.init()
+        bad = []
+        for r in con.execute("SELECT username FROM users WHERE role='admin'"):
+            for pw in WEAK:
+                if D.verify_password(con, r["username"], pw):
+                    bad.append(r["username"])
+                    break
+        if bad:
+            print()
+            print("  [警告] 这些管理员在用常见弱口令:%s" % "、".join(bad))
+            print("         管理员能改任何人的身份,请立刻改密码:")
+            print("         python backend/admin_cli.py --passwd <用户名>")
+        if not con.execute("SELECT 1 FROM users WHERE role='admin'").fetchone():
+            print()
+            print("  [提示] 还没有管理员,后台进不去。先创建一个:")
+            print("         python backend/admin_cli.py --create-admin <用户名>")
+    except Exception:
+        pass
+
+
+if __name__ == "__main__":
+    import uvicorn
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    D.init()
+    print("=" * 62)
+    print("乒乓动作分析平台 后端")
+    print("=" * 62)
+    print("数据库:", D.DB_PATH)
+    print("上传目录:", D.UPLOAD_DIR)
+    print()
+    print("  本机访问:      http://127.0.0.1:%d" % PORT)
+    if HOST == "0.0.0.0":
+        for ip, main in _lan_ips():
+            print("  同一WiFi的手机/电脑: http://%s:%d%s"
+                  % (ip, PORT, "   <-- 用这个" if main else "  (虚拟网卡,一般连不上)"))
+    else:
+        # 只听 127.0.0.1 时别报局域网地址 —— 那些地址根本连不上,
+        # 会让部署的人白折腾。这种情况通常是前面有 nginx。
+        print("  (只监听 %s,外部访问请走前面的 nginx)" % HOST)
+    print()
+    print("    首页   /        看平台现状,选下一步做什么")
+    print("    上传   /upload  注册登录后即可上传")
+    print("    标注   /label   需要工作人员权限")
+    print("    账号   /account 注册 / 登录 / 改密码 / 申请成为工作人员")
+    print("    管理   /admin   审批申请、变更身份(管理员)")
+    if HOST == "0.0.0.0":
+        print()
+        print("  [注意] 现在**同一局域网内任何人**都能访问这个地址。")
+        print("         如果连的是公共WiFi,建议用完就关掉本窗口。")
+    _warn_weak_admin()
+    uvicorn.run(app, host=HOST, port=PORT, log_level="warning")
+

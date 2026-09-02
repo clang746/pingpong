@@ -1,0 +1,87 @@
+/* 全站统一顶栏。每个页面只要引一行 <script src="/topbar.js"></script>。
+   账号入口固定在右上角 —— 它是全站导航,不是某个页面里的一块内容。 */
+(function(){
+  var ROLE_CN = {uploader:'普通用户', annotator:'工作人员', admin:'管理员'};
+
+  function esc(s){ return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+
+  function tok(){ try { return localStorage.getItem('pp_token')||''; } catch(e){ return ''; } }
+
+  var css = document.createElement('style');
+  css.textContent =
+   '#tb{position:sticky;top:0;z-index:99;display:flex;align-items:center;' +
+   'overflow:hidden;' +
+   'justify-content:space-between;gap:14px;padding:10px 20px;background:#1a1a1a;' +
+   'border-bottom:1px solid #2a2a2a;font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}' +
+   '#tb a{color:#bbb;text-decoration:none;margin-right:16px}' +
+   '#tb a:hover{color:#7ab7ff}' +
+   '#tb .brand{color:#eee;font-weight:600;margin-right:22px}' +
+   /* 左块不收缩:被挤成 0 宽时,里面的链接会溢出到容器外,
+      视觉上和右块撞在一起(实测 321px 宽时就这样)。让右块去让位。 */
+   '#tb .left{display:flex;align-items:center;flex:0 0 auto;min-width:0}' +
+   '#tb .right{display:flex;align-items:center;gap:12px;margin-left:auto;' +
+   'flex:1 1 auto;justify-content:flex-end;min-width:0;overflow:hidden}' +
+   /* 用户名可能很长,窄屏时截断而不是把整条顶栏撑破 */
+   '#tb .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9em}' +
+   '#tb .right a{margin:0}' +
+   '#tb .btn{background:#2d6cdf;color:#fff;padding:6px 14px;border-radius:6px}' +
+   '#tb .btn:hover{background:#3d7cef;color:#fff}' +
+   '#tb .role{padding:2px 9px;border-radius:20px;font-size:12px}' +
+   /* 待办红点:有申请没处理时,管理员在任何页面都能看见 */
+   '#tb .dot{display:inline-block;min-width:18px;height:18px;line-height:18px;' +
+   'text-align:center;background:#e5484d;color:#fff;border-radius:9px;' +
+   'font-size:11px;font-weight:700;padding:0 5px;margin-left:4px;' +
+   'vertical-align:1px}' +
+   '.r-uploader{background:#333;color:#bbb}' +
+   '.r-annotator{background:#1d4a2c;color:#8fe0ab}' +
+   '.r-admin{background:#4a3a12;color:#ffd88a}' +
+   '#tb a,#tb .role{white-space:nowrap}' +
+   '#tb .brand{overflow:hidden;text-overflow:ellipsis}' +
+   /* 窄屏(手机)先砍掉最不重要的:站名文字和身份徽章,保住导航和用户名 */
+   '@media(max-width:560px){#tb{padding:8px 10px;font-size:13px;gap:8px}' +
+   '#tb .brand{display:none}#tb a{margin-right:12px}' +
+   '#tb .role{display:none}#tb .btn{padding:5px 11px}}';
+  document.head.appendChild(css);
+
+  // 这些页面没有显式的 <body> 标签,脚本又在内容之前,
+  // 执行时 document.body 还是 null —— 必须等 DOM 就绪再插。
+  function ready(fn){
+    if (document.body) fn();
+    else document.addEventListener('DOMContentLoaded', fn);
+  }
+
+  var bar = document.createElement('div');
+  bar.id = 'tb';
+  bar.innerHTML =
+    '<div class="left">' +
+    '<a class="brand" href="/">乒乓动作分析</a>' +
+    '<a href="/upload">上传</a><a href="/label">标注</a>' +
+    '</div><div class="right" id="tbr"></div>';
+  ready(function(){ document.body.insertBefore(bar, document.body.firstChild); });
+
+  fetch('/api/me', {headers:{'X-Token': tok()}})
+    .then(function(r){ return r.json(); })
+    .then(function(m){
+      var r = bar.querySelector('#tbr');
+      if (m.logged_in){
+        r.innerHTML =
+          (m.role === 'admin'
+             ? '<a href="/admin">管理台' +
+               (m.pending ? '<span class="dot">' + m.pending + '</span>' : '') +
+               '</a>'
+             : '') +
+          '<a class="who" href="/account">' + esc(m.username) + '</a>' +
+          '<span class="role r-' + m.role + '">' + (ROLE_CN[m.role]||m.role) + '</span>';
+      } else {
+        r.innerHTML = '<a href="/account">登录</a>' +
+                      '<a class="btn" href="/account?reg=1">注册</a>';
+      }
+      window.PP_ME = m;
+      ready(function(){
+        document.dispatchEvent(new CustomEvent('pp-me', {detail: m}));
+      });
+    })
+    .catch(function(){});
+})();

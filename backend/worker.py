@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+处理队列 —— 把质检通过的视频跑成骨架数据。
+
+用户要求:"通过质检的视频自动做骨架处理"。
+
+做法:轮询数据库里 status='accepted' 的视频,逐个跑姿态,
+产出与现有分析管线**完全一致**的三样东西:
+    <id>_angles.csv      逐帧关节角度 + 轨迹坐标
+    <id>_keypoints.npz   完整 26 关键点序列(骨架叠加与骨架特征都要它)
+    <id>_curves.png      曲线图
+跑完置为 'processed',标注台才会列出它。
+
+复用 `analysis/batch_reference.py` 的 analyze_one —— 不另写一套,
+免得两条管线的角度定义悄悄分叉(那样训练出来的模型对不上新数据)。
+
+用法:
+    python backend/worker.py            # 处理完当前队列就退出
+    python backend/worker.py --watch    # 常驻,每 30 秒扫一次
+"""
+import argparse
+import os
+import shutil
+import sys
+import time
+import types
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "..", "analysis"))
+
+import db as D
+
+PROCESSED_DIR = os.path.join(os.path.dirname(D.UPLOAD_DIR), "processed")
+_MODEL = None
+
+
+def _pose_model(device="cpu"):
+    """加载姿态模型。device='cuda' 时先注册 CUDA DLL 目录。
+
+    **不注册就会静默回退 CPU,而且不报任何错。** pip 装的 CUDA 运行库
+    (nvidia-*-cu12)放在 site-packages/nvidia/*/bin,不在 PATH 里,
+    onnxruntime 找不到就默默用 CPU —— 你以为在用 GPU,其实没有。
+
+    实测(2026-09-01,独占测量,students__016,balanced 模型):
+        CPU  4.70 fps  三分钟内衰减 -4%(即不衰减)
+        GPU 15.38 fps  三分钟内 18.4 -> 13.6,衰减 17%
+        **加速比 3.3 倍**;即使衰减到末段仍是 CPU 的 2.9 倍
+    日志里旧的"仅 1.2 倍"是错的(多半和别的负载同时测的)。
+    """
+    global _MODEL
+    if _MODEL is None:
+        if device == "cuda":
+            try:
+                sys.path.insert(0, os.path.join(
+                    os.path.dirname(os.path.abspath(__file__)), "..", "analysis"))
+                import gpu_run
+                n = len(gpu_run.register_cuda_dlls())
+                import onnxruntime as ort
+                provs = ort.get_available_providers()
+                if "CUDAExecutionProvider" not in provs:
+                    print("[警告] 没有 CUDA provider,回退 CPU。"
+                          "要用 GPU 请用 Pose2SimGPU 环境的 python。", flush=True)
+                    device = "cpu"
+                else:
+                    print("CUDA DLL 目录 %d 个已注册" % n, flush=True)
+            except Exception as e:
+                print("[警告] CUDA 准备失败,回退 CPU:%s" % str(e)[:90], flush=True)
+                device = "cpu"
+        from rtmlib import BodyWithFeet
+        print("加载姿态模型(%s,首次较慢)..." % device, flush=True)
+        _MODEL = BodyWithFeet(mode="balanced", backend="onnxruntime",
+                              device=device)
+        _MODEL._pp_device = device
+    return _MODEL
+
+
+def _out_dir_and_name(v):
+    """决定这次分析写到哪、文件叫什么名字。
+
+    有两类消费者,而且它们找文件的方式不一样:
+      - 后端(标注台叠骨架)看数据库的 work_dir
+      - 训练脚本直接遍历 reference_analysis 目录,**跟数据库无关**
+
+    所以迁移进来的老视频必须**写回它原来的目录**。要是图省事写到
+    processed/<id>,训练脚本就再也看不到它们了 —— 跑一晚上等于白跑。
+
+    文件名也得沿用原来的前缀:同一个目录里出现 `95_angles.csv` 和
+    `students__016_angles.csv` 两份,glob("*_angles.csv") 会撞车。
+    """
+    import glob as _g
+    wd = None
+    try:
+        wd = v["work_dir"]
+    except (KeyError, IndexError):
+        pass
+    if wd and os.path.isdir(wd):
+        ac = _g.glob(os.path.join(wd, "*_angles.csv"))
+        if ac:
+            base = os.path.basename(ac[0])[:-len("_angles.csv")]
+            return wd, base, False
+        return wd, v["orig_name"], False
+    return os.path.join(PROCESSED_DIR, str(v["id"])), str(v["id"]), True
+
+
+def auto_condense(con, v, device="cpu"):
+    """上传的视频先自动剪辑:切镜头 → 只留真在击球的 → 按机位分组。
+
+    用户要求:「上传视频后剪辑、添加骨架只保留最终版本」。
+
+    **只对新上传的做**(work_dir 为空)。已经处理过的老素材不动 ——
+    它们的标注时间戳是按现有时长打的,一剪就全部错位。
+
+    **原片不立刻删**:剪辑是有损且不可逆的,万一判断错了(比如把真在打球的
+    段落当成解说砍掉),用户自己拍的素材是找不回来的。所以原片留在
+    `uploads/raw/` 下,由人确认后再清理。这一条和"只保留最终版本"有出入,
+    但拿"可能误删用户唯一的素材"去换几百 MB 磁盘,不划算。
+
+    → (新的视频路径, 说明) 或 (None, 原因) —— None 表示保持原样
+    """
+    import shot_split as S
+    src = v["stored_path"]
+    if not src or not os.path.exists(src):
+        return None, "文件不在"
+    stem = os.path.splitext(os.path.basename(src))[0]
+    tmp_dir = os.path.join(D.UPLOAD_DIR, "_condensed")
+    os.makedirs(tmp_dir, exist_ok=True)
+    try:
+        outs, err = S.condense(src, os.path.join(tmp_dir, "c_" + stem),
+                               device=device, verbose=False)
+    except Exception as e:
+        return None, "剪辑出错(保持原样):" + str(e)[:80]
+    if not outs:
+        return None, "剪辑后没有可用段落(保持原样):" + str(err or "")[:60]
+    # 只取最长的那个机位当主片;其余机位另行入库(它们是不同场次)
+    outs.sort(key=lambda t: -t[1]["有效总时长"])
+    main_path, st = outs[0]
+    raw_dir = os.path.join(D.UPLOAD_DIR, "raw")
+    os.makedirs(raw_dir, exist_ok=True)
+    raw_keep = os.path.join(raw_dir, os.path.basename(src))
+    try:
+        shutil.move(src, raw_keep)
+    except OSError:
+        raw_keep = src
+    shutil.copy2(main_path, src)          # 用剪辑版顶替原路径,下游不用改
+    extra = len(outs) - 1
+    return src, ("剪辑完成:%.0fs → %.0fs%s;原片留在 uploads/raw/"
+                 % (st.get("总长", 0) or 0, st["有效总时长"],
+                    (",另有 %d 个机位未并入" % extra) if extra else ""))
+
+
+def process_one(con, v, device="cpu", hand="right"):
+    import batch_reference as br
+    out_dir, name, is_new = _out_dir_and_name(v)
+    os.makedirs(out_dir, exist_ok=True)
+    args = types.SimpleNamespace(hand=hand, stride=1, top_peaks=3)
+    # 新上传的先剪掉没在打球的部分,再跑骨架 —— 骨架跑在剪辑后的片子上,
+    # 省时间也省磁盘。老素材(已有 work_dir)不剪,一剪标注时间戳就全错位。
+    if is_new:
+        newp, why = auto_condense(con, v, device)
+        if newp:
+            D.add_check(con, v["id"], "自动剪辑", True, why)
+            print("    " + why, flush=True)
+        elif why:
+            D.add_check(con, v["id"], "自动剪辑", True, why)
+    try:
+        summary = br.analyze_one(_pose_model(device), v["stored_path"],
+                                 out_dir, name, args)
+        # 骨架跑完立刻做**跟踪体检**:骨架有没有在人之间跳。
+        # 这一步必须在标注之前 —— 跟错人的视频,标得越多错得越多
+        # (本项目实测:wide 系列跟丢了人,连累"正手弧圈"全部标注作废)。
+        try:
+            import check_tracking
+            r = check_tracking.check(out_dir, name)
+            if r:
+                D.add_check(con, v["id"], "骨架跟踪",
+                            r["level"] == "干净",
+                            f"{r['level']}:跳变 {r['jumps']} 次,"
+                            f"最大 {r['max_jump']} 个躯干长")
+                summary["跟踪"] = r["level"]
+        except Exception as e:
+            D.add_check(con, v["id"], "骨架跟踪", True, f"体检失败,放行:{e}")
+        if is_new:
+            # 新上传的才需要记 work_dir;老视频本来就有,不要改动 ——
+            # 改了训练脚本就找不到它了。
+            D.set_work_dir(con, v["id"], out_dir)
+        # 顺带跑多人骨架:画面里每个人都跟一条轨迹,标注台上由人来选该分析谁。
+        # 单人那套(analyze_one)保留不动 —— 现有的角度特征和标注都建立在它上面,
+        # 换掉会让存量数据对不上。多人这份是**额外**的一层,给选人用。
+        try:
+            import multi_person as MP
+            tracks, fps, _ns = MP.track_all(v["stored_path"], _pose_model(device),
+                                            stride=4)
+            if tracks:
+                MP.save(tracks, fps, os.path.join(out_dir, f"{name}_persons.npz"))
+                summary["检出人数"] = len(tracks)
+        except Exception as e:
+            D.add_check(con, v["id"], "多人骨架", True, f"未产出,放行:{e}")
+        # 记下自动检出多少拍,标注台用它显示「标了 N/M 拍」。
+        # 失败不影响主流程 —— 这只是个显示用的数字,不该拖垮整次分析。
+        try:
+            import glob as _g2
+            from stroke_features import read_angle_csv, infer_fps, find_contacts
+            ac2 = _g2.glob(os.path.join(out_dir, "*_angles.csv"))
+            if ac2:
+                cols2 = read_angle_csv(ac2[0])
+                n_sw = len(find_contacts(cols2["wrist_speed_px_s"],
+                                         infer_fps(cols2)))
+                D.set_n_strokes(con, v["id"], n_sw)
+                summary["检出挥拍"] = n_sw
+        except Exception as e:
+            D.add_check(con, v["id"], "挥拍计数", True, f"未产出,放行:{e}")
+        D.set_status(con, v["id"], "processed")
+        return True, summary
+    except Exception as e:
+        D.set_status(con, v["id"], "failed", str(e)[:400])
+        return False, {"错误": str(e)}
+
+
+def _claim(con, vid):
+    """原子地把一个视频从 accepted 抢成 processing。
+
+    抢到返回 True,被别人抢先返回 False。
+
+    **必须有这一步**:实测同时跑过 4 个 worker(旧的 --watch 没退干净),
+    它们从同一个队列取到同一个视频,同时往同一个目录写,产物互相覆盖。
+    UPDATE ... WHERE status='accepted' 在 SQLite 里是原子的,
+    rowcount 就是"我抢到了没有"。
+    """
+    with con:
+        cur = con.execute(
+            "UPDATE videos SET status='processing' "
+            "WHERE id=? AND status='accepted'", (vid,))
+    return cur.rowcount == 1
+
+
+def run_once(device="cpu"):
+    con = D.init()
+    todo = D.videos_by_status(con, "accepted")
+    if not todo:
+        return 0
+    print(f"待处理 {len(todo)} 个视频")
+    n_ok = 0
+    for i, v in enumerate(todo, 1):
+        if not _claim(con, v["id"]):
+            print(f"[{i}/{len(todo)}] #{v['id']} 已被其他 worker 领走,跳过", flush=True)
+            continue
+        print(f"[{i}/{len(todo)}] #{v['id']} {v['orig_name']}", flush=True)
+        ok, info = process_one(con, v, device)
+        n_ok += ok
+        print("    " + ("完成:" + str(info.get("挥拍次数", "")) + " 拍"
+                        + ("  跟踪" + info["跟踪"] if info.get("跟踪") else "")
+                        if ok else "失败:" + str(info.get("错误"))[:120]))
+    return n_ok
+
+
+def _recover_stuck(con):
+    """把上次崩溃/被杀留下的 processing 放回队列。
+
+    worker 被 Ctrl+C 或断电杀掉时,正在处理的那个会永远卡在 processing,
+    没人再碰它 —— 视频看起来"在处理中",实际上永远不会完成。
+    """
+    with con:
+        cur = con.execute("UPDATE videos SET status='accepted' "
+                          "WHERE status='processing'")
+    if cur.rowcount:
+        print("把 %d 个上次没跑完的放回队列" % cur.rowcount, flush=True)
+
+
+def main():
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    _recover_stuck(D.init())
+    ap = argparse.ArgumentParser(description="骨架处理队列")
+    ap.add_argument("--watch", action="store_true", help="常驻轮询")
+    ap.add_argument("--interval", type=int, default=30)
+    ap.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    args = ap.parse_args()
+    os.makedirs(PROCESSED_DIR, exist_ok=True)
+    if not args.watch:
+        n = run_once(args.device)
+        print(f"本轮处理完成 {n} 个")
+        return
+    print(f"常驻模式,每 {args.interval} 秒扫一次队列。Ctrl+C 停止。")
+    while True:
+        try:
+            n = run_once(args.device)
+            if n:
+                print(f"  处理了 {n} 个,继续等待...")
+        except KeyboardInterrupt:
+            print("已停止")
+            return
+        except Exception as e:
+            print("本轮出错(不中断):", e)
+        time.sleep(args.interval)
+
+
+if __name__ == "__main__":
+    main()

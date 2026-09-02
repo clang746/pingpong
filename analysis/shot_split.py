@@ -1,0 +1,740 @@
+# -*- coding: utf-8 -*-
+"""把一段剪辑过的视频切成"镜头"(shot),并挑出真正有人打球的那些。
+
+## 为什么需要它
+
+用户看完爬下来的样片后指出:「他并不是一个镜头里一直是人在打球,中间有很多
+剪辑,有人物出来解说和对话」,并提出「没有挥拍的地方直接剪切掉」。
+
+这同时解决了质检里一个查不出来的问题:`intake.camera_motion` 取帧间位移的
+**中位数**,剪辑片子里大部分采样对落在同一镜头内,跨切点的被中位数抹掉 ——
+合成的硬切视频测出 0.006%,和完美固定机位一模一样。
+
+一旦按镜头切开,每个镜头内部再测位移,中位数就恢复了意义。
+
+## 之前失败在哪(记下来免得再犯)
+
+第一版想用"小图相关系数"判断整段视频是不是剪辑过的,拿**相隔数秒**的采样帧
+两两比。结果分不开:
+
+    ball_trajectory(固定机位)  相关中位 0.87
+    students__003(固定机位)    相关中位 0.14   <- 比带剪辑的还低
+    网上带剪辑的               相关中位 0.21~0.44
+
+因为几秒内人物移动很大,小图相关性被人物主导。
+
+**正确做法是比相邻帧**:剪辑是一帧之内的突变,人再快也做不到。
+代价是要密集解码,但只解到 64x36 灰度,一段 5 分钟的片子几十秒就跑完。
+"""
+
+import os
+import sys
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from video_io import open_video
+
+# 相邻帧的归一化差异超过这个值 = 切点。
+# 由合成对照标定:硬切 ~1.2,同镜头内人物快速运动 ~0.1 以下。
+CUT_DIFF = 0.45
+
+# 短于这个秒数的镜头直接丢掉:太短的片段里凑不出一个完整挥拍,
+# 而且多半是转场、特效或闪回。
+MIN_SHOT_S = 2.0
+
+# 解码步长。1 = 每帧都看(最准);2 = 隔帧,快一倍,仍能抓到硬切。
+DECODE_STRIDE = 2
+
+SMALL = (64, 36)
+
+
+def _small_gray(fr):
+    g = cv2.resize(cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY), SMALL).astype(np.float32)
+    return g / 255.0
+
+
+def frame_diffs(path, stride=DECODE_STRIDE, max_frames=None):
+    """逐帧(按 stride)算相邻帧差异。→ (差异数组, 对应帧号, fps, 总帧数)"""
+    cap = open_video(path)
+    if not cap.isOpened():
+        return None, None, 0, 0
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    diffs, at = [], []
+    prev = None
+    i = 0
+    while True:
+        ok = cap.grab()
+        if not ok:
+            break
+        if i % stride == 0:
+            ok, fr = cap.retrieve()
+            if ok:
+                g = _small_gray(fr)
+                if prev is not None:
+                    # 平均绝对差。除以自身动态范围,避免整体明暗变化被当成切点。
+                    d = float(np.abs(g - prev).mean())
+                    rng = max(0.05, float(max(g.std(), prev.std())))
+                    diffs.append(d / rng)
+                    at.append(i)
+                prev = g
+        i += 1
+        if max_frames and i >= max_frames:
+            break
+    cap.release()
+    return np.asarray(diffs), np.asarray(at), fps, total
+
+
+def detect_shots(path, cut_diff=CUT_DIFF, min_shot_s=MIN_SHOT_S):
+    """→ [(起始帧, 结束帧), ...]。整段是一个镜头时返回一个区间。"""
+    diffs, at, fps, total = frame_diffs(path)
+    if diffs is None or not len(diffs):
+        return [], 0.0, 0
+    cuts = [int(at[k]) for k in np.where(diffs > cut_diff)[0]]
+    bounds = [0] + cuts + [total]
+    shots = []
+    for a, b in zip(bounds[:-1], bounds[1:]):
+        if (b - a) / fps >= min_shot_s:
+            shots.append((a, b))
+    return shots, fps, total
+
+
+def describe(path):
+    """给人看的一行摘要。"""
+    shots, fps, total = detect_shots(path)
+    if not shots:
+        return "读不出或全是碎片"
+    dur = total / fps if fps else 0
+    kept = sum(b - a for a, b in shots) / fps if fps else 0
+    return ("总长 %.0fs;切成 %d 个镜头,留下 %.0fs (%.0f%%)"
+            % (dur, len(shots), kept, 100 * kept / dur if dur else 0))
+
+
+# --- 第二步:每个镜头里到底有没有人在打球 ------------------------------------
+# 光切开还不够。用户说的「有人物出来解说和对话」也是有人的镜头,
+# 但那种镜头里的人不挥拍,留着只会污染数据。
+
+# 人在画面里的高度占比。解说镜头通常是半身特写(占比很大),
+# 打球镜头是全身(占比中等),完全没人则接近 0。
+PERSON_MIN_H = 0.25     # 低于此:人太小,关键点测不准
+PERSON_MAX_H = 0.80     # 高于此:多半是特写/解说,不是打球
+PERSON_MIN_FRAMES = 0.6  # 至少这么多比例的抽样帧里要有人
+
+
+def _make_model(device="cpu"):
+    """加载轻量姿态模型。device='cuda' 时先注册 CUDA DLL ——
+    不注册 onnxruntime 会**静默回退 CPU 且不报错**(见 worker._pose_model)。
+    """
+    if device == "cuda":
+        try:
+            import gpu_run
+            gpu_run.register_cuda_dlls()
+            import onnxruntime as ort
+            if "CUDAExecutionProvider" not in ort.get_available_providers():
+                print("  [警告] 没有 CUDA provider,回退 CPU", flush=True)
+                device = "cpu"
+        except Exception as e:
+            print("  [警告] CUDA 准备失败,回退 CPU:%s" % str(e)[:80], flush=True)
+            device = "cpu"
+    from rtmlib import BodyWithFeet
+    return BodyWithFeet(mode="lightweight", backend="onnxruntime", device=device)
+
+
+def score_shots(path, shots, per_shot=5, device="cpu"):
+    """给每个镜头打分。→ [{start,end,secs,person_rate,person_h,motion,keep,why}]
+
+    用轻量模型只做人体检测,不跑完整姿态 —— 姿态贵得多,
+    要等筛完镜头再对留下来的跑。
+    """
+    model = _make_model(device)
+    cap = open_video(path)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    out = []
+    for (a, b) in shots:
+        idx = np.linspace(a, max(a, b - 1), per_shot).astype(int)
+        hs, n_ok = [], 0
+        for i in idx:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
+            ok, fr = cap.read()
+            if not ok:
+                continue
+            kp, sc = model(fr)
+            if kp is None or len(kp) == 0:
+                continue
+            # 取置信度最高的那个人
+            j = int(np.argmax([np.nanmean(s) for s in sc]))
+            pts, ss = kp[j], sc[j]
+            good = pts[ss > 0.3]
+            if len(good) < 6:
+                continue
+            n_ok += 1
+            hs.append((good[:, 1].max() - good[:, 1].min()) / fr.shape[0])
+        rate = n_ok / len(idx)
+        h = float(np.median(hs)) if hs else 0.0
+        why = ""
+        keep = True
+        if rate < PERSON_MIN_FRAMES:
+            keep, why = False, "大部分帧里没人"
+        elif h < PERSON_MIN_H:
+            keep, why = False, "人太小(占画面 %.0f%%),关键点测不准" % (h * 100)
+        elif h > PERSON_MAX_H:
+            keep, why = False, "特写/半身(占画面 %.0f%%),多半是解说不是打球" % (h * 100)
+        out.append({"start": a, "end": b, "secs": (b - a) / fps,
+                    "person_rate": rate, "person_h": h,
+                    "keep": keep, "why": why})
+    cap.release()
+    return out
+
+
+# --- 第二步之二:这个镜头里的人是**真在击球**,还是只是边说边晃拍 -------------
+# 用户实测反馈:「1:00 到 1:30 这个男性一直在说话和摇晃拍子,没有真正击球,
+# 但是没有被砍掉,你应该让程序判断是否有真正击球」。
+#
+# 只看"有没有人、人多大"不够 —— 解说镜头里也有人,而且也在挥拍。
+# 实测下来最能分开的是**挥拍节奏**(每秒有几个手腕速度峰):
+#
+#     反例 说话+晃拍(用户指出)   峰/秒 0.12   腕速中位 0.37
+#     反例 同片另两段            峰/秒 0.14 / 0.00
+#     正例 ball_trajectory       峰/秒 1.06   腕速中位 1.55
+#     正例 students__016         峰/秒 0.53   腕速中位 0.71
+#     正例 同片真打球那段          峰/秒 1.56   腕速中位 1.95
+#
+# 说话时手是在动,但**没有反复的加速-减速**;真打球是一板接一板的节奏。
+SWING_PEAKS_PER_S = 0.30    # 低于此:大约 3 秒都凑不出一板,不是在打球
+# 腕速门槛。**在 7 个片子上逐窗口扫描定的**(2026-09-02),
+# 同时报好素材保留率和坏素材剔除率 —— 只看一边一定会骗自己:
+#
+#   素材                  类型   0.55   1.00   1.20   1.40   1.60
+#   讲解片 rLrnvlDBmTs     坏     70%    45%    37%    27%    20%
+#   讲解片 eL0BF7sp2-8     坏     50%    33%     0%     0%     0%
+#   女子多球              好    100%   100%   100%   100%   100%
+#   专业多球              好    100%   100%   100%    95%    90%
+#   两人对打              好    100%   100%   100%    90%    80%
+#   教学片                中     87%    82%    78%    76%    76%
+#   少儿集体课            坏     94%    94%    94%    89%    83%
+#
+# 1.20 处**好素材保留 100%(零代价)**,而一个讲解片被完全清除、另一个腰斩。
+# 再往上好素材开始掉,不划算。原值 0.55 太松:讲解片腕速中位 0.84~0.95,
+# 轻松通过 —— 标注队列里抽 3 个有 2 个是讲解片。
+# 少儿集体课在任何门槛下都是 94%:那个视频的问题是"该测谁"(3~5 人轮流
+# 上台),不是阈值,见 项目现状.md。
+SWING_SPEED_MIN = 1.20      # 手腕速度中位(每秒多少个躯干长)
+
+_LW, _RW, _LS, _RS, _LH, _RH = 9, 10, 5, 6, 11, 12
+
+
+def _person_center(pts, sc):
+    g = pts[sc > 0.3]
+    return g.mean(axis=0) if len(g) >= 5 else None
+
+
+def swing_stats(path, a, b, model, stride=2, want_series=False):
+    """一个镜头里的挥拍节奏。→ {peaks_per_s, speed_med} 或 None。
+
+    **必须稳定跟同一个人**:每帧独立取"置信度最高的人",画面里有教练/陪练/
+    旁观者时会在人之间跳,实测测出"腕速 106 个躯干长每秒"这种不可能的值。
+    做法:第一帧取骨架跨度最大的,之后每帧取离上一帧最近的。
+    """
+    cap = open_video(path)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    cap.set(cv2.CAP_PROP_POS_FRAMES, int(a))
+    P, S, prev_c = [], [], None
+    F = []                      # 每个样本对应的真实帧号
+    i = int(a)
+    while i < int(b):
+        ok, fr = cap.read()
+        if not ok:
+            break
+        if (i - a) % stride == 0:
+            kp, sc = model(fr)
+            if kp is not None and len(kp):
+                cand = [(j, _person_center(kp[j], sc[j])) for j in range(len(kp))]
+                cand = [(j, c) for j, c in cand if c is not None]
+                if cand:
+                    if prev_c is None:
+                        j = max(cand, key=lambda t: np.ptp(
+                            kp[t[0]][sc[t[0]] > 0.3], axis=0).max())[0]
+                    else:
+                        j = min(cand, key=lambda t: np.linalg.norm(t[1] - prev_c))[0]
+                    P.append(kp[j]); S.append(sc[j]); F.append(i)
+                    prev_c = dict(cand)[j]
+        i += 1
+    cap.release()
+    if len(P) < 20:
+        return (None, None, None, None) if want_series else None
+    P = np.array(P); S = np.array(S)
+    torso = np.nanmedian(np.linalg.norm(
+        (P[:, _LS] + P[:, _RS]) / 2 - (P[:, _LH] + P[:, _RH]) / 2, axis=1))
+    if not torso or np.isnan(torso) or torso < 1:
+        return (None, None, None, None) if want_series else None
+    w = _RW if np.nanmean(S[:, _RW]) >= np.nanmean(S[:, _LW]) else _LW
+    wp = P[:, w].astype(float).copy()
+    wp[S[:, w] < 0.3] = np.nan
+    dt = stride / fps
+    d = np.linalg.norm(np.diff(wp, axis=0), axis=1) / torso / dt
+    if want_series:
+        # 返回 (统计, 速度序列, dt, 每个速度值对应的帧号)。
+        # **必须带帧号**:样本只在检测到人时才追加,漏检一帧序列就短一格,
+        # 用 `k -> a + k*stride` 反推帧号是错的 —— 第一版这么写,
+        # 结果细分整段失效(少儿课 63s/2段 变回 85s/1段)。
+        # d[k] 是样本 k 到 k+1 之间的速度,记在起点帧上。
+        return _stats_from_series(d, dt), d, dt, np.asarray(F[:-1], dtype=int)
+    return _stats_from_series(d, dt)
+
+
+def _stats_from_series(d, dt):
+    """从腕速序列算挥拍统计。→ {peaks_per_s, speed_med} 或 None
+
+    单独抽出来,是为了让**整段**和**段内每个窗口**共用同一份速度序列:
+    姿态估计是这里最贵的一步,算两遍会让 condense 慢一倍
+    (实测一个视频 803 秒,其中一半是重复的姿态推理)。
+    """
+    from scipy.signal import find_peaks
+    d = np.asarray(d, dtype=float)
+    v = d[np.isfinite(d)]
+    v = v[v < 40]           # 40 个躯干长/秒以上必是跟丢,剔除
+    if len(v) < 15:
+        return None
+    pk, _ = find_peaks(v, height=max(2.0, np.percentile(v, 80)),
+                       distance=max(1, int(0.35 / dt)))
+    return {"peaks_per_s": len(pk) / (len(v) * dt),
+            "speed_med": float(np.median(v))}
+
+
+# --- 判据之四:这片子是不是渲染/动画,不是实拍 -------------------------------
+# 抽查发现的全新失败模式:队列里有一个视频是 **3D 动画** ——
+# 线框网格人物、黑底网格背景,标着 ADVANCED/BEGINNER。
+# 它比讲解片更有害:动作是理想化的动画,不是真人技术,拿去训练会污染模型。
+# 而且现有判据一个都拦不住 —— 动画人物有挥拍、有球、动作还特别标准。
+#
+# 判据:**梯度恰好为零的像素占比**。真实摄像有传感器噪声,大片区域不可能
+# 梯度精确为 0;渲染画面的纯色背景可以。13 个样本实测:
+#
+#     3D 动画(2 个)     55.0% / 55.4%    饱和度 0.0
+#     实拍(11 个)       5.3% ~ 17.8%     饱和度 30~142
+#                       间隔 37 个点
+#
+# 两个信号都干净分离,门槛取中间(35%),离两边都远。
+# 实拍样本里包括暗场地、有模糊黑边的竖屏片 —— 这些最容易误伤,都没超过 18%。
+ANIM_ZERO_GRAD_MAX = 0.35
+
+
+def looks_rendered(path, n=16):
+    """→ (是不是渲染/动画, 零梯度占比)。读不出时按"不是"处理,不误杀。"""
+    cap = open_video(path)
+    if not cap.isOpened():
+        return False, 0.0
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    if total <= 0:
+        cap.release()
+        return False, 0.0
+    idx = np.linspace(0, max(0, total - 2), n).astype(int)
+    fr0 = []
+    for i in idx:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
+        ok, fr = cap.read()
+        if not ok:
+            continue
+        h, w = fr.shape[:2]
+        if w > 640:
+            fr = cv2.resize(fr, (640, int(h * 640 / w)))
+        g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
+        gx = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3)
+        gy = cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=3)
+        fr0.append(float(((np.abs(gx) + np.abs(gy)) == 0).mean()))
+    cap.release()
+    if not fr0:
+        return False, 0.0
+    z = float(np.median(fr0))
+    return z >= ANIM_ZERO_GRAD_MAX, z
+
+
+# --- 判据之三:这一段里球在不在来回打 ---------------------------------------
+# 用户反馈"还是有一些视频的剪辑不到位,该剪掉的没有剪掉",并提出用球运动做判据。
+#
+# **注意历史**:球轨迹在本项目被判过无效(死路 #6),但那次做的是**逐拍过滤**
+# ("这一拍是不是真挥拍"),真拍保留率只有 67%、纯度零提升。
+# 这里的问题粗得多:一段十几秒里有没有持续的球运动。即使一半的帧检不到球,
+# 只要整段球斑持续存在就够判 —— 容错高得多,不能拿上次的结论否掉这次。
+#
+# 实测(同一片子的不同段):
+#     说话+晃拍(用户指出)   每帧球斑中位 0.0
+#     真打球 70~101s        1.0
+#     真打球 148~164s       2.0
+#     ball_trajectory       6.0
+#     students__016        23.0
+# "有球斑的帧占比"分不开(0.48 vs 0.63,噪声也会产生球斑),
+# **中位数**才行:真打球时球斑是持续存在的,说话时大部分帧一个都没有。
+# 只用来挡"画面里压根没球"的时段(讲解/空挥/片头片尾)。
+# **它挡不住"有球但没在打"** —— 杂物多的场地这个量会饱和。
+# 那种情况靠挥拍判据 + 细粒度切分来管,不要试图调这个门槛去解决。
+BALL_MEDIAN_MIN = 1.0
+
+
+def ball_activity(path, t0=None, t1=None, max_frames=600, chunks=3):
+    """→ {帧数, 有球斑的帧占比, 每帧球斑中位} 或 None。
+
+    ## 这个判据能干什么、不能干什么(实测,别再重复试)
+
+    **能**:识别"画面里压根没有球"的时段 —— 讲解、空挥、片头片尾。
+    实测用户指出的那段说话晃拍中位 0.0,而真打球 1.0~2.0。
+
+    **不能**:在杂物多的场地区分"在打"和"站着"。实测一段少儿集体课
+    全片中位 6~9(门槛才 1.0),孩子排队站着不动的时段也是 9.0。
+    把检测结果画到帧上看得很清楚,红圈落在桌上那**一盆备用球**、
+    墙上的**插座**、教练**手臂边缘**,而真正在打的球一个没圈中。
+
+    ## 试过用轨迹替代计数,更差,别再走这条路
+
+    想法是:真打球=一个球快速移动,杂物=一堆斑点几乎不动,
+    所以改用 `track_ball`(按运动学签名筛 tracklet)。实测结果**两头都错**:
+
+        女子多球(最好的素材)   有球帧占比  0%   → 会被整段丢掉
+        少儿集体课站着不动     有球帧占比 50%   → 照样留下
+
+    原因:好素材里球太快、时隐时现,tracklet 长度不够 5 帧被淘汰
+    (放宽速度门槛到 1.0 仍是 0%,说明是太**短**不是太**慢**);
+    而杂物斑点多,反而容易被虚假串联成长轨迹。
+    **计数版虽然宽松,但从不误伤好素材;轨迹版会毁掉最好的素材。**
+
+    ## 内存
+
+    三帧差分只要相邻三帧,用长度 3 的滚动缓冲,不攒整段
+    (第一版攒 600 帧 ~300MB,和 worker 并发时直接 OOM)。
+    窗口铺开在整段上,不能只看开头。
+    """
+    import ball_tracker as BT
+    cap = open_video(path)
+    if not cap.isOpened():
+        return None
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    a = int((t0 or 0) * fps)
+    b = min(int(t1 * fps) if t1 else n, a + max_frames)
+    span = max(0, b - a)
+    if span <= max_frames:
+        windows = [(a, b)]
+    else:
+        per = max(3, max_frames // chunks)
+        step = (span - per) / float(chunks - 1)
+        windows = [(a + int(i * step), a + int(i * step) + per)
+                   for i in range(chunks)]
+    cnt = []
+    n_read = 0
+    for wa, wb in windows:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, wa)
+        buf = []
+        for _ in range(wb - wa):
+            ok, fr = cap.read()
+            if not ok:
+                break
+            n_read += 1
+            g = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
+            h, w = g.shape
+            if w > 960:      # 统一到 960 宽,球的像素尺寸才对得上参数
+                g = cv2.resize(g, (960, int(h * 960 / w)))
+            buf.append(g)
+            if len(buf) > 3:
+                buf.pop(0)
+            if len(buf) == 3:
+                cnt.append(len(BT.detect_candidates(buf[0], buf[1], buf[2])))
+    cap.release()
+    if n_read < 5 or not cnt:
+        return None
+    cnt = np.asarray(cnt)
+    return {"帧数": n_read,
+            "有球斑的帧占比": float((cnt > 0).mean()),
+            "每帧球斑中位": float(np.median(cnt))}
+
+
+# --- 第四步:整段视频值不值得留 ----------------------------------------------
+# 用户要求:「我们可以检测一段视频是否需要被过多剪辑成碎片化片段,
+# 这样的应该直接废弃提出素材库」。
+#
+# 道理很直接:剪得稀碎的片子,每段只有两三秒,凑不出连贯的几板,
+# 而且每次切换都可能换了人、换了机位 —— 留着弊大于利。
+# 我们要的是"同一个人、同一个机位、连着打十几板"这样的整段。
+# 用户早先定过规矩:**不设时长门槛** —— 有没有用取决于里面有没有完整挥拍,
+# 不是秒数(当时实测:现有素材 7% 不到 5 秒、24% 不到 15 秒)。
+# 所以这里段长门槛只取"够装下两板"的下限,不拿它当质量判据。
+# 实测反例:一个教学片有 5 段真在打球(峰/秒 1.09~1.50),但每段 2.5~4.7 秒,
+# 用 6 秒门槛会把它们全砍掉 —— 那不是碎片,那是真数据。
+MIN_SEG_S = 3.0
+# "碎不碎"改用**可用总时长**判,而不是靠单段长短:
+# 一堆两三秒的片段如果加起来足够多,依然是有用的素材。
+MIN_TOTAL_S = 25.0     # 单个机位的可用素材总时长下限
+MIN_LONGEST_S = 6.0    # 但至少要有一段撑得住,全是 3 秒碎片说明剪得太狠
+
+
+def verdict(kept, total_s):
+    """整段视频收不收。→ (收不收, 原因, 统计)"""
+    segs = sorted((x["secs"] for x in kept), reverse=True)
+    usable = [x for x in segs if x >= MIN_SEG_S]
+    st = {"段数": len(segs), "有效段数": len(usable),
+          "有效总时长": sum(usable), "最长段": segs[0] if segs else 0.0,
+          "平均段长": (sum(usable) / len(usable)) if usable else 0.0,
+          "利用率": (sum(usable) / total_s) if total_s else 0.0}
+    if not usable:
+        return False, "没有一段连续 %.0f 秒以上的可用素材" % MIN_SEG_S, st
+    if st["最长段"] < MIN_LONGEST_S:
+        return False, ("最长的一段才 %.0f 秒,太碎" % st["最长段"]), st
+    if st["有效总时长"] < MIN_TOTAL_S:
+        return False, ("有效素材只有 %.0f 秒,太少" % st["有效总时长"]), st
+    return True, "", st
+
+
+# --- 第四步之二:按机位分组 --------------------------------------------------
+# **不能把留下来的镜头一股脑接成一个视频。** 实测样片:9 个保留镜头来自
+# 6 个不同机位(其中 4 个镜头背景相关 0.93~0.96,是同一机位;其余各自独立)。
+# 合成一个再打上同一个 session_key,等于人为制造"一个场次混了 6 个机位" ——
+# 而"技术与场次共线"正是本项目一路失败的根因。
+#
+# 所以:同机位的接成一个视频(一个场次),不同机位分开出。
+SAME_CAMERA_CORR = 0.60
+
+
+def group_by_camera(path, kept):
+    """把保留的镜头按机位分组。→ [[镜头...], [镜头...]]
+
+    用每个镜头开头的一帧作背景指纹。同一机位下背景(球台、地面、墙)几乎不变,
+    换机位则骤降。人物差异在 48x27 的小图上影响有限 —— 实测同机位 0.93+,
+    不同机位 0.06~0.43。
+    """
+    if len(kept) <= 1:
+        return [list(kept)]
+    cap = open_video(path)
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    sigs = []
+    for x in kept:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(x["start"] + fps))
+        ok, fr = cap.read()
+        if not ok:
+            sigs.append(None)
+            continue
+        g = cv2.resize(cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY), (48, 27)).astype(np.float32)
+        sigs.append((g - g.mean()) / (g.std() + 1e-6))
+    cap.release()
+    groups, used = [], set()
+    for i in range(len(kept)):
+        if i in used or sigs[i] is None:
+            continue
+        g = [i]; used.add(i)
+        for j in range(i + 1, len(kept)):
+            if j in used or sigs[j] is None:
+                continue
+            if float((sigs[i] * sigs[j]).mean()) > SAME_CAMERA_CORR:
+                g.append(j); used.add(j)
+        groups.append([kept[k] for k in g])
+    return groups
+
+
+# --- 第三步:把留下来的镜头接成一个视频 --------------------------------------
+def render(path, kept, fps, out_path, crf=20):
+    """把保留的镜头拼成**一个**视频。用户要的是"仍然还是一个视频,
+    只是没有无用的地方",不是一堆碎片文件。
+
+    必须重新编码,不能用 -c copy:切点不在关键帧上时,copy 会把边界
+    对齐到最近的关键帧,导致实际剪出来的范围和算出来的不一致。
+    """
+    import subprocess, tempfile, shutil
+    if not kept:
+        return None, "没有可保留的镜头"
+    tmp = tempfile.mkdtemp(prefix="shotcut_")
+    parts = []
+    try:
+        for k, seg in enumerate(kept):
+            a, b = seg["start"], seg["end"]
+            frag = os.path.join(tmp, "p%03d.mp4" % k)
+            r = subprocess.run(
+                ["ffmpeg", "-y", "-ss", "%.3f" % (a / fps),
+                 "-i", path, "-t", "%.3f" % ((b - a) / fps),
+                 "-an",                      # 丢掉声音:分析用不上,还省一半时间
+                 "-c:v", "libx264", "-crf", str(crf), "-preset", "veryfast",
+                 "-pix_fmt", "yuv420p", frag],
+                capture_output=True)
+            if r.returncode == 0 and os.path.exists(frag):
+                parts.append(frag)
+        if not parts:
+            return None, "所有片段都切失败了"
+        lst = os.path.join(tmp, "list.txt")
+        with open(lst, "w", encoding="utf-8") as f:
+            for q in parts:
+                f.write("file '%s'\n" % q.replace("\\", "/"))
+        r = subprocess.run(["ffmpeg", "-y", "-f", "concat", "-safe", "0",
+                            "-i", lst, "-c", "copy", out_path],
+                           capture_output=True)
+        if r.returncode != 0 or not os.path.exists(out_path):
+            return None, "拼接失败:" + r.stderr.decode("utf-8", "replace")[-160:]
+        return out_path, None
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+# 段内细分:一个长镜头里往往**打一阵、停一阵**,整段只给一个结论就会
+# 要么把停顿一起留下,要么把这一整段丢掉。实测一段少儿集体课:
+#     0~ 5s 在打   板/秒 1.41  腕速 2.39
+#    15~20s 站着   板/秒 0.40  腕速 0.52
+#    25~30s 在打   板/秒 1.41  腕速 2.18
+#    35~40s 站着   板/秒 0.31  腕速 0.46
+# **按 5 秒窗口看,挥拍判据本来就分得开** —— 分不开的是整段判定这个粒度。
+# 所以超过 REFINE_MIN_S 的段再按窗口细分一次,只留通过的连续子段。
+REFINE_MIN_S = 12.0      # 短段不细分:一来本来就短,二来省算力
+REFINE_WIN_S = 5.0       # 和实测出分辨力的粒度一致
+
+
+def refine_segment(path, a, b, fps, series=None, dt=None, sframes=None):
+    """把 [a,b) 帧按窗口细分,只留挥拍达标的连续子段。→ [(起,止)] 帧号
+
+    只用挥拍判据,不用球判据 —— 球判据在杂物多的场地会饱和(见
+    `ball_activity` 文档),拿它做细粒度判定只会加噪声。
+
+    **复用调用方已经算好的腕速序列**(`series`),不重跑姿态估计。
+    第一版每个窗口各调一次 `swing_stats`,等于把整段的姿态推理又做一遍,
+    实测让单个视频的 condense 从约 400 秒涨到 803 秒。
+    切片按 `sframes`(每个速度值对应的真实帧号)来做,不按下标推算 ——
+    姿态漏检会让序列比采样帧数短,推算出来的帧号是错的。
+    """
+    dur = (b - a) / float(fps)
+    if (dur < REFINE_MIN_S or series is None or dt is None
+            or sframes is None or len(sframes) != len(series)):
+        return [(a, b)]
+    step = int(REFINE_WIN_S * fps)
+    ok_wins = []
+    t = a
+    while t < b:
+        t2 = min(b, t + step)
+        if (t2 - t) / float(fps) < 1.5:      # 尾巴太短,并进上一个窗口判定
+            if ok_wins and ok_wins[-1][1] == t:
+                ok_wins[-1] = (ok_wins[-1][0], t2)
+            break
+        sel = (sframes >= t) & (sframes < t2)
+        st = _stats_from_series(series[sel], dt) if sel.any() else None
+        good = (st and st["peaks_per_s"] >= SWING_PEAKS_PER_S
+                and st["speed_med"] >= SWING_SPEED_MIN)
+        if good:
+            # 和上一个通过的窗口相邻就接起来
+            if ok_wins and ok_wins[-1][1] == t:
+                ok_wins[-1] = (ok_wins[-1][0], t2)
+            else:
+                ok_wins.append((t, t2))
+        t = t2
+    # 太短的子段不要:凑不出连贯的几板
+    return [(x, y) for x, y in ok_wins if (y - x) / float(fps) >= MIN_SEG_S]
+
+
+def condense(path, out_prefix, device="cpu", verbose=True):
+    """切镜头 -> 只留真在击球的 -> **按机位分组** -> 每组出一个视频。
+
+    返回 [(输出路径, 统计), ...]。同一机位的接成一个文件(= 一个拍摄场次),
+    不同机位分开 —— 混在一起会毁掉分组评估。
+    """
+    # 先看是不是渲染/动画 —— 整片级判断,一票否决,后面的都不用跑了
+    rendered, z = looks_rendered(path)
+    if rendered:
+        return [], "是渲染/动画不是实拍(零梯度像素 %.0f%%)" % (100 * z)
+    shots, fps, total = detect_shots(path)
+    if not shots:
+        return [], "切不出镜头"
+    scored = score_shots(path, shots, device=device)
+    model = _make_model(device)
+    for x in scored:
+        if not x["keep"]:
+            continue
+        st, ser, dt_, sfr = swing_stats(path, x["start"], x["end"], model,
+                                        want_series=True)
+        x["_ser"], x["_dt"], x["_sfr"] = ser, dt_, sfr
+        x["peaks_per_s"] = st["peaks_per_s"] if st else 0.0
+        x["speed_med"] = st["speed_med"] if st else 0.0
+        # **长段不做整段判定,直接交给段内细分。**
+        # 长镜头里对打和讲解交替时,整段平均值毫无意义 —— 实测一个
+        # 235 秒的镜头:里面有真对打,但被讲解部分稀释后整段腕速只有 0.61,
+        # 整段一判就全丢了(而 refine_segment 只对"整段已通过"的段生效,
+        # 根本没机会跑)。**顺序错了:该先按窗口判,而不是先按整段判。**
+        # 短段仍用整段判定:窗口切不出几个,整段值就是最好的估计。
+        long_seg = x["secs"] >= REFINE_MIN_S
+        if not st:
+            x["keep"] = False
+            x["why"] = "跟不到人,算不出挥拍"
+            continue
+        if not long_seg and (st["peaks_per_s"] < SWING_PEAKS_PER_S
+                             or st["speed_med"] < SWING_SPEED_MIN):
+            x["keep"] = False
+            x["why"] = ("没有真正击球(每秒 %.2f 板,腕速 %.2f)"
+                        % (x["peaks_per_s"], x["speed_med"]))
+            continue
+        # 球的数值**只记录,不参与丢弃**。理由是实测出来的:
+        #
+        # 一开始把它当成"必须同时满足"的条件,是在**一个视频上标定**的
+        # (那片子说话晃拍中位 0.0、真打球 1.0~2.0,看着分得很干净)。
+        # 换一个视频立刻翻车 —— T5XrEhi55EY(女子多球,最好的素材之一):
+        #
+        #     丢在打分阶段 21 段 | 丢在挥拍 12 段 | **丢在球判据 32 段**
+        #     可用素材 346s -> 153s
+        #
+        # 被球判据丢掉的段,挥拍数值是顶级的:腕速 2.14 / 2.52 / 2.90
+        # (好素材中位数才 2.0~2.7)。也就是说**它专杀最好的素材**。
+        #
+        # 试过调低亮度门槛救:84s 段 0.0->2.0 救回来了,但
+        # **141~150s 那段(腕速 2.90)在任何亮度设置下都是 0.0**,
+        # 而少儿课的杂物从 9.0 涨到 22.0,饱和更严重 ——
+        # 是拿一种失败换另一种,不是修好。
+        #
+        # 净账:两个视频上抓对 1 段,错杀 32 段。**不配当阻断条件。**
+        # 数值仍然记下来:诊断有用,将来若能按场地自适应再考虑启用。
+        ba = ball_activity(path, x["start"] / fps, x["end"] / fps)
+        x["ball_med"] = ba["每帧球斑中位"] if ba else -1.0
+    kept = [x for x in scored if x["keep"] and x["secs"] >= MIN_SEG_S]
+    # 段内细分:长镜头里"打一阵停一阵"的停顿部分在这里被剔掉
+    refined = []
+    for x in kept:
+        subs = refine_segment(path, x["start"], x["end"], fps,
+                              x.get("_ser"), x.get("_dt"), x.get("_sfr"))
+        for (sa, sb) in subs:
+            y = dict(x)
+            y.pop("_ser", None)          # 大数组别跟着往下传
+            y.pop("_sfr", None)
+            y["start"], y["end"] = sa, sb
+            y["secs"] = (sb - sa) / float(fps)
+            refined.append(y)
+    if verbose and len(refined) != len(kept):
+        print("  段内细分:%d 段 -> %d 段(剔掉段内停顿)"
+              % (len(kept), len(refined)), flush=True)
+    kept = refined
+    if not kept:
+        return [], "没有一段连续 %.0f 秒以上真在击球的素材" % MIN_SEG_S
+
+    groups = group_by_camera(path, kept)
+    if verbose:
+        print("  %d 个镜头 -> 留 %d 个 -> 归为 %d 个机位"
+              % (len(shots), len(kept), len(groups)), flush=True)
+    outs = []
+    for gi, g in enumerate(groups, 1):
+        ok, why, st = verdict(g, total / fps if fps else 0)
+        if not ok:
+            if verbose:
+                print("     机位%d 废弃:%s" % (gi, why), flush=True)
+            continue
+        dst = "%s_cam%d.mp4" % (out_prefix, gi)
+        p, err = render(path, g, fps, dst)
+        if p:
+            outs.append((p, st))
+            if verbose:
+                print("     机位%d 留用 %.0fs (%d 段) -> %s"
+                      % (gi, st["有效总时长"], st["有效段数"], os.path.basename(p)), flush=True)
+        elif verbose:
+            print("     机位%d 输出失败:%s" % (gi, err), flush=True)
+    if not outs:
+        return [], "每个机位的素材都太碎或太少"
+    return outs, None
+
+
+
+if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    for p in sys.argv[1:]:
+        print("%-40s %s" % (os.path.basename(p)[:40], describe(p)))

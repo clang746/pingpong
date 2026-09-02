@@ -1,0 +1,482 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>上传乒乓球训练视频</title>
+<style>
+ body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
+      background:#141414;color:#eee}
+ .wrap{max-width:860px;margin:0 auto;padding:28px 20px 60px}
+ h1{font-size:22px;margin:0 0 4px} .sub{color:#888;font-size:14px;margin-bottom:22px}
+ .card{background:#1e1e1e;border-radius:8px;padding:18px;margin-bottom:16px}
+ .card h2{font-size:15px;margin:0 0 10px;color:#9ad}
+ label{display:block;color:#aaa;font-size:13px;margin:10px 0 4px}
+ input,select,button{font:inherit;background:#2b2b2b;color:#eee;
+      border:1px solid #444;border-radius:6px;padding:9px 11px}
+ input,select{width:100%;box-sizing:border-box}
+ button{cursor:pointer;background:#2d6cdf;border-color:#2d6cdf;width:100%;
+      padding:13px;font-size:16px;margin-top:16px}
+ button:disabled{background:#333;border-color:#444;color:#888;cursor:default}
+ button.ghost{background:#2b2b2b;border-color:#444;padding:9px 14px;
+      font-size:14px;width:auto;margin-top:0}
+ #drop{border:2px dashed #444;border-radius:8px;padding:34px;text-align:center;
+      color:#888;cursor:pointer}
+ #drop.on{border-color:#2d6cdf;background:#1a2233;color:#cde}
+ .req li{margin:5px 0}
+ .req b{color:#ffd23f}
+ .ck{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #2a2a2a;
+      align-items:flex-start;font-size:14px}
+ .ck .m{flex:0 0 42px;font-weight:700}
+ .ok{color:#3ba55d} .bad{color:#e04f4f} .warn{color:#ffd23f}
+ .msg{padding:14px;border-radius:6px;margin-top:14px;line-height:1.7}
+ .msg.ok{background:#16301f;border:1px solid #2a6b41;color:#bfe6cd}
+ .msg.bad{background:#33191b;border:1px solid #7a3238;color:#f0c4c8}
+ .bar{height:6px;background:#2a2a2a;border-radius:3px;overflow:hidden;margin-top:12px}
+ .bar i{display:block;height:100%;background:#2d6cdf;width:0;transition:width .2s}
+ a{color:#7ab7ff}
+ .qwrap{overflow-x:auto;margin-top:12px}
+ .qt{width:100%;border-collapse:collapse;font-size:13px;min-width:640px}
+ .qt th{text-align:left;color:#888;font-weight:400;font-size:12px;
+      padding:5px 6px;border-bottom:1px solid #2a2a2a;white-space:nowrap}
+ .qt td{padding:5px 6px;border-bottom:1px solid #262626;vertical-align:middle}
+ .qt td.n{color:#ccc;word-break:break-all;min-width:150px}
+ .qt td.s{white-space:nowrap}
+ .qt input,.qt select{padding:5px 7px;font-size:12px}
+ .qt input{min-width:130px}
+ .qt tr.done td.n{color:#888}
+ .pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;
+      white-space:nowrap}
+ .p-wait{background:#2a2a2a;color:#999}
+ .p-run{background:#1d3a5c;color:#9cd0ff}
+ .p-ok{background:#1d4a2c;color:#8fe0ab}
+ .p-bad{background:#3a1d20;color:#f0a8ae}
+ .p-dup{background:#3a3320;color:#e0c98a}
+ .why{color:#888;font-size:11px;margin-top:3px;max-width:220px}
+ .sum{display:flex;gap:22px;flex-wrap:wrap;margin-top:12px}
+ .sum div{min-width:70px}
+ .sum b{display:block;font-size:22px;font-family:monospace}
+ .sum span{color:#888;font-size:12px}
+ .fill{background:#242424;border-radius:6px;padding:10px 12px;margin-top:12px;
+      font-size:13px;color:#aaa;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+ .fill input{width:190px}
+ .note{color:#888;font-size:12px;margin-top:8px}
+ .rm{color:#777;cursor:pointer;font-size:15px;padding:0 4px}
+ .rm:hover{color:#e04f4f}
+</style>
+<script src="/topbar.js"></script>
+<div class="wrap">
+  <h1>上传乒乓球训练视频</h1>
+  <div class="sub">你上传的视频会用于训练动作分析模型。系统会先自动检查拍得合不合用,
+    不合用会直接告诉你哪里要改。</div>
+
+  <div class="card" id="wantbox" style="display:none">
+    <h2>最需要这些动作(拍到任何一项都很有价值)</h2>
+    <div id="wantlist" style="color:#ddd;font-size:14px"></div>
+    <div style="color:#888;font-size:13px;margin-top:10px">
+      这些动作目前素材太少,模型对它们几乎没有概念。
+      常见动作(比如反手推挡)已经够多了,再多传帮助有限。
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>拍摄要求(照着做,基本都能通过)</h2>
+    <ul class="req">
+      <li><b>手机要架稳</b> —— 放三脚架或靠墙固定。<b>不要手持、不要跟着球移动、不要切换机位</b>。
+        这是最容易被拒收的一条:画面一直动的话,系统没法比较动作角度。</li>
+      <li><b>打球的人完整入镜</b>,人在画面里占到 <b>1/5 以上</b>。</li>
+      <li><b>时长不限</b> —— 长短都收。有完整的挥拍动作就有用。</li>
+      <li><b>手机竖拍横拍都行</b>,系统会自动把画面转正。</li>
+      <li><b>一个视频就是一个单位</b>:每段各自填自己的拍摄场次和机位,
+        只有确实是同一次拍摄的才填一样的。</li>
+    </ul>
+  </div>
+
+  <div class="card" id="gate" style="display:none">
+    <h2>请先注册或登录</h2>
+    <div style="color:#aaa">
+      上传需要账号。视频要能追溯到人:拍错了、传重了,我们才找得到你确认,
+      也才能整批撤下来。<br>
+      注册只要用户名和密码,<b>注册完就能直接传</b>,不用等审批
+      (等审批的是标注权限,那是另一回事)。
+    </div>
+    <a href="/account?reg=1"><button style="margin-top:16px">去注册 / 登录</button></a>
+  </div>
+
+  <div class="card" id="form">
+    <h2 id="pickTitle">选择视频</h2>
+    <div id="drop">点这里选文件,或把视频拖进来</div>
+    <input type="file" id="f" accept="video/*" style="display:none">
+    <input type="file" id="fdir" webkitdirectory directory style="display:none">
+    <!-- 只有这个带 capture(直接开摄像头)。主 input 不能带,否则进不了相册。 -->
+    <input type="file" id="fcam" accept="video/*" capture="environment" style="display:none">
+    <div id="mobbtns" style="display:none;margin-top:12px">
+      <button class="ghost" id="pickCam">用相机拍一段</button>
+    </div>
+    <div id="batchbtns" style="display:none;margin-top:12px">
+      <button class="ghost" id="pickFiles">选多个文件</button>
+      <button class="ghost" id="pickDir" style="margin-left:8px">选整个文件夹</button>
+    </div>
+    <div id="reading" style="display:none;color:#9cd0ff;margin-top:10px;font-size:14px">
+      正在从相册读取视频…<span style="color:#888">段数多或文件大时要等十几秒,别重复点</span>
+    </div>
+    <div id="fname" style="color:#9ad;margin-top:10px"></div>
+
+    <div id="single">
+      <label>拍摄场次(同一个机位、同一次拍摄才填一样的,例如「体育馆3号台-侧面-0831」)</label>
+      <input id="sess" placeholder="不填也可以 —— 不填就当作单独一次拍摄">
+      <label>机位方向(可选)</label>
+      <select id="view">
+        <option value="">不确定</option><option value="side">侧面</option>
+        <option value="front_side">正侧面</option><option value="back">后方</option>
+        <option value="front">正面</option>
+      </select>
+    </div>
+
+    <div id="multi" style="display:none">
+      <div class="qwrap"><table class="qt">
+        <thead><tr><th>文件</th><th>大小</th><th>拍摄场次</th><th>机位</th>
+          <th>状态</th><th></th></tr></thead>
+        <tbody id="qbody"></tbody>
+      </table></div>
+      <div class="fill">
+        <span>如果其中<b>确实是同一次拍摄</b>的几段:</span>
+        <input id="fillsess" placeholder="场次名">
+        <select id="fillview" style="width:auto">
+          <option value="">机位不变</option><option value="side">侧面</option>
+          <option value="front_side">正侧面</option><option value="back">后方</option>
+          <option value="front">正面</option>
+        </select>
+        <button class="ghost" id="fillall">填给全部</button>
+      </div>
+      <div class="note"><b>不确定就留空。</b>留空表示这段视频自成一个单位 —— 这是安全的。
+        把不相干的视频填成同一个场次反而有害:模型会把它们当成一次拍摄,
+        评估结果会虚高。</div>
+    </div>
+
+    <button id="go" disabled>上传并检查</button>
+    <button class="ghost" id="stop" style="display:none;width:100%;margin-top:10px">停止,剩下的不传了</button>
+    <div class="bar" id="barbox" style="display:none"><i id="bar"></i></div>
+    <div id="prog" style="color:#888;font-size:13px;margin-top:8px"></div>
+  </div>
+
+  <div id="result"></div>
+</div>
+<script>
+function q(s){ return document.getElementById(s); }
+// 让人在**传之前**就知道传什么有用 —— 传完再说就晚了
+fetch('/api/status').then(function(r){ return r.json(); }).then(function(d){
+  var w = (d.wanted || []).slice(0, 6);
+  if (!w.length) return;
+  q('wantbox').style.display = '';
+  q('wantlist').innerHTML = w.map(function(x){
+    return '<span style="display:inline-block;background:#2b2b2b;border:1px solid #444;' +
+      'border-radius:16px;padding:4px 12px;margin:3px 4px 3px 0;' +
+      (x.priority === 0 ? 'border-color:#7a5a20;color:#ffd88a' : '') + '">' +
+      esc(x.tech) + '</span>';
+  }).join('');
+}).catch(function(){});
+function tok(){ try { return localStorage.getItem('pp_token')||''; } catch(e){ return ''; } }
+
+var files = [];
+var maxBatch = 20;        // 普通用户每批上限;工作人员放宽到 200
+var isStaff = false;      // 只用来决定上限和“选整个文件夹”,不再决定能不能多选
+var running = false, stopped = false;
+var VIDEO_RE = /\.(mp4|mov|m4v|avi|mkv|wmv|flv|webm|mpg|mpeg|3gp)$/i;
+var VIEWS = [['','不确定'],['side','侧面'],['front_side','正侧面'],
+             ['back','后方'],['front','正面']];
+function mb(n){ return (n/1048576).toFixed(1) + ' MB'; }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+                                 .replace(/"/g,'&quot;'); }
+
+function isVideo(f){
+  // 扩展名和 MIME 任一命中即可:有的安卓选择器给的文件名没有扩展名,
+  // 只看扩展名会把真视频误杀掉。
+  return VIDEO_RE.test(f.name) || /^video\//.test(f.type || '');
+}
+
+function setFiles(list, append){
+  var arr = [];
+  for (var i = 0; i < list.length; i++) arr.push(list[i]);
+  // 选文件夹会把整个目录都给进来,非视频先滤掉,
+  // 否则缩略图和 .DS_Store 会白占队列。
+  var dropped = arr.length;
+  arr = arr.filter(isVideo);
+  var skipped = dropped - arr.length;
+  var over = 0;
+  var room = maxBatch - (append ? files.length : 0);
+  if (arr.length > room){ over = arr.length - room; arr = arr.slice(0, Math.max(0, room)); }
+  // 一个视频 = 一个单位。场次和机位各自记在自己身上,不能整批共用 ——
+  // 把不相干的视频并成一个场次会毁掉分组评估(本项目所有失败实验的根因)。
+  var add = arr.map(function(f){
+    return {f:f, name:f.name, size:f.size, sess:'', view:'', state:'wait', note:''};
+  });
+  files = append ? files.concat(add) : add;
+  render(skipped, over);
+}
+
+function render(skipped, over){
+  var multi = files.length > 1;
+  q('single').style.display = multi ? 'none' : '';
+  q('multi').style.display  = multi ? '' : 'none';
+  q('go').disabled = files.length === 0;
+  q('go').textContent = multi
+    ? ('上传并检查这 ' + files.length + ' 个视频') : '上传并检查';
+  if (!files.length){ q('fname').textContent = ''; return; }
+  if (!multi){
+    q('fname').textContent = '已选:' + files[0].name + '  (' + mb(files[0].size) + ')';
+    return;
+  }
+  var total = files.reduce(function(a,x){ return a + x.size; }, 0);
+  q('fname').innerHTML = '已选 <b>' + files.length + '</b> 个视频,共 ' + mb(total) +
+    (skipped ? '  <span style="color:#e0a44f">(跳过 ' + skipped + ' 个非视频文件)</span>' : '') +
+    (over ? '<div style="color:#e0a44f;font-size:13px;margin-top:4px">' +
+      '一次最多 ' + maxBatch + ' 个,这次有 ' + over + ' 个没加进来。' +
+      '传完这批再选剩下的就行。</div>' : '');
+  q('qbody').innerHTML = files.map(function(x, i){
+    // iOS 相册导出的文件常常重名,前面加序号,否则队列里根本分不清谁是谁
+    var dup = files.filter(function(y){ return y.name === x.name; }).length > 1;
+    return '<tr id="r' + i + '"><td class="n">' +
+      (dup ? '<span style="color:#777">' + (i+1) + '. </span>' : '') + esc(x.name) + '</td>' +
+      '<td class="s">' + mb(x.size) + '</td>' +
+      '<td><input id="se' + i + '" value="' + esc(x.sess) + '" placeholder="留空=单独一次"></td>' +
+      '<td><select id="vw' + i + '">' + VIEWS.map(function(v){
+          return '<option value="' + v[0] + '"' + (v[0]===x.view?' selected':'') +
+                 '>' + v[1] + '</option>'; }).join('') + '</select></td>' +
+      '<td class="s" id="st' + i + '"><span class="pill p-wait">排队中</span></td>' +
+      '<td><span class="rm" data-i="' + i + '" title="从这一批里去掉">&times;</span></td></tr>';
+  }).join('');
+  files.forEach(function(x, i){
+    q('se'+i).onchange = function(){ x.sess = this.value.trim(); };
+    q('vw'+i).onchange = function(){ x.view = this.value; };
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.rm'), function(el){
+    el.onclick = function(){
+      if (running) return;
+      files.splice(parseInt(el.getAttribute('data-i'),10), 1);
+      render(0);
+    };
+  });
+}
+
+q('fillall').onclick = function(){
+  var s = q('fillsess').value.trim(), v = q('fillview').value;
+  files.forEach(function(x){ if (s) x.sess = s; if (v) x.view = v; });
+  render(0);
+};
+
+function setState(i, cls, text, note){
+  files[i].state = cls; files[i].note = note || '';
+  var td = q('st' + i);
+  if (td) td.innerHTML = '<span class="pill p-' + cls + '">' + text + '</span>' +
+                         (note ? '<div class="why">' + esc(note) + '</div>' : '');
+  var tr = q('r' + i);
+  if (tr && cls !== 'run' && cls !== 'wait') tr.className = 'done';
+}
+
+// iOS Safari 完全不支持 webkitdirectory,安卓浏览器也基本没用,
+// 在手机上显示这个按钮只会让人点了没反应。
+var IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+                (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform));
+var CAN_DIR = 'webkitdirectory' in document.createElement('input') && !IS_MOBILE;
+
+function applyMe(m){
+  var on = !!(m && m.logged_in);
+  q('form').style.display = on ? '' : 'none';
+  q('gate').style.display = on ? 'none' : '';
+  isStaff = !!(m && (m.role === 'annotator' || m.role === 'admin'));
+  maxBatch = isStaff ? 200 : 20;
+  q('f').multiple = true;                       // 所有人都能多选
+  q('batchbtns').style.display = on ? '' : 'none';
+  q('pickDir').style.display = (CAN_DIR && isStaff) ? '' : 'none';
+  q('mobbtns').style.display = on && IS_MOBILE ? '' : 'none';
+  q('pickTitle').textContent = '选择视频(可以一次选很多)';
+  if (IS_MOBILE){
+    q('drop').innerHTML = '点这里从相册选视频<div style="font-size:12px;margin-top:6px;' +
+      'color:#777">在相册里可以<b>按住滑动</b>连选多个</div>';
+    q('pickFiles').textContent = '从相册选多个';
+  } else {
+    q('drop').textContent = '点这里选文件(可多选),或把一批视频拖进来';
+  }
+}
+applyMe(window.PP_ME);
+document.addEventListener('pp-me', function(e){ applyMe(e.detail); });
+
+// iOS 从相册选完后,系统要先把视频**导出**一遍才交给网页。
+// 几段大视频能卡十几秒,而且期间完全没有反馈 —— 用户会以为没反应又点一次。
+// 所以:从选择器返回(window focus)后若迟迟没有 change,就显示"正在读取"。
+// 取消选择时也会 focus,那时 change 永远不来,所以任何一次点击都把它撤掉。
+var pickerOpen = false, readTimer = null;
+function armReading(){
+  pickerOpen = true;
+}
+window.addEventListener('focus', function(){
+  if (!pickerOpen) return;
+  pickerOpen = false;
+  clearTimeout(readTimer);
+  readTimer = setTimeout(function(){ q('reading').style.display = ''; }, 700);
+});
+function doneReading(){
+  clearTimeout(readTimer);
+  q('reading').style.display = 'none';
+}
+// 用户取消了选择的话,他回到页面后总会点点什么 —— 那时就撤掉提示
+document.addEventListener('click', function(){
+  if (q('reading').style.display !== 'none') doneReading();
+}, true);
+
+q('drop').onclick = function(){ armReading(); q('f').click(); };
+q('pickFiles').onclick = function(e){ e.preventDefault(); armReading(); q('f').click(); };
+q('pickDir').onclick = function(e){ e.preventDefault(); armReading(); q('fdir').click(); };
+q('pickCam').onclick = function(e){ e.preventDefault(); armReading(); q('fcam').click(); };
+// 相机一次只出一段,用追加:连拍几段才不会互相顶掉
+q('fcam').onchange = function(e){ doneReading(); setFiles(e.target.files, true); e.target.value = ''; };
+q('f').onchange = function(e){ doneReading(); setFiles(e.target.files); };
+q('fdir').onchange = function(e){ doneReading(); setFiles(e.target.files); };
+['dragenter','dragover'].forEach(function(ev){
+  q('drop').addEventListener(ev, function(e){
+    e.preventDefault(); q('drop').classList.add('on'); });
+});
+['dragleave','drop'].forEach(function(ev){
+  q('drop').addEventListener(ev, function(e){
+    e.preventDefault(); q('drop').classList.remove('on'); });
+});
+q('drop').addEventListener('drop', function(e){
+  if (e.dataTransfer.files.length) setFiles(e.dataTransfer.files);
+});
+
+// 一个一个传,不并发:质检本身要跑十几秒,同时开几十个只会互相拖慢,
+// 还可能把内存和磁盘一起打满。串行慢一点,但每一个的结果都清清楚楚。
+function uploadOne(item, onProgress){
+  return new Promise(function(resolve){
+    var fd = new FormData();
+    fd.append('file', item.f);
+    fd.append('session_key', item.sess || '');
+    fd.append('view_hint', item.view || '');
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/api/upload');
+    xhr.setRequestHeader('X-Token', tok());
+    xhr.upload.onprogress = function(e){
+      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = function(){
+      var r = null;
+      try { r = JSON.parse(xhr.responseText); } catch(e){}
+      resolve({status: xhr.status, data: r});
+    };
+    xhr.onerror = function(){ resolve({status: 0, data: null}); };
+    xhr.send(fd);
+  });
+}
+
+q('stop').onclick = function(){
+  stopped = true; q('stop').disabled = true;
+  q('stop').textContent = '正在停...(当前这个传完就停)';
+};
+
+q('go').onclick = async function(){
+  if (!files.length || running) return;
+  if (files.length === 1){
+    files[0].sess = q('sess').value.trim();
+    files[0].view = q('view').value;
+  }
+  running = true; stopped = false;
+  q('go').disabled = true;
+  q('result').innerHTML = '';
+  q('barbox').style.display = 'block';
+  if (files.length > 1){
+    q('stop').style.display = ''; q('stop').disabled = false;
+    q('stop').textContent = '停止,剩下的不传了';
+  }
+
+  var n = files.length, expired = false;
+  for (var i = 0; i < n; i++){
+    if (stopped) break;
+    var it = files[i];
+    if (it.state === 'ok' || it.state === 'dup') continue;
+    setState(i, 'run', '上传中');
+    q('prog').textContent = '第 ' + (i+1) + ' / ' + n + ' 个:' + it.name;
+    q('go').textContent = '上传中,请不要关闭页面...';
+
+    var res = await uploadOne(it, (function(idx){ return function(p){
+      q('bar').style.width = (p*100) + '%';
+      if (p >= 0.99){
+        var td = q('st' + idx);
+        if (td) td.innerHTML = '<span class="pill p-run">检查中</span>';
+      }
+    }; })(i));
+    q('bar').style.width = '0%';
+
+    if (res.status === 401){ expired = true; setState(i,'wait','排队中'); break; }
+    var d = res.data;
+    if (!d)                setState(i, 'bad', '失败', '网络中断,没传上去');
+    else if (d.duplicate)  setState(i, 'dup', '重复', '库里已经有这段了');
+    else if (d.ok)         setState(i, 'ok',  '已收下');
+    else                   setState(i, 'bad', '拒收', d.message || '未通过质检');
+    if (n === 1) showSingle(d);
+  }
+
+  running = false;
+  q('barbox').style.display = 'none';
+  q('stop').style.display = 'none';
+  q('prog').textContent = '';
+  q('go').disabled = false;
+  q('go').textContent = files.length > 1
+    ? ('上传并检查这 ' + files.length + ' 个视频') : '上传并检查';
+
+  if (expired){
+    q('result').innerHTML = '<div class="msg bad">登录已失效,' +
+      '<a href="/account">请重新登录</a>后再传。已经传上去的不受影响。</div>';
+  } else if (n > 1){
+    showBatch(stopped);
+  }
+};
+
+function showBatch(wasStopped){
+  var c = {ok:0, bad:0, dup:0, wait:0};
+  files.forEach(function(x){ c[x.state] = (c[x.state]||0) + 1; });
+  var h = '<div class="card"><h2>这一批的结果</h2><div class="sum">' +
+    '<div><b class="ok">' + c.ok + '</b><span>已收下</span></div>' +
+    '<div><b class="bad">' + c.bad + '</b><span>拒收/失败</span></div>' +
+    '<div><b class="warn">' + c.dup + '</b><span>重复,已跳过</span></div>' +
+    (c.wait ? '<div><b>' + c.wait + '</b><span>没传(已停止)</span></div>' : '') +
+    '</div>';
+  if (wasStopped) h += '<div class="msg bad">你停止了上传,还有 ' + c.wait +
+                       ' 个没传。再点一次上传会接着传剩下的。</div>';
+  if (c.ok) h += '<div class="msg ok"><b>' + c.ok + ' 个已进入处理队列。</b><br>' +
+    '骨架处理要花点时间,处理完就能在<a href="/label">标注台</a>里看到。</div>';
+  if (c.bad) h += '<div style="color:#888;font-size:13px;margin-top:10px">' +
+    '被拒收的原因写在每一行下面。按提示调整后重拍再传即可。</div>' +
+    '<button class="ghost" id="retry" style="margin-top:12px">只重传失败的 ' +
+    c.bad + ' 个</button>';
+  h += '</div>';
+  q('result').innerHTML = h;
+  if (q('retry')) q('retry').onclick = function(){
+    // 保留原来填好的场次/机位,不要让人重填一遍
+    files = files.filter(function(x){ return x.state === 'bad'; })
+                 .map(function(x){ return {f:x.f, name:x.name, size:x.size,
+                                           sess:x.sess, view:x.view,
+                                           state:'wait', note:''}; });
+    render(0); q('result').innerHTML = '';
+  };
+}
+
+function showSingle(d){
+  if (!d){ q('result').innerHTML =
+    '<div class="msg bad">网络中断,没传上去。请重试。</div>'; return; }
+  var h = '<div class="card"><h2>检查结果</h2>';
+  (d.checks || []).forEach(function(c){
+    var cls = c.passed ? 'ok' : 'bad';
+    var mark = c.passed ? '通过' : '不通过';
+    if (c.passed && /建议|留意|放行/.test(c.detail)) { cls = 'warn'; mark = '注意'; }
+    h += '<div class="ck"><span class="m ' + cls + '">' + mark + '</span>' +
+         '<span><b>' + c.name + '</b><br><span style="color:#999">' +
+         c.detail + '</span></span></div>';
+  });
+  h += '<div class="msg ' + (d.ok ? 'ok' : 'bad') + '">' +
+       (d.duplicate ? '' : (d.ok ? '<b>已收下,谢谢!</b><br>' : '<b>这段暂时不能用</b><br>')) +
+       (d.message || '') + '</div>';
+  if (!d.ok && !d.duplicate)
+    h += '<div style="color:#888;font-size:13px;margin-top:10px">' +
+         '按上面的提示调整后重拍一段再传就行。被拒收的视频不会占用你的额度。</div>';
+  h += '</div>';
+  q('result').innerHTML = h;
+}
+</script>

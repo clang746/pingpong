@@ -1,0 +1,35 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "webapp",
+      "runtimeExecutable": "C:\\Users\\23108\\Miniconda3\\envs\\Pose2Sim\\python.exe",
+      "runtimeArgs": [
+        "-m",
+        "streamlit",
+        "run",
+        "E:\\乒乓球动作识别\\webapp\\app.py",
+        "--server.headless",
+        "true",
+        "--server.port",
+        "8501"
+      ],
+      "port": 8501
+    },
+    {
+      "name": "webapp_2d",
+      "runtimeExecutable": "C:\\Users\\23108\\Miniconda3\\envs\\Pose2Sim\\python.exe",
+      "runtimeArgs": [
+        "-m",
+        "streamlit",
+        "run",
+        "E:\\乒乓球动作识别\\webapp\\app_2d.py",
+        "--server.headless",
+        "true",
+        "--server.port",
+        "8502"
+      ],
+      "port": 8502
+    }
+  ]
+}
