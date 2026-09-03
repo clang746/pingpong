@@ -62,6 +62,14 @@ def jobs():
             line()
     except Exception as e:
         line("  (心跳读不到:%s)" % str(e)[:40])
+    # GPU 锁:同一时刻只允许一个重活跑在显卡上
+    try:
+        import gpu_lock
+        d, msg = gpu_lock.status()
+        line("  GPU 锁:%s" % msg)
+        line()
+    except Exception:
+        pass
     try:
         out = subprocess.run(
             ["wmic", "process", "where", "name='python.exe'",

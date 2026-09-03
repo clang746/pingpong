@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 import auto_harvest as AH
 import db as D
+import gpu_lock
 import heartbeat
 import import_trial as IT
 
@@ -89,13 +90,12 @@ def _run_round(rows, a, S, con, ct, out_dir, hb):
     n_keep = n_drop = n_clip = 0
     for i, r in enumerate(rows, 1):
         src = r["local_path"]
-        # 内存不够就等 worker 让出来,别再撞 OOM。
-        # **等超时要 break 不能 continue** —— continue 会让 39 个候选各等一小时,
-        # 合计 39 小时空转。候选没被打 reason,下次重跑还在队列里,不丢东西。
-        if not AH.wait_for_ram(a.min_free_ram_gb):
-            print("内存长时间不够,先退出。等 worker 清完积压再重跑本脚本。",
-                  flush=True)
-            break
+        # **内存闸已让位给 GPU 锁。**
+        # 原来在这里等内存,但顺序错了:内存闸挡的是"现在内存不够",
+        # 而拿不到锁的时候本来就该等 —— 结果变成"等内存等到超时退出",
+        # 根本走不到锁那一步。现在改成:锁在 condense 那里拿(自然串行),
+        # 拿到锁时别的重活已经放手,内存本来就是空的。
+        # wait_for_ram 保留在 auto_harvest 里当第二道保险。
         title = (r["title"] or os.path.basename(src))[:56]
         hb.set(阶段="处理中", 进度="%d/%d" % (i, len(rows)), 当前=title)
         print("[%d/%d] %s" % (i, len(rows), title), flush=True)
@@ -108,8 +108,13 @@ def _run_round(rows, a, S, con, ct, out_dir, hb):
         try:
             # strict=True:这是网上爬的素材,可以宁可错杀
             #(素材免费可再爬;用户上传走 worker.auto_condense 的宽松模式)
-            outs, err = S.condense(src, os.path.join(out_dir, "ok_" + stem),
-                                   device=a.device, verbose=False, strict=True)
+            # 持 GPU 锁 —— 详见 backend/gpu_lock.py。
+            # 内存闸(wait_for_ram)只挡住"现在内存不够",挡不住
+            # "另一个任务马上要占内存";锁才是根本办法。
+            with gpu_lock.hold("process_pending"):
+                outs, err = S.condense(src, os.path.join(out_dir, "ok_" + stem),
+                                       device=a.device, verbose=False,
+                                       strict=True)
         except Exception as e:
             outs, err, crashed = [], "出错:" + str(e)[:90], True
         if crashed:

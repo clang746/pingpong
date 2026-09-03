@@ -131,9 +131,12 @@ def cmd_run(device, strict, only, no_cache=False, quick=False):
         t = time.time()
         crashed = False
         try:
-            outs, err = S.condense(
-                p, os.path.join(out_dir, "r_" + os.path.splitext(name)[0]),
-                device=device, verbose=False, strict=strict)
+            sys.path.insert(0, os.path.join(HERE, "..", "backend"))
+            import gpu_lock
+            with gpu_lock.hold("clip_regression"):   # 见 backend/gpu_lock.py
+                outs, err = S.condense(
+                    p, os.path.join(out_dir, "r_" + os.path.splitext(name)[0]),
+                    device=device, verbose=False, strict=strict)
         except Exception as e:
             outs, err, crashed = [], str(e)[:60], True
         secs = sum(st["有效总时长"] for _, st in outs) if outs else 0.0

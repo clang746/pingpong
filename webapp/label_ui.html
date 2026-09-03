@@ -14,19 +14,6 @@
     实测"请先登录"提示被挤成一个字一行的竖排,面板互相重叠。
     这个页面之前没有 viewport meta,手机按 980px 渲染再整体缩小,
     问题被"全都很小"掩盖了;补上 meta 后才暴露出来。 */
- @media(max-width:760px){
-   /* **必须限定在 .main 下**:topbar.js 也用 .left / .right 这两个类名,
-      不限定的话这条会同时改掉顶栏的右块布局。 */
-   .main{flex-direction:column;padding:10px;gap:10px;align-items:stretch}
-   .main > .right{width:auto}
-   .main > .left{width:auto}
-   .picks{flex-direction:column;gap:8px}
-   .pick{min-width:0}
-   header{padding:8px 10px;gap:10px}
-   /* 触摸目标至少 40px 高,手指点得中 */
-   .vbtn button{padding:12px}
-   select,button,input{padding:8px 10px}
- }
  video{width:100%;background:#000;border-radius:6px}
  .tl{position:relative;height:40px;background:#222;border-radius:5px;margin-top:8px;cursor:pointer;overflow:hidden}
  .tl i{position:absolute;top:8px;bottom:8px;width:2px;background:#5a5a5a;cursor:pointer;transition:width .08s,background .08s}
@@ -43,6 +30,19 @@
  .tl b.on{width:6px;box-shadow:0 0 0 2px #fff9;z-index:3}
  .tl b.bad{background:#e04f4f}
  .tl u{position:absolute;top:0;bottom:0;width:2px;background:#ffd23f;pointer-events:none}
+ /* 批量勾选:时间轴上的可拖区间框。半透明覆盖,不挡住底下的柱子 —— 
+    标注者要能一边调区间一边看这段里有多少拍。 */
+ .tl s{position:absolute;top:0;bottom:0;background:rgba(59,165,93,.22);
+      border-left:2px solid #3ba55d;border-right:2px solid #3ba55d;
+      text-decoration:none;z-index:4}
+ .tl s em{position:absolute;top:0;bottom:0;width:14px;cursor:ew-resize;
+      background:#3ba55d;opacity:.85}
+ .tl s em.l{left:-8px;border-radius:3px 0 0 3px}
+ .tl s em.r{right:-8px;border-radius:0 3px 3px 0}
+ .tl s em:hover{opacity:1;box-shadow:0 0 0 2px #fff6}
+ #batchbar{display:none;background:#1e2b22;border:1px solid #2f4a38;
+      border-radius:6px;padding:10px 12px;margin-top:8px;font-size:13px}
+ #batchbar b{color:#8fe0ab}
  #trash{display:none;background:#1e1e1e;border:1px solid #2c2c2c;border-radius:6px;
         padding:10px 12px;margin-top:8px;font-size:13px;max-height:200px;overflow-y:auto}
  #trash .it{display:flex;justify-content:space-between;align-items:center;gap:12px;
@@ -88,6 +88,30 @@
  #vlist .it.cur{background:#2d6cdf22;border-left:3px solid #2d6cdf}
  #vlist .it .nm{flex:1;color:#ddd;word-break:break-all}
  #vlist .it .meta{color:#888;font-size:12px;white-space:nowrap}
+
+ /* ---- 窄屏(手机)覆盖 ----
+    **必须放在样式表最后。** 第一版插在 .vbtn{display:flex} 之前,
+    同优先级下后面的规则赢,整块媒体查询等于没写 ——
+    按钮仍挤在一行、文字断成"这个视/频标完了"。 */
+ @media(max-width:760px){
+   /* **必须限定在 .main 下**:topbar.js 也用 .left / .right 这两个类名,
+      不限定的话这条会同时改掉顶栏的右块布局。 */
+   .main{flex-direction:column;padding:10px;gap:10px;align-items:stretch}
+   .main > .right{width:auto}
+   .main > .left{width:auto}
+   .picks{flex-direction:column;gap:8px}
+   .pick{min-width:0}
+   header{padding:8px 10px;gap:10px}
+   /* 触摸目标至少 40px 高,手指点得中 */
+   .vbtn button{padding:12px}
+   select,button,input{padding:8px 10px}
+   /* 四个按钮挤一行时每个只有约 85px,"这个视频标完了"被断成
+      "这个视/频标完了"。改 2x2,每个约 170px,一行放得下。 */
+   .vbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+   .vbtn button{width:100%}
+   /* 手机没有键盘,快捷键提示纯占地方 —— 而这个页面最缺的就是竖向空间 */
+   .kbd .keys{display:none}
+ }
 </style>
 <script src="/topbar.js"></script>
 <header>
@@ -133,16 +157,32 @@
     </div>
     <div class="tl" id="tl" title="灰=系统检测到的挥拍(仅提示,可无视); 绿/红=你标的; 黄=当前位置"></div>
     <div id="nodeinfo"></div>
+    <div id="batchbar">
+      拖动绿框两端选一段 —— 这段里系统检出 <b id="bcount">0</b> 拍
+      (<span id="brange">0.0~0.0s</span>)。
+      在右边选好技术后点确认,<b>整段都会标成同一个技术</b>。
+      <div style="color:#9ab;margin-top:6px">
+        适用于多球训练这种同一个动作重复的素材。<b>两人对打正反手交替,不要用这个</b>。
+      </div>
+      <div style="margin-top:8px">
+        <button id="btn-batch-ok" style="background:#2d6a4a">✓ 确认,整段标注</button>
+        <button id="btn-batch-cancel">取消</button>
+        <span id="batchmsg" style="margin-left:10px"></span>
+      </div>
+    </div>
     <div class="vbtn">
       <button class="done" id="btn-done">✓ 这个视频标完了</button>
       <button class="void" id="btn-void">✕ 这个视频作废</button>
       <button id="btn-trash" title="看这段视频最近删掉的标注,可以恢复">🗑 回收站</button>
+      <button id="btn-batch" title="多球训练里同一个动作重复几十次,逐拍点没有意义">
+        ⇥ 批量勾选一段</button>
     </div>
     <div id="trash"></div>
     <div class="box kbd" style="margin-top:10px">
+      <div class="keys">
       <code>空格</code> 播放/暂停 &nbsp; <code>J</code>/<code>L</code> 退/进 0.5 秒 &nbsp;
       <code>,</code>/<code>.</code> 逐帧 &nbsp; <code>Y</code> 规范 <code>N</code> 不规范 &nbsp;
-      <code>回车</code> 记录当前这一拍 &nbsp; <code>1..9</code> 快选技术
+      <code>回车</code> 记录当前这一拍 &nbsp; <code>1..9</code> 快选技术</div>
       <div style="margin-top:6px;color:#666">
         看到要标的动作就暂停,在右边选完按回车。灰色刻度只是系统的猜测,不必跟着它走 ——
         它漏掉的、标错的,你都可以自己在任意时刻记录。</div>
@@ -434,7 +474,15 @@ function render(){
              '  点击查看') + '"></b>';
   });
   h += '<u id="cursor" style="left:' + ((V.currentTime || 0) / D * 100) + '%"></u>';
+  // 批量勾选的区间框。**画在最后**,盖在柱子上面才拖得动。
+  if (BATCH){
+    var a = Math.max(0, Math.min(BATCH.t0, BATCH.t1)) / D * 100;
+    var b2 = Math.min(D, Math.max(BATCH.t0, BATCH.t1)) / D * 100;
+    h += '<s id="batchsel" style="left:' + a + '%;width:' + (b2 - a) +
+         '%"><em class="l"></em><em class="r"></em></s>';
+  }
   q('tl').innerHTML = h;
+  if (BATCH) bindBatchHandles();
   // 节点点击:跳到该时刻 + 展开这一条的详情。不再在右边堆一张长表格。
   Array.prototype.forEach.call(q('tl').querySelectorAll('b'), function(el){
     el.onclick = function(ev){
@@ -692,6 +740,108 @@ function bumpLabeled(name, delta){
   if (VMODE) fillList();      // 列表开着就跟着更新
 }
 
+// ---- 批量勾选一段 ----------------------------------------------------------
+// 爬来的素材绝大多数是多球训练:同一个动作重复 30~60 次
+// (标题里就写着 "COMBINED MULTIBALL + BLOCK"、"2-Ball Drill")。
+// 逐拍点 50 次和点 1 次得到的是同一份信息。
+//
+// **默认关。** 两人对打正反手交替,整段标上去就是系统性错误 ——
+// 所以这是标注者自己判断后主动开启的功能,不做自动。
+var BATCH = null;          // {t0, t1} 或 null
+
+function batchStart(){
+  if (!V.duration || !isFinite(V.duration)){ flash('视频还没加载好', false); return; }
+  // 默认框住当前位置附近的一段:以光标为起点,往后 15 秒或到片尾。
+  // 不默认全片 —— 那样一上来就是最危险的选择。
+  var t0 = V.currentTime || 0;
+  BATCH = {t0: t0, t1: Math.min(V.duration, t0 + 15)};
+  q('batchbar').style.display = 'block';
+  q('btn-batch').textContent = '⇥ 批量勾选中…';
+  render(); batchCount();
+}
+
+function batchStop(){
+  BATCH = null;
+  q('batchbar').style.display = 'none';
+  q('btn-batch').textContent = '⇥ 批量勾选一段';
+  q('batchmsg').textContent = '';
+  render();
+}
+
+function batchCount(){
+  if (!BATCH) return 0;
+  var lo = Math.min(BATCH.t0, BATCH.t1), hi = Math.max(BATCH.t0, BATCH.t1);
+  var n = hints.filter(function(t){ return t >= lo - 0.01 && t <= hi + 0.01; }).length;
+  q('bcount').textContent = n;
+  q('brange').textContent = lo.toFixed(1) + '~' + hi.toFixed(1) + 's';
+  return n;
+}
+
+// 拖两端。**每次 render 都要重新绑** —— innerHTML 一换,旧的监听器就没了。
+// 这个坑本项目栽过:编辑时删掉了 video 的事件监听,进度条节点、光标、
+// 骨架刷新一起静默失效。
+function bindBatchHandles(){
+  var box = q('batchsel');
+  if (!box) return;
+  var tl = q('tl');
+  ['l', 'r'].forEach(function(side){
+    var h = box.querySelector('em.' + side);
+    if (!h) return;
+    h.onmousedown = function(ev){
+      ev.preventDefault(); ev.stopPropagation();
+      var move = function(e){
+        var r = tl.getBoundingClientRect();
+        var f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+        var t = f * V.duration;
+        if (side === 'l') BATCH.t0 = t; else BATCH.t1 = t;
+        render(); batchCount();
+      };
+      var up = function(){
+        document.removeEventListener('mousemove', move);
+        document.removeEventListener('mouseup', up);
+      };
+      document.addEventListener('mousemove', move);
+      document.addEventListener('mouseup', up);
+    };
+  });
+}
+
+async function batchApply(){
+  if (!BATCH) return;
+  if (!cur.tech){ q('batchmsg').innerHTML =
+      '<span style="color:#f0a8ae">先在右边选一个技术</span>'; return; }
+  var n = batchCount();
+  if (!n){ q('batchmsg').innerHTML =
+      '<span style="color:#f0a8ae">这段里系统没检出挥拍</span>'; return; }
+  var lo = Math.min(BATCH.t0, BATCH.t1), hi = Math.max(BATCH.t0, BATCH.t1);
+  // **提交前必须确认。** 一次能造出几十条标注,手滑的代价比单条大得多。
+  if (!confirm('把 ' + lo.toFixed(1) + '~' + hi.toFixed(1) + 's 这段里的 ' +
+               n + ' 拍全部标成「' + cur.tech + '」?\n\n' +
+               '只对多球这种同一动作重复的素材成立。')) return;
+  var r = await api('/api/label_batch', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({video: q('vid').value, t0: lo, t1: hi,
+                          tech: cur.tech, ok: cur.ok,
+                          defect: cur.ok === '不规范' ? q('defect').value : '',
+                          nonpose: q('nonpose').value, note: q('note').value})});
+  var d = await r.json().catch(function(){ return {}; });
+  if (!r.ok || d.error){
+    q('batchmsg').innerHTML = '<span style="color:#f0a8ae">' +
+        esc(d.error || ('失败 HTTP ' + r.status)) + '</span>';
+    return;
+  }
+  (d.times || []).forEach(function(t){
+    if (labels.some(function(x){ return Math.abs(x['时间点秒'] - t) < 0.25; })) return;
+    labels.push({'视频文件名': q('vid').value, '时间点秒': +(+t).toFixed(2),
+      '动作类型': cur.tech, '身体动作是否规范': cur.ok,
+      '主要姿态缺陷': '', '非姿态问题': '', '备注': ''});
+  });
+  bumpLabeled(q('vid').value, d.added);
+  batchStop();
+  flash('整段已记录 ' + d.added + ' 拍' +
+        (d.skipped ? '(跳过 ' + d.skipped + ' 拍已标过的)' : ''), true);
+}
+
 async function save(){
   if (!cur.tech && !cur.ok){ flash('至少选一个技术,或选规范/不规范', false); return; }
   var body = {video: q('vid').value, t: V.currentTime, tech: cur.tech, ok: cur.ok,
@@ -845,6 +995,10 @@ V.addEventListener('playing', startSkelLoop);
 V.addEventListener('pause', stopSkelLoop);
 V.addEventListener('ended', stopSkelLoop);
 V.addEventListener('seeked', function(){ drawSkel(); });
+
+q('btn-batch').onclick = function(){ BATCH ? batchStop() : batchStart(); };
+q('btn-batch-ok').onclick = batchApply;
+q('btn-batch-cancel').onclick = batchStop;
 
 loadVideos();
 </script>

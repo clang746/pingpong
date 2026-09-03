@@ -49,6 +49,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "analysis"))
 
 import db as D
+import gpu_lock
 import heartbeat
 import import_trial as IT
 
@@ -416,8 +417,12 @@ def main():
             # `already_seen` 之后永远跳过它。临时故障不能造成永久删除。
             crashed = False
             try:
-                outs, err = S.condense(src, os.path.join(out_dir, "ok_" + stem),
-                                       device=a.device, verbose=False)
+                # 只有筛选这一步吃 GPU,下载不占 —— 所以锁只包这一段,
+                # 不要把下载也圈进来(下载可能几分钟,白占着 GPU)。
+                with gpu_lock.hold("auto_harvest"):
+                    outs, err = S.condense(src,
+                                           os.path.join(out_dir, "ok_" + stem),
+                                           device=a.device, verbose=False)
             except Exception as e:
                 outs, err, crashed = [], "出错:" + str(e)[:90], True
             if crashed:

@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "analysis"))
 
 import db as D
+import gpu_lock
 
 PROCESSED_DIR = os.path.join(os.path.dirname(D.UPLOAD_DIR), "processed")
 _MODEL = None
@@ -251,7 +252,12 @@ def run_once(device="cpu"):
             print(f"[{i}/{len(todo)}] #{v['id']} 已被其他 worker 领走,跳过", flush=True)
             continue
         print(f"[{i}/{len(todo)}] #{v['id']} {v['orig_name']}", flush=True)
-        ok, info = process_one(con, v, device)
+        # **持 GPU 锁再干活。** 16G 内存 + 一块笔记本独显,每个吃 GPU 的任务
+        # 要载一整套 ONNX 模型(约 1G),同时跑三个就 OOM。今天已经因此
+        # 废掉 2 个视频、崩掉 3 次回归、被系统直接杀掉一次进程。
+        # 用户还会同时开多个会话/fork,光靠人记着"别同时跑"靠不住。
+        with gpu_lock.hold("worker"):
+            ok, info = process_one(con, v, device)
         n_ok += ok
         print("    " + ("完成:" + str(info.get("挥拍次数", "")) + " 拍"
                         + ("  跟踪" + info["跟踪"] if info.get("跟踪") else "")

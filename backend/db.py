@@ -163,6 +163,7 @@ def connect():
     con.execute("PRAGMA foreign_keys=ON")
     _ensure_soft_delete(con)
     _ensure_label_status(con)
+    _ensure_label_batch(con)
     return con
 
 
@@ -479,6 +480,67 @@ def _ensure_label_status(con):
         # 一百多个视频就是一百多次磁盘读,列表会卡住。分析完存一次就够。
         if "n_strokes" not in cols:
             con.execute("ALTER TABLE videos ADD COLUMN n_strokes INTEGER")
+
+
+def _ensure_label_batch(con):
+    """批量标注的来源标记。
+
+    **为什么要记这个**:批量标注是"看了整段、认为里面都是同一个动作",
+    人工逐拍标注是"每一拍都看过"。两者的证据强度不一样。
+
+      - `source`:'manual' 逐拍 / 'batch' 整段展开
+      - `batch_id`:同一次批量操作共用一个 id
+
+    有了这两列才能:①一次误操作整批撤销(一次能造出几十条错标注);
+    ②将来发现批量标注拖累模型时**单独降权或剔除**,而不是全部推倒;
+    ③事后追查是谁哪一批标的。
+    """
+    cols = [r["name"] for r in con.execute("PRAGMA table_info(labels)")]
+    with con:
+        if "source" not in cols:
+            con.execute("ALTER TABLE labels ADD COLUMN source TEXT DEFAULT 'manual'")
+        if "batch_id" not in cols:
+            con.execute("ALTER TABLE labels ADD COLUMN batch_id TEXT")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_labels_batch"
+                    " ON labels(batch_id)")
+
+
+def add_labels_batch(con, video_id, times, labeler_id=None, **kw):
+    """把一段区间内的多拍一次性标成同一个技术。→ (batch_id, 写入数, 跳过数)
+
+    **区间里已经有标注的拍会跳过,不覆盖。** 人工逐拍标注是更强的证据,
+    不能被一次批量操作冲掉 —— 这条是硬规则,不给开关。
+    """
+    import uuid
+    bid = uuid.uuid4().hex[:12]
+    have = [r["t_sec"] for r in labels_of(con, video_id)]
+    n_add = n_skip = 0
+    with con:
+        for t in times:
+            t = round(float(t), 2)
+            if any(abs(t - h) < 0.25 for h in have):
+                n_skip += 1
+                continue
+            con.execute(
+                "INSERT INTO labels(video_id,t_sec,technique,quality,defect,"
+                "nonpose,note,labeler_id,created_at,source,batch_id)"
+                " VALUES(?,?,?,?,?,?,?,?,?,'batch',?)",
+                (video_id, t, kw.get("technique"), kw.get("quality"),
+                 kw.get("defect"), kw.get("nonpose"), kw.get("note"),
+                 labeler_id, now(), bid))
+            have.append(t)
+            n_add += 1
+    return bid, n_add, n_skip
+
+
+def delete_batch(con, batch_id, user_id=None):
+    """整批撤销(软删除)。→ 撤掉几条"""
+    with con:
+        cur = con.execute(
+            "UPDATE labels SET deleted_at=?, deleted_by=?"
+            " WHERE batch_id=? AND deleted_at IS NULL",
+            (now(), user_id, batch_id))
+    return cur.rowcount
 
 
 def set_n_strokes(con, video_id, n):

@@ -416,6 +416,12 @@ def _work_dir(v):
     return os.path.join(D.UPLOAD_DIR, "..", "processed", str(v["id"]))
 
 
+# 单次批量标注的条数上限。**防的是手滑选中整片**:
+# 最长的一个视频检出 277 拍,一次误操作就能造出 277 条错标注。
+# 定 120 是因为实测单段多球最多也就几十拍,超过说明选过头了。
+MAX_BATCH = 120
+
+
 def _hints(v):
     """系统检测到的挥拍时刻(只作提示,标注者可无视)。"""
     import glob
@@ -453,6 +459,76 @@ async def api_label(req: Request, x_token: str = Header(default="")):
                       quality=b.get("ok"), defect=b.get("defect"),
                       nonpose=b.get("nonpose"), note=b.get("note"))
     return {"ok": True, "id": lid}
+
+
+@app.post("/api/label_batch")
+async def api_label_batch(req: Request, x_token: str = Header(default="")):
+    """把一段区间内系统检出的所有拍,一次标成同一个技术。
+
+    ## 为什么要有这个
+
+    爬来的素材绝大多数是**多球训练** —— 一个人把同一个动作重复 30~60 次
+    (视频标题里就写着 "COMBINED MULTIBALL + BLOCK"、"2-Ball Drill" 之类)。
+    逐拍点 50 次和点 1 次得到的是同一份信息,前者纯属浪费。
+    实测:网上爬的 63 个视频检出 2984 拍,逐拍标注按峰值速度也要好几天。
+
+    ## 边界
+
+    - 只展开到**系统已检出的拍**(`_hints`),不凭空造时间点
+    - 区间里**已有标注的跳过**,人工逐拍的证据不被批量冲掉
+    - 写入时打上 `source='batch'` 和 `batch_id`,可整批撤销、可事后降权
+    - 一次最多 `MAX_BATCH` 条,防手滑选中整片
+    """
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    vid = int(b["video"])
+    t0, t1 = float(b.get("t0", 0)), float(b.get("t1", 0))
+    if t1 < t0:
+        t0, t1 = t1, t0
+    tech = (b.get("tech") or "").strip()
+    if not tech:
+        return JSONResponse({"error": "没有选技术"}, status_code=400)
+    con = _con()
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if not v:
+        return JSONResponse({"error": "找不到该视频"}, status_code=404)
+    if v["duration"] and t1 > v["duration"] + 0.5:
+        return JSONResponse(
+            {"error": "区间终点 %.1fs 超出视频时长 %.1fs" % (t1, v["duration"])},
+            status_code=400)
+    times = [t for t in _hints(v) if t0 - 0.01 <= t <= t1 + 0.01]
+    if not times:
+        return JSONResponse(
+            {"error": "这段区间里系统没有检出挥拍。批量标注只展开到已检出的拍,"
+                      "不会凭空造时间点 —— 请逐拍标注,或换一段。"},
+            status_code=400)
+    if len(times) > MAX_BATCH:
+        return JSONResponse(
+            {"error": "这段有 %d 拍,超过单次上限 %d。请分几段标 —— "
+                      "上限是防手滑选中整片。" % (len(times), MAX_BATCH)},
+            status_code=400)
+    bid, n_add, n_skip = D.add_labels_batch(
+        con, vid, times, labeler_id=u["id"], technique=tech,
+        quality=b.get("ok"), defect=b.get("defect"), nonpose=b.get("nonpose"),
+        note=b.get("note"))
+    return {"ok": True, "batch_id": bid, "added": n_add, "skipped": n_skip,
+            "times": times}
+
+
+@app.post("/api/label_batch_undo")
+async def api_label_batch_undo(req: Request, x_token: str = Header(default="")):
+    """整批撤销。一次误操作能造出几十条错标注,必须能一键收回。"""
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    bid = (b.get("batch_id") or "").strip()
+    if not bid:
+        return JSONResponse({"error": "没给 batch_id"}, status_code=400)
+    n = D.delete_batch(_con(), bid, user_id=u["id"])
+    return {"ok": True, "removed": n}
 
 
 @app.post("/api/delete")
