@@ -33,3 +33,8 @@ _r2*.png
 _balls_*.png
 _who.png
 _final_*.png
+
+# 剪辑判据的中间结果缓存:随素材增长,可随时重建,不进版本库
+analysis/_clip_cache/
+analysis/_regress_out/
+webapp/_skel_test.html
