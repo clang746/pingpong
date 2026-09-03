@@ -15,8 +15,11 @@
     这个页面之前没有 viewport meta,手机按 980px 渲染再整体缩小,
     问题被"全都很小"掩盖了;补上 meta 后才暴露出来。 */
  @media(max-width:760px){
-   .main{flex-direction:column;padding:10px;gap:10px}
-   .right{width:auto;align-self:stretch}
+   /* **必须限定在 .main 下**:topbar.js 也用 .left / .right 这两个类名,
+      不限定的话这条会同时改掉顶栏的右块布局。 */
+   .main{flex-direction:column;padding:10px;gap:10px;align-items:stretch}
+   .main > .right{width:auto}
+   .main > .left{width:auto}
    .picks{flex-direction:column;gap:8px}
    .pick{min-width:0}
    header{padding:8px 10px;gap:10px}

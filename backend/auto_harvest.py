@@ -155,6 +155,7 @@ def search(term, n, con_t=None, depth=0):
             "extract_flat": True, "skip_download": True,
             "ignoreerrors": True, "socket_timeout": 25}
     out = []
+    ok = True
     try:
         with yt_dlp.YoutubeDL(opts) as y:
             info = y.extract_info("ytsearch%d:%s" % (depth + n, term),
@@ -181,8 +182,13 @@ def search(term, n, con_t=None, depth=0):
         if con_t is not None:
             con_t.commit()
     except Exception as e:
+        ok = False
         print("   搜索失败(%s): %s" % (term[:24], str(e)[:70]), flush=True)
-    return out
+    # **返回"这次搜索成不成功"。** 网络抖动(SSL EOF)和"这个词没结果"
+    # 现象一样都是空列表,但处理完全相反:前者要原地重试,后者要往深里挖。
+    # 分不开的话,一次网络抖动就会把这个词的 depth 白白推进、还被判成
+    # "枯竭"降权 —— 那一段素材**永远不会再被搜到**。
+    return out, ok
 
 
 def term_depth(con_t, term):
@@ -337,7 +343,11 @@ def main():
             # **每轮从更深处取**:同一个词第 k 轮跳过前面已经看过的,
             # 否则搜十轮拿到的是同一批东西。
             d = term_depth(con_t, t)
-            got = search(t, a.per_term, con_t, d)
+            got, ok = search(t, a.per_term, con_t, d)
+            if not ok:
+                # 搜索本身失败(多半是网络),**不推进 depth 也不记 n_new**,
+                # 下一轮原样重试。否则这一段会被跳过且再也搜不到。
+                continue
             # **不能用 already_seen 判新旧了**:search 内部已经把这一批
             # 全记进 seen,再查 already_seen 会全部命中,一个新素材都挑不出来。
             # 改看 n_hit —— 只有这次是第一次记(=1)才是真的新。
