@@ -64,5 +64,41 @@
   "verdict": "坏",
   "note": "少儿集体课,排队站着;已知无解",
   "added": "2026-09-02"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\zAGc3h7gpxs.mp4",
+  "verdict": "坏",
+  "note": "讲解片517s整帧字幕",
+  "added": "2026-09-03"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\NpiQ5YIebaE.mp4",
+  "verdict": "好",
+  "note": "单人对回弹板练习,考验两人判据",
+  "added": "2026-09-03"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\SuHCQLyoaQ8.mp4",
+  "verdict": "好",
+  "note": "真实击球但有解说字幕,考验字幕判据",
+  "added": "2026-09-03"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\KpfWFIHckKE.mp4",
+  "verdict": "好",
+  "note": "混合:25s真训练+标题卡+说话+片尾",
+  "added": "2026-09-03"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\88o3uqbhxiY.mp4",
+  "verdict": "好",
+  "note": "单人孩子练习,考验两人判据",
+  "added": "2026-09-03"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\KdxhX2PQdmk.mp4",
+  "verdict": "好",
+  "note": "两人对打家庭球室",
+  "added": "2026-09-03"
  }
 ]

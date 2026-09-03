@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""盘点标注队列:哪些视频按**现在的判据**会被废弃?
+
+## 为什么需要
+
+队列里的视频是**旧判据**剪出来的。抽查 8 个有 6 个不合格
+(讲解片、画中画教学、3D 动画),标注人员正在这些上面花时间。
+
+判据这两天改了很多。这个脚本用**整片级的便宜判据**重新过一遍,
+标出哪些现在会被直接废弃 —— 不跑姿态估计,所以快。
+
+## 有标注的不能动
+
+重剪会改变时间轴,**已有标注的时间戳会全部错位**。所以分三类:
+
+    没标注 + 会被废弃   -> 可以直接作废/重剪,安全
+    有标注 + 会被废弃   -> **只标出来给人看**,怎么处理由人定
+    通过                 -> 不动
+
+## 用法
+
+    python analysis/audit_queue.py              # 只看,不改
+    python analysis/audit_queue.py --void       # 把"没标注且会被废弃"的标为作废
+"""
+
+import argparse
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "backend"))
+
+
+def main():
+    ap = argparse.ArgumentParser(description="盘点标注队列的素材质量")
+    ap.add_argument("--void", action="store_true",
+                    help="把「没标注且会被废弃」的视频标为作废(可撤销)")
+    ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--only-web", action="store_true", default=True,
+                    help="只查网上来源的(用户上传的不动)")
+    a = ap.parse_args()
+
+    import db as D
+    import shot_split as S
+
+    con = D.init()
+    q = ("SELECT v.id, v.orig_name, v.stored_path, v.duration, v.label_status,"
+         " (SELECT COUNT(*) FROM labels l WHERE l.video_id=v.id"
+         "  AND l.deleted_at IS NULL) n_lab"
+         " FROM videos v WHERE v.status='processed'")
+    if a.only_web:
+        q += " AND v.session_key LIKE 'web_%'"
+    q += " ORDER BY v.duration DESC"
+    rows = [r for r in con.execute(q) if r["stored_path"]
+            and os.path.exists(r["stored_path"])]
+    if a.limit:
+        rows = rows[:a.limit]
+    print("要查 %d 个视频(整片级判据,不跑姿态)" % len(rows))
+    print("判据: 渲染零梯度>=%.0f%% | 整片球飞上限<%.2f"
+          % (100 * S.ANIM_ZERO_GRAD_MAX, S.BALL_ANY_MIN))
+    print()
+    print("%-34s %6s %5s %s" % ("视频", "时长", "标注", "结论"))
+    print("-" * 76)
+    kill_free, kill_labeled, ok = [], [], []
+    for r in rows:
+        p = r["stored_path"]
+        why = ""
+        try:
+            rendered, z = S.looks_rendered(p)
+            if rendered:
+                why = "渲染/动画(零梯度 %.0f%%)" % (100 * z)
+            else:
+                bmax = S.ball_ever_seen(p)
+                if bmax < S.BALL_ANY_MIN:
+                    why = "整片没见过球在飞(%.2f)" % bmax
+        except Exception as e:
+            why = ""
+            print("%-34s  查不了:%s" % (r["orig_name"][:34], str(e)[:36]))
+            continue
+        tag = "通过"
+        if why:
+            if r["n_lab"] > 0:
+                tag = "**会废弃,但已有 %d 条标注**" % r["n_lab"]
+                kill_labeled.append((r, why))
+            else:
+                tag = "会废弃"
+                kill_free.append((r, why))
+        else:
+            ok.append(r)
+        print("%-34s %5.0fs %5d %s %s"
+              % (r["orig_name"][:34], r["duration"] or 0, r["n_lab"], tag,
+                 ("— " + why) if why else ""))
+    print()
+    print("=" * 76)
+    print("通过 %d | 会废弃且没标注 %d | 会废弃但有标注 %d"
+          % (len(ok), len(kill_free), len(kill_labeled)))
+    free_s = sum((r["duration"] or 0) for r, _ in kill_free)
+    lab_s = sum((r["duration"] or 0) for r, _ in kill_labeled)
+    print("可直接清理 %.0f 分钟;需要人工决定的 %.0f 分钟(%d 条标注)"
+          % (free_s / 60, lab_s / 60, sum(r["n_lab"] for r, _ in kill_labeled)))
+    if kill_labeled:
+        print()
+        print("**这些有标注,没动**(重剪会让时间戳错位,怎么处理请人定):")
+        for r, why in kill_labeled:
+            print("   #%-5d %-32s %d 条标注 — %s"
+                  % (r["id"], r["orig_name"][:32], r["n_lab"], why))
+    if a.void and kill_free:
+        for r, why in kill_free:
+            D.set_label_status(con, r["id"], "void", "自动盘点:" + why)
+        print()
+        print("已把 %d 个没标注的标为作废(可在标注台撤销)" % len(kill_free))
+    elif kill_free:
+        print()
+        print("加 --void 可把这 %d 个没标注的标为作废(可撤销)" % len(kill_free))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
+    sys.exit(main())

@@ -217,9 +217,11 @@ def score_shots(path, shots, per_shot=5, device="cpu", strict=True):
             keep, why = False, "大部分帧里没人"
         elif h < PERSON_MIN_H:
             keep, why = False, "人太小(占画面 %.0f%%),关键点测不准" % (h * 100)
-        elif strict and two_rate < TWO_PERSON_MIN_RATE:
-            keep, why = False, ("画面里始终只有一个人(有第二人的帧仅 %.0f%%),"
-                                "多半是对镜头讲解" % (two_rate * 100))
+        # **「必须有第二个人」已停用。** 它误杀了两个好素材:
+        # NpiQ5YIebaE(单人对回弹板练习 182s)、88o3uqbhxiY(单人孩子做多球drill)。
+        # **单人练习是正常训练形式**(对发球机、回弹板、教练在画面外),
+        # 用户也明确指出"用户上传的视频只有一个人怎么办"。
+        # "一个人=在讲解"是代理特征,不成立;该测的是有没有在真的击球。
         # 不再因为"人占画面大"丢弃 —— 见 PERSON_MAX_H 处的实测数据
         out.append({"start": a, "end": b, "secs": (b - a) / fps,
                     "person_rate": rate, "person_h": h,
@@ -329,28 +331,35 @@ def swing_stats(path, a, b, model, stride=None, want_series=False):
         i += 1
     cap.release()
     if len(P) < 20:
-        return (None, None, None, None) if want_series else None
+        return (None, None, None, None, None) if want_series else None
     P = np.array(P); S = np.array(S)
     torso = np.nanmedian(np.linalg.norm(
         (P[:, _LS] + P[:, _RS]) / 2 - (P[:, _LH] + P[:, _RH]) / 2, axis=1))
     if not torso or np.isnan(torso) or torso < 1:
-        return (None, None, None, None) if want_series else None
+        return (None, None, None, None, None) if want_series else None
     w = _RW if np.nanmean(S[:, _RW]) >= np.nanmean(S[:, _LW]) else _LW
     wp = P[:, w].astype(float).copy()
     wp[S[:, w] < 0.3] = np.nan
     dt = stride / fps
     d = np.linalg.norm(np.diff(wp, axis=0), axis=1) / torso / dt
+    # 顺带算**胯速**(髋中点位移)。用户的观察:讲解的人脚和胯几乎不动,
+    # 只有手在比划;真正击球是全身动作(重心转移、转胯、步伐)。
+    # 复用同一批已经跑好的姿态,不额外花钱。
+    hp = ((P[:, _LH] + P[:, _RH]) / 2).astype(float).copy()
+    hp[np.minimum(S[:, _LH], S[:, _RH]) < 0.3] = np.nan
+    dh = np.linalg.norm(np.diff(hp, axis=0), axis=1) / torso / dt
     if want_series:
         # 返回 (统计, 速度序列, dt, 每个速度值对应的帧号)。
         # **必须带帧号**:样本只在检测到人时才追加,漏检一帧序列就短一格,
         # 用 `k -> a + k*stride` 反推帧号是错的 —— 第一版这么写,
         # 结果细分整段失效(少儿课 63s/2段 变回 85s/1段)。
         # d[k] 是样本 k 到 k+1 之间的速度,记在起点帧上。
-        return _stats_from_series(d, dt), d, dt, np.asarray(F[:-1], dtype=int)
+        return (_stats_from_series(d, dt), d, dt,
+                np.asarray(F[:-1], dtype=int), dh)
     return _stats_from_series(d, dt)
 
 
-def _stats_from_series(d, dt):
+def _stats_from_series(d, dt, hip=None):
     """从腕速序列算挥拍统计。→ {peaks_per_s, speed_med} 或 None
 
     单独抽出来,是为了让**整段**和**段内每个窗口**共用同一份速度序列:
@@ -365,8 +374,16 @@ def _stats_from_series(d, dt):
         return None
     pk, _ = find_peaks(v, height=max(2.0, np.percentile(v, 80)),
                        distance=max(1, int(0.35 / dt)))
-    return {"peaks_per_s": len(pk) / (len(v) * dt),
-            "speed_med": float(np.median(v))}
+    out = {"peaks_per_s": len(pk) / (len(v) * dt),
+           "speed_med": float(np.median(v))}
+    if hip is not None:
+        hv = np.asarray(hip, dtype=float)
+        hv = hv[np.isfinite(hv)]
+        hv = hv[hv < 40]
+        out["hip_med"] = float(np.median(hv)) if len(hv) >= 8 else 0.0
+    else:
+        out["hip_med"] = 0.0
+    return out
 
 
 # --- 判据之三点五:看见球在飞 = 肯定有效(充分条件,只加不减) ------------------
@@ -401,11 +418,64 @@ def _stats_from_series(d, dt):
 # 女子多球那个 0.00 是机位太远球只有两三个像素,预期之内 —— 不否定它,
 # 回退挥拍判据。
 # **余量不厚**(好段最低 1.11,坏段最高 0.95),新素材上要复查。
+# **胯在动 = 肯定在打**(和球飞判据同构,只加不减)。
+# 用户的观察:「一个人在讲解时会站着不动,尤其是脚和腰部动作不会太明显,
+# 手可能会动」。现有挥拍判据只测手腕,所以讲解者比划就能过。
+#
+# 窗口级实测(16 个人工确认过的窗口,胯速=髋中点位移/躯干长/秒):
+#     在打  0.08 0.11 0.35 0.46 0.60 0.63 0.77 2.03
+#     在讲  0.10 0.11 0.14 0.16 0.22 0.24 0.29 0.30
+#
+# 门槛 0.40:**在打 5/8 确认,在讲 0/8 误判**。讲解窗口最高才 0.30。
+# 只做肯定不做否定 —— 在打里也有 0.08/0.11 的(那两窗腕速同样很低,
+# 多半我选的窗口本身就是停顿),按低胯速去否定会误杀。
+#
+# **整片级量没用**:整片中位数好坏完全重叠(好 0.15~2.04 / 坏 0.15~1.01),
+# 因为讲解片里也有示范动作、好素材里也有停顿。必须按窗口量。
+HIP_MOVE_CONFIRM = 0.40
 BALL_FLIGHT_CONFIRM = 1.0
 _FLIGHT_MIN_LEN = 6          # 至少连上几帧
 _FLIGHT_MIN_TRAVEL = 45.0    # 总路径长度(像素,960 宽)
 _FLIGHT_MIN_STRAIGHT = 0.65  # 净位移/路径长度
 _FLIGHT_LINK_GATE = 90.0     # 帧间最大关联距离
+
+
+# 整片级:**全片检不到任何球在飞 = 这不是训练素材**。
+#
+# 教练做示范动作时,姿态上和真打球一模一样(确实是标准挥拍,只是没球),
+# 腕速、胯速都过 —— 光看人的动作分不开。**唯一能区分的是球。**
+# 但球判据在机位远时检不到,所以不能逐窗要求有球;
+# 改成看**整片有没有出现过球** —— 真训练视频总有球可见的时刻。
+#
+# 全片均匀取 12 个 8 秒窗口,取球飞率最大值。17 个样本实测:
+#
+#     好素材  0.88 0.88 1.13 1.26 1.38 1.88 1.89 2.39 2.51   最低 0.88
+#     坏素材  0.00 0.00 0.50 0.51 0.63 1.13 1.51 6.81
+#             ~~~~~~~~~ 这两个是漏得最狠的讲解片(442s / 270s),
+#                       全片 96 秒采样里一次球飞都没有
+#
+# 门槛 0.70:抓住 5 个坏素材,好素材一个不动。
+# **余量不厚**(被抓的最高 0.63,好素材最低 0.88),新素材上要复查。
+# 连机位最远、逐窗检不到球的女子多球,整片最大值也有 1.38 —— 说明
+# "整片一次都没有"确实是很强的信号。
+BALL_ANY_MIN = 0.70
+
+
+def ball_ever_seen(path, n_win=12, win_s=8.0):
+    """→ 全片窗口里球飞率的最大值。读不出返回一个大数,不误杀。"""
+    cap = open_video(path)
+    if not cap.isOpened():
+        return 999.0
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    cap.release()
+    dur = total / fps
+    if dur < win_s * 2:
+        return 999.0        # 太短,采不出有意义的分布,不判
+    best = 0.0
+    for t0 in np.linspace(0, max(0.0, dur - win_s - 1), n_win):
+        best = max(best, ball_flight_rate(path, float(t0), float(t0) + win_s))
+    return best
 
 
 def ball_flight_rate(path, t0, t1, max_frames=600):
@@ -803,7 +873,8 @@ REFINE_MIN_S = 12.0      # 短段不细分:一来本来就短,二来省算力
 REFINE_WIN_S = 5.0       # 和实测出分辨力的粒度一致
 
 
-def refine_segment(path, a, b, fps, series=None, dt=None, sframes=None):
+def refine_segment(path, a, b, fps, series=None, dt=None, sframes=None,
+                   hip=None):
     """把 [a,b) 帧按窗口细分,只留挥拍达标的连续子段。→ [(起,止)] 帧号
 
     只用挥拍判据,不用球判据 —— 球判据在杂物多的场地会饱和(见
@@ -829,11 +900,16 @@ def refine_segment(path, a, b, fps, series=None, dt=None, sframes=None):
                 ok_wins[-1] = (ok_wins[-1][0], t2)
             break
         sel = (sframes >= t) & (sframes < t2)
-        st = _stats_from_series(series[sel], dt) if sel.any() else None
+        hsel = hip[sel] if (hip is not None and len(hip) == len(series)) else None
+        st = _stats_from_series(series[sel], dt, hsel) if sel.any() else None
         good = (st and st["peaks_per_s"] >= SWING_PEAKS_PER_S
                 and st["speed_med"] >= SWING_SPEED_MIN)
+        # **两个"只加不减"的肯定判据**,依据各不相同:
+        #   胯在动 = 全身在发力,不是站着比划(用户的观察)
+        #   球在飞 = 画面里真有回合
+        if not good and st and st.get("hip_med", 0.0) >= HIP_MOVE_CONFIRM:
+            good = True
         if not good:
-            # 挥拍不达标时,看这一窗有没有球在飞 —— 看见就肯定它
             good = ball_flight_rate(path, t / float(fps),
                                     t2 / float(fps)) >= BALL_FLIGHT_CONFIRM
         if good:
@@ -871,11 +947,16 @@ def condense(path, out_prefix, device="cpu", verbose=True, strict=True):
     if rendered:
         return [], "是渲染/动画不是实拍(零梯度像素 %.0f%%)" % (100 * z)
     if strict:
-        # 常驻讲解字幕。**只在严格模式下用**:用户上传的视频完全可能自带字幕,
-        # 而他的素材丢错了找不回来。
-        sub = subtitle_rate(path)
-        if sub >= SUBTITLE_FRAME_RATE_MAX:
-            return [], "整片压着讲解字幕(%.0f%% 的帧),是教学片不是训练素材" % (100 * sub)
+        # 全片一次都没见过球在飞 -> 是空挥示范/讲解,不是训练素材。
+        # **只在严格模式下用**:用户自己拍的可能机位刁钻,宁可放过。
+        bmax = ball_ever_seen(path)
+        if bmax < BALL_ANY_MIN:
+            return [], ("整片没见过球在飞(最大 %.2f 次/秒),"
+                        "是空挥示范不是训练素材" % bmax)
+    # **字幕判据已停用。** 它误杀了 SuHCQLyoaQ8 —— 教练解说学员动作,
+    # 每帧都有字幕,但画面里是**真实击球**。"有字幕=教学片"是代理特征,不成立。
+    # 该测的是**人有没有在真的击球**,那由挥拍/球飞/胯动三条管。
+    # subtitle_rate() 保留,只作诊断用。
     shots, fps, total = detect_shots(path)
     if not shots:
         return [], "切不出镜头"
@@ -884,9 +965,9 @@ def condense(path, out_prefix, device="cpu", verbose=True, strict=True):
     for x in scored:
         if not x["keep"]:
             continue
-        st, ser, dt_, sfr = swing_stats(path, x["start"], x["end"], model,
-                                        want_series=True)
-        x["_ser"], x["_dt"], x["_sfr"] = ser, dt_, sfr
+        st, ser, dt_, sfr, hip_ = swing_stats(path, x["start"], x["end"], model,
+                                             want_series=True)
+        x["_ser"], x["_dt"], x["_sfr"], x["_hip"] = ser, dt_, sfr, hip_
         x["peaks_per_s"] = st["peaks_per_s"] if st else 0.0
         x["speed_med"] = st["speed_med"] if st else 0.0
         # **长段不做整段判定,直接交给段内细分。**
@@ -904,6 +985,8 @@ def condense(path, out_prefix, device="cpu", verbose=True, strict=True):
                              or st["speed_med"] < SWING_SPEED_MIN):
             # 挥拍不达标,但**看见球在飞就足以肯定**这段有效。
             # 只加不减:检不到球时不做任何判断,该丢还是丢。
+            if st.get("hip_med", 0.0) >= HIP_MOVE_CONFIRM:
+                continue          # 胯在动,肯定它
             fr_ = ball_flight_rate(path, x["start"] / fps, x["end"] / fps)
             x["flight"] = fr_
             if fr_ < BALL_FLIGHT_CONFIRM:
@@ -938,11 +1021,13 @@ def condense(path, out_prefix, device="cpu", verbose=True, strict=True):
     refined = []
     for x in kept:
         subs = refine_segment(path, x["start"], x["end"], fps,
-                              x.get("_ser"), x.get("_dt"), x.get("_sfr"))
+                              x.get("_ser"), x.get("_dt"), x.get("_sfr"),
+                              x.get("_hip"))
         for (sa, sb) in subs:
             y = dict(x)
             y.pop("_ser", None)          # 大数组别跟着往下传
             y.pop("_sfr", None)
+            y.pop("_hip", None)
             y["start"], y["end"] = sa, sb
             y["secs"] = (sb - sa) / float(fps)
             refined.append(y)
