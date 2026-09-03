@@ -142,7 +142,7 @@ def wait_for_ram(need_gb, tag=""):
 MIN_DUR, MAX_DUR = 60, 1800      # 太短凑不出连续段落;太长下载和处理都不划算
 
 
-def search(term, n, con_t=None, depth=0):
+def search(term, n, con_t=None, depth=0, record=True):
     """→ [(url, title)]。用 yt-dlp 自带搜索,不下载。
 
     `depth`:跳过前多少条。**同一个词每轮往深里挖**,不然永远只看前 N 条 ——
@@ -175,11 +175,11 @@ def search(term, n, con_t=None, depth=0):
                     why = "太长(%ds)" % dur
                 else:
                     why = ""
-                if con_t is not None:
+                if con_t is not None and record:
                     note_seen(con_t, u, title, dur, why or "进候选")
                 if not why:
                     out.append((u, title))
-        if con_t is not None:
+        if con_t is not None and record:
             con_t.commit()
     except Exception as e:
         ok = False
@@ -259,18 +259,20 @@ def _ensure_seen(con_t):
     # 连下载过、判过废的老素材也会被当成新的重新拉一遍 ——
     # 新表反而把原来的去重给废掉了。干跑时实测到:eL0BF7sp2-8、
     # rLrnvlDBmTs、zAGc3h7gpxs、rmyxpfdySTY 这些早就下过的又全冒出来了。
-    n = con_t.execute("SELECT COUNT(*) c FROM seen").fetchone()["c"]
-    if n == 0:
-        rows = con_t.execute("SELECT url,title,duration FROM candidates").fetchall()
-        for r in rows:
-            con_t.execute(
-                "INSERT OR IGNORE INTO seen(vid,url,title,duration,"
-                "first_seen,n_hit,skip_why) VALUES(?,?,?,?,datetime('now'),9,?)",
-                (vid_of(r["url"]), r["url"], (r["title"] or "")[:120],
-                 int(r["duration"] or 0), "已在候选库"))
-        if rows:
-            print("已把 %d 条历史候选回填进 seen(避免重复拉取)" % len(rows),
-                  flush=True)
+    # **幂等回填,不能用"表是空的"当条件。** 第一版写成 `if n == 0`,
+    # 而回填是后加的 —— 那时 seen 已经被搜索写过几十条,条件永远不成立,
+    # 159 条历史候选一条都没补进去。改成每次都补还没记的。
+    rows = con_t.execute("SELECT url,title,duration FROM candidates").fetchall()
+    n_add = 0
+    for r in rows:
+        cur = con_t.execute(
+            "INSERT OR IGNORE INTO seen(vid,url,title,duration,"
+            "first_seen,n_hit,skip_why) VALUES(?,?,?,?,datetime('now'),9,?)",
+            (vid_of(r["url"]), r["url"], (r["title"] or "")[:120],
+             int(r["duration"] or 0), "已在候选库"))
+        n_add += cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
+    if n_add:
+        print("回填 %d 条历史候选进 seen(避免重复拉取)" % n_add, flush=True)
     con_t.commit()
 
 
@@ -343,7 +345,9 @@ def main():
             # **每轮从更深处取**:同一个词第 k 轮跳过前面已经看过的,
             # 否则搜十轮拿到的是同一批东西。
             d = term_depth(con_t, t)
-            got, ok = search(t, a.per_term, con_t, d)
+            # **干跑不许写状态。** 否则 --dry-run 会把候选记成"已见"、
+            # 把 depth 往前推 —— 明明什么都没下载,真实候选却被凭空消耗掉。
+            got, ok = search(t, a.per_term, con_t, d, record=not a.dry_run)
             if not ok:
                 # 搜索本身失败(多半是网络),**不推进 depth 也不记 n_new**,
                 # 下一轮原样重试。否则这一段会被跳过且再也搜不到。
@@ -356,7 +360,10 @@ def main():
                 v = vid_of(u)
                 r = con_t.execute("SELECT n_hit FROM seen WHERE vid=?",
                                   (v,)).fetchone()
-                if not r or int(r["n_hit"]) != 1:
+                if a.dry_run:
+                    if r:
+                        continue                  # 干跑没记,有记录就是旧的
+                elif not r or int(r["n_hit"]) != 1:
                     continue                      # 之前就见过
                 # **第二道保险**:即使 seen 里是新的,只要 candidates 里有
                 # 就说明下载过 —— 回填漏了或 id 解析不一致时兜底。
@@ -364,7 +371,8 @@ def main():
                                  ("%" + v + "%",)).fetchone():
                     continue
                 fresh.append((u, ti))
-            bump_term(con_t, t, a.per_term, len(fresh))
+            if not a.dry_run:
+                bump_term(con_t, t, a.per_term, len(fresh))
             cands += fresh
         # 去重
         seen, uniq = set(), []

@@ -67,9 +67,17 @@ function showAuth(mode){
    '<div class="card">' +
    '<div class="tab"><span id="tl" class="' + (mode==='login'?'on':'') + '">登录</span>' +
    '<span id="tr" class="' + (mode==='reg'?'on':'') + '">注册新账号</span></div>' +
-   '<label>用户名</label><input id="u" autocomplete="username">' +
+   // **手机键盘默认把首字母大写**,用户名 abc 会被输成 Abc,登录失败还看不出
+   // 原因。autocapitalize/autocorrect/spellcheck 三个都要关。
+   '<label>用户名</label><input id="u" autocomplete="username" ' +
+   'autocapitalize="none" autocorrect="off" spellcheck="false" ' +
+   // 用户名框回车是**跳到下一个框**,所以两种模式都用 next,不能写 go ——
+   // 键盘上写着"前往"却只是换个框,是骗人。
+   'enterkeyhint="next">' +
    '<label>密码' + (mode==='reg' ? '(至少 6 位)' : '') + '</label>' +
-   '<input id="p" type="password" autocomplete="current-password">' +
+   '<input id="p" type="password" enterkeyhint="' +
+   (mode==='login'?'go':'done') + '" autocomplete="' +
+   (mode==='reg' ? 'new-password' : 'current-password') + '">' +
    '<button id="go">' + (mode==='login'?'登录':'注册') + '</button>' +
    '<div class="hint">注册后默认是<b>普通用户</b>,可以上传视频。' +
    '想参与标注打分,登录后在本页申请成为工作人员,由管理员审批。</div>' +
@@ -83,7 +91,10 @@ function showAuth(mode){
     if (r.data.token){ setTok(r.data.token); refresh(); }
     else msg('m', false, r.data.error || '出错了');
   };
-  q('p').onkeydown = function(e){ if (e.key==='Enter') q('go').click(); };
+  // **两个框都要绑**:原来只绑了密码框,在用户名框按手机键盘的"前往"没反应。
+  // 用户名框按回车先跳到密码框(符合预期),密码框按回车才提交。
+  q('u').onkeydown = function(e){ if (e.key==='Enter'){ e.preventDefault(); q('p').focus(); } };
+  q('p').onkeydown = function(e){ if (e.key==='Enter'){ e.preventDefault(); q('go').click(); } };
 }
 
 function showMe(d){
