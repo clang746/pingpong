@@ -1,0 +1,104 @@
+<title>骨架渲染帧率验证</title>
+<style>
+ body{background:#111;color:#ddd;font:14px/1.6 system-ui,sans-serif;padding:16px}
+ canvas{background:#000;border:1px solid #333;display:block;margin:8px 0}
+ .row{display:flex;gap:24px;flex-wrap:wrap}
+ .box{background:#1a1a1a;border:1px solid #2c2c2c;border-radius:6px;padding:12px}
+ b{color:#31d158} .bad{color:#ff6b6b}
+ table{border-collapse:collapse;margin-top:8px} td,th{padding:4px 12px;text-align:left;border-bottom:1px solid #2c2c2c}
+</style>
+<h2>骨架渲染:修复前 vs 修复后</h2>
+<p>左边模拟旧做法(靠 timeupdate,约 4 次/秒 + 就近取帧),右边是新做法(rAF + 二分 + 插值)。
+姿态数据按 stride=4 抽样,和真实情况一致。</p>
+<div class="row">
+  <div class="box"><div>旧:timeupdate 4Hz + 就近取帧</div><canvas id="a" width="360" height="240"></canvas>
+    <div>重画 <b id="fa">0</b> 次/秒</div></div>
+  <div class="box"><div>新:rAF + 二分 + 插值</div><canvas id="b" width="360" height="240"></canvas>
+    <div>重画 <b id="fb">0</b> 次/秒</div></div>
+</div>
+<div class="box" style="margin-top:12px">
+  <div>位置抖动(相邻重画之间的跳变,越小越平滑):</div>
+  <table><tr><th>做法</th><th>平均跳变(px)</th><th>最大跳变(px)</th><th>重画率</th></tr>
+  <tr><td>旧</td><td id="ja">-</td><td id="jam">-</td><td id="ra">-</td></tr>
+  <tr><td>新</td><td id="jb">-</td><td id="jbm">-</td><td id="rb">-</td></tr></table>
+</div>
+<script>
+// ---- 被测的两份实现(新的这份直接抄自 label_ui.html) ----
+function nearestIdx(arr, v){
+  if (!arr || !arr.length) return -1;
+  var lo = 0, hi = arr.length - 1;
+  if (v <= arr[0]) return 0;
+  if (v >= arr[hi]) return hi;
+  while (lo + 1 < hi){ var mid = (lo + hi) >> 1; if (arr[mid] <= v) lo = mid; else hi = mid; }
+  return (v - arr[lo] <= arr[hi] - v) ? lo : hi;
+}
+function lerpPose(frames, pts, fi, maxGap){
+  if (!frames || !frames.length) return null;
+  var k = nearestIdx(frames, fi);
+  if (k < 0) return null;
+  var j = (frames[k] <= fi) ? k + 1 : k - 1;
+  if (j < 0 || j >= frames.length) return Math.abs(frames[k]-fi) <= maxGap ? pts[k] : null;
+  var lo = Math.min(k,j), hi = Math.max(k,j), f0 = frames[lo], f1 = frames[hi];
+  if (fi < f0 || fi > f1 || f1 === f0) return Math.abs(frames[k]-fi) <= maxGap ? pts[k] : null;
+  if (f1 - f0 > maxGap) return Math.abs(frames[k]-fi) <= maxGap ? pts[k] : null;
+  var w = (fi-f0)/(f1-f0), A = pts[lo], B = pts[hi], out = new Array(A.length);
+  for (var m=0;m<A.length;m++) out[m]=[A[m][0]+(B[m][0]-A[m][0])*w, A[m][1]+(B[m][1]-A[m][1])*w, Math.min(A[m][2],B[m][2])];
+  return out;
+}
+// 旧做法:线性扫描找最近帧,不插值
+function nearestOld(frames, pts, fi){
+  var k=-1,best=1e9;
+  for(var t=0;t<frames.length;t++){var d=Math.abs(frames[t]-fi); if(d<best){best=d;k=t;}}
+  return k<0?null:pts[k];
+}
+
+// ---- 合成数据:一个手腕点做正弦摆动,stride=4 抽样,30fps ----
+var FPS=30, STRIDE=4, DUR=20;            // 20 秒
+var frames=[], pts=[];
+for(var f=0; f<FPS*DUR; f+=STRIDE){
+  frames.push(f);
+  var t=f/FPS, x=180+120*Math.sin(t*6), y=120+60*Math.cos(t*6);
+  pts.push([[x,y,0.9]]);
+}
+var t0=performance.now();
+var stat={a:{n:0,jump:0,max:0,last:null,t:t0},b:{n:0,jump:0,max:0,last:null,t:t0}};
+
+function draw(cid, P, key){
+  var c=document.getElementById(cid), g=c.getContext('2d');
+  g.clearRect(0,0,c.width,c.height);
+  if(!P) return;
+  var s=stat[key]; s.n++;
+  if(s.last){ var d=Math.hypot(P[0][0]-s.last[0], P[0][1]-s.last[1]);
+    s.jump+=d; if(d>s.max) s.max=d; }
+  s.last=[P[0][0],P[0][1]];
+  g.fillStyle=key==='a'?'#ff6b6b':'#31d158';
+  g.beginPath(); g.arc(P[0][0],P[0][1],8,0,6.283); g.fill();
+  g.strokeStyle='#555'; g.beginPath();
+  for(var i=0;i<frames.length;i++){var q=pts[i]; if(i===0)g.moveTo(q[0][0],q[0][1]); else g.lineTo(q[0][0],q[0][1]);}
+  g.stroke();
+}
+function now(){ return (performance.now()-t0)/1000; }
+
+// 旧:每 250ms 一次(timeupdate 的典型频率)
+setInterval(function(){
+  var fi=Math.round(now()*FPS);
+  draw('a', nearestOld(frames,pts,fi), 'a');
+}, 250);
+// 新:rAF
+(function loop(){
+  var fi=now()*FPS;
+  draw('b', lerpPose(frames,pts,fi,Math.max(4,FPS*0.3)), 'b');
+  requestAnimationFrame(loop);
+})();
+
+setInterval(function(){
+  var el=now();
+  ['a','b'].forEach(function(k){
+    var s=stat[k];
+    document.getElementById('f'+k).textContent=(s.n/el).toFixed(0);
+    document.getElementById('j'+k).textContent=(s.jump/Math.max(s.n-1,1)).toFixed(1);
+    document.getElementById('j'+k+'m').textContent=s.max.toFixed(1);
+    document.getElementById('r'+k).textContent=(s.n/el).toFixed(0)+' 次/秒';
+  });
+}, 500);
+</script>
