@@ -45,7 +45,11 @@ CACHE_DIR = os.path.join(HERE, "_clip_cache")
 
 # **改了检测算法就把这个数加一**(改阈值不用)。
 # 忘了加会用旧缓存验证新算法 —— 结论完全错误且很难发现。
-ALGO_VERSION = 1
+#
+# **只能缓存"返回值和阈值无关"的函数。** 返回值里含判定(bool/keep/why)的
+# 一律不能缓存 —— 改了阈值缓存会吐回旧判定,等于阈值没改。
+# v2: looks_rendered 拆成只返回原始量的 zero_grad_frac;score_shots 撤出缓存。
+ALGO_VERSION = 2
 
 _patched = False
 _orig = {}
@@ -109,13 +113,14 @@ def enable():
         return
     import shot_split as S
 
-    _wrap(S, "looks_rendered", lambda a, k: "")
+    _wrap(S, "zero_grad_frac", lambda a, k: "")
     _wrap(S, "ball_ever_seen", lambda a, k: "")
     _wrap(S, "detect_shots", lambda a, k: "")
-    # score_shots 的 strict 只影响"要不要丢",不影响统计量;
-    # 但它返回的 keep/why 是带判定的,所以把 strict 放进键里,安全第一。
-    _wrap(S, "score_shots", lambda a, k: "shots%d_strict%s"
-          % (len(a[1]) if len(a) > 1 else -1, k.get("strict", True)))
+    # **score_shots 不缓存。** 它返回 keep/why —— 是**带判定**的,
+    # 改了门槛缓存会吐回旧判定。同理任何返回值里含判定的函数都不能缓存。
+    # 实测踩过:looks_rendered 返回 (bool, 值),把门槛从 0.35 提到 0.50 后
+    # 一个好素材仍然 0 秒被杀,因为缓存里存着旧门槛算出的 True。
+    # 已把它改成只返回原始量的 zero_grad_frac。
     _wrap(S, "ball_flight_rate",
           lambda a, k: "%.3f_%.3f" % (a[1], a[2]))
     # swing_stats 的 model 参数不能进键(对象),用 a/b/stride 标识

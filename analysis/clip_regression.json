@@ -117,5 +117,54 @@
   "note": "两人对打家庭球室",
   "added": "2026-09-03",
   "quick": false
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\cgdeQllLahE.mp4",
+  "verdict": "好",
+  "note": "连续单人练习,球清晰;曾被整片球判据误杀",
+  "quick": true,
+  "added": "2026-09-03"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\Y4UyPjd5Rjg.mp4",
+  "verdict": "好",
+  "note": "254s多球训练",
+  "quick": false,
+  "added": "2026-09-03"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\Y0uxtBs3aPw.mp4",
+  "verdict": "好",
+  "note": "两人连续对打",
+  "quick": false,
+  "added": "2026-09-03"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\OWxOQZlbuY8.mp4",
+  "verdict": "好",
+  "note": "少年多球,机位远球检不出;曾被误杀",
+  "quick": true,
+  "added": "2026-09-03"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\RyHWytHnhho.mp4",
+  "verdict": "坏",
+  "note": "讲解片,整帧字幕",
+  "quick": false,
+  "added": "2026-09-03"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\SU4sksLuQQY.mp4",
+  "verdict": "坏",
+  "note": "画中画合成教学",
+  "quick": false,
+  "added": "2026-09-03"
+ },
+ {
+  "path": "E:\\pingpong_data\\platform\\import_trial\\media\\MMsWj9uZc0s.mp4",
+  "verdict": "坏",
+  "note": "171s同一个站姿",
+  "quick": false,
+  "added": "2026-09-03"
  }
 ]

@@ -96,8 +96,8 @@ def main():
             continue
         why = ""
         try:
-            rendered, z = S.looks_rendered(p)
-            if rendered:
+            z = S.zero_grad_frac(p)      # 只拿原始量,门槛在这里比
+            if z >= S.ANIM_ZERO_GRAD_MAX:
                 why = "渲染/动画(零梯度 %.0f%%)" % (100 * z)
             else:
                 bmax = S.ball_ever_seen(p)
