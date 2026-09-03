@@ -61,6 +61,27 @@
  .note{color:#888;font-size:12px;margin-top:8px}
  .rm{color:#777;cursor:pointer;font-size:15px;padding:0 4px}
  .rm:hover{color:#e04f4f}
+
+ /* ---- 窄屏(手机)覆盖,放最后 ----
+    手机上"选择视频"卡片原本排在两大段说明之后,实测在页面 71% 处
+    (y=1133 / 总高 1586),每次上传都要先划过一屏半。
+
+    **用户走到上传页时视频已经拍完了** —— 拍摄要求是参考资料,
+    不是前置步骤。所以手机上把表单提到最前,说明紧跟其后(仍然完整可见,
+    第一次来的人照样会读到)。
+
+    用 CSS order 实现:不动 DOM 顺序,桌面完全不受影响。 */
+ @media(max-width:760px){
+   .wrap{display:flex;flex-direction:column;padding:20px 14px 50px}
+   h1{order:0} .sub{order:1}
+   #gate{order:2}          /* 没登录时,"请先登录"要排在最前面 */
+   #form{order:3}          /* 登录后这是主操作 */
+   #wantbox{order:4}
+   .card:not(#gate):not(#form):not(#wantbox){order:5}
+   /* 触摸目标 */
+   button,select,input{min-height:40px}
+   .fill input{width:100%}
+ }
 </style>
 <script src="/topbar.js"></script>
 <div class="wrap">
