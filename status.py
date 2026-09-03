@@ -5,7 +5,8 @@
     python status.py            # 看状态
     python status.py --net      # 额外测服务器连通性(慢几秒)
 
-分六块:后台任务 / 标注平台 / 网上素材 / 机器资源 / 服务器连通性 / 待办。
+分七块:后台任务 / 标注平台 / 网上素材 / 剪辑判据 / 机器资源 /
+服务器连通性 / 待办。
 **只读,不改任何东西** —— 随时可以跑,跑多少次都行。
 """
 
@@ -46,6 +47,21 @@ JOBS = [
 
 def jobs():
     head("1. 后台任务")
+    # 先看心跳 —— 光看进程在不在,分不出"正常在跑"和"卡住了",
+    # 而卡住才是最需要人介入的情况。
+    try:
+        sys.path.insert(0, os.path.join(HERE, "backend"))
+        import heartbeat
+        hb = heartbeat.read_all()
+        if hb:
+            for name, d, st in hb:
+                line("  %-20s %s" % (name, st))
+                for k in ("阶段", "进度", "当前", "结果"):
+                    if d.get(k):
+                        line("      %s: %s" % (k, str(d[k])[:56]))
+            line()
+    except Exception as e:
+        line("  (心跳读不到:%s)" % str(e)[:40])
     try:
         out = subprocess.run(
             ["wmic", "process", "where", "name='python.exe'",
@@ -119,13 +135,65 @@ def harvest():
         line("     %3d 个  %s" % (r["n"], (r["reason"] or "")[:52]))
 
 
+# --- 3.5 剪辑判据 ---------------------------------------------------------
+def criteria():
+    head("4. 剪辑判据(决定哪些素材进标注队列)")
+    try:
+        sys.path.insert(0, os.path.join(HERE, "analysis"))
+        import shot_split as S
+    except Exception as e:
+        line("  读不到判据:%s" % str(e)[:50])
+        return
+    line("  整片一票否决:")
+    line("     渲染/动画      零梯度像素 >= %.0f%%" % (100 * S.ANIM_ZERO_GRAD_MAX))
+    line("     整片没见过球    球飞上限 < %.2f 次/秒(仅网上素材)" % S.BALL_ANY_MIN)
+    line("  窗口级肯定(三条依据不同,满足一条即留):")
+    line("     挥拍达标       腕速 >= %.2f" % S.SWING_SPEED_MIN)
+    line("     胯在动         >= %.2f" % S.HIP_MOVE_CONFIRM)
+    line("     球在飞         >= %.1f 次/秒(链长 >= %d)"
+         % (S.BALL_FLIGHT_CONFIRM, S._FLIGHT_MIN_LEN))
+    line("  碎片化:单机位 >= %.0fs 且最长段 >= %.0fs"
+         % (S.MIN_TOTAL_S, S.MIN_LONGEST_S))
+    line()
+    import json
+    fp = os.path.join(HERE, "analysis", "clip_regression_last.json")
+    if not os.path.exists(fp):
+        line("  **还没在回归集上验证过。** 跑:")
+        line("     python analysis/clip_regression.py --quick")
+        return
+    try:
+        d = json.load(open(fp, encoding="utf-8"))
+    except Exception:
+        line("  回归结果读不出")
+        return
+    line("  上次验证 %s(%d 个样本%s):"
+         % (d.get("时间", "?"), d.get("样本数", 0),
+            ",子集" if d.get("子集") else ",全集"))
+    kill = d.get("误杀好素材", 0)
+    line("     判对 %d | %s误杀好素材 %d%s | 漏网 %d | 崩溃 %d"
+         % (d.get("判对", 0), "**" if kill else "", kill, "**" if kill else "",
+            d.get("漏网坏素材", 0), d.get("崩溃", 0)))
+    line("     好素材保留 %d 秒" % d.get("好素材保留秒", 0))
+    # 判据改过但没重验的话,上面的数字是过期的 —— 必须提示
+    cur = {"腕速": S.SWING_SPEED_MIN, "板每秒": S.SWING_PEAKS_PER_S,
+           "胯速肯定": S.HIP_MOVE_CONFIRM, "球飞肯定": S.BALL_FLIGHT_CONFIRM,
+           "整片球下限": S.BALL_ANY_MIN, "动画零梯度": S.ANIM_ZERO_GRAD_MAX}
+    old_ = d.get("判据") or {}
+    diff = [k for k in cur if abs(float(cur[k]) - float(old_.get(k, -999))) > 1e-9]
+    if diff:
+        line()
+        line("  **判据在验证之后改过(%s),上面的结果已过期。**"
+             % "、".join(diff))
+        line("     重跑:python analysis/clip_regression.py --quick")
+
+
 # --- 4. 机器资源 ------------------------------------------------------------
 class _MEM(object):
     pass
 
 
 def machine():
-    head("4. 机器资源")
+    head("5. 机器资源")
     import ctypes
 
     class MS(ctypes.Structure):
@@ -156,7 +224,7 @@ def machine():
 
 # --- 5. 服务器 --------------------------------------------------------------
 def net():
-    head("5. 部署目标服务器 " + SERVER)
+    head("6. 部署目标服务器 " + SERVER)
     import socket
     try:
         ip = socket.gethostbyname(SERVER)
@@ -218,7 +286,7 @@ TODO = [
 
 
 def todo():
-    head("6. 接下来要做的")
+    head("7. 接下来要做的")
     for i, (what, why) in enumerate(TODO, 1):
         line("  %d) %s" % (i, what))
         line("     %s" % why)
@@ -228,7 +296,7 @@ def main():
     ap = argparse.ArgumentParser(description="一个入口看清系统状态")
     ap.add_argument("--net", action="store_true", help="额外测服务器连通性")
     a = ap.parse_args()
-    for fn in (jobs, platform, harvest, machine):
+    for fn in (jobs, platform, harvest, criteria, machine):
         try:
             fn()
         except Exception as e:

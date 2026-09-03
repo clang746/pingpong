@@ -159,6 +159,25 @@ def cmd_run(device, strict, only, no_cache=False, quick=False):
     good = [r for r in rows if r[1] == "好"]
     print("判对 %d | **误杀好素材 %d**(重错) | 漏网坏素材 %d(轻错) | 崩溃 %d"
           % (n_ok, n_kill, n_leak, n_crash))
+    # 落盘,让 status.py 能显示"上次验证是什么时候、结果如何" ——
+    # 不然改完判据几天后,没人记得当前这套到底验没验过。
+    try:
+        import shot_split as _S
+        json.dump({
+            "时间": time.strftime("%Y-%m-%d %H:%M"),
+            "样本数": len(rows), "子集": bool(quick), "strict": strict,
+            "判对": n_ok, "误杀好素材": n_kill, "漏网坏素材": n_leak,
+            "崩溃": n_crash,
+            "好素材保留秒": int(sum(r[2] for r in good)) if good else 0,
+            "判据": {"腕速": _S.SWING_SPEED_MIN, "板每秒": _S.SWING_PEAKS_PER_S,
+                     "胯速肯定": _S.HIP_MOVE_CONFIRM,
+                     "球飞肯定": _S.BALL_FLIGHT_CONFIRM,
+                     "整片球下限": _S.BALL_ANY_MIN,
+                     "动画零梯度": _S.ANIM_ZERO_GRAD_MAX},
+        }, open(os.path.join(HERE, "clip_regression_last.json"), "w",
+                encoding="utf-8"), ensure_ascii=False, indent=1)
+    except Exception:
+        pass
     if good:
         print("好素材留下的总时长 %.0fs(越大越好,用户要求不能减掉真对打)"
               % sum(r[2] for r in good))

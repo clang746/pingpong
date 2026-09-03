@@ -49,6 +49,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "analysis"))
 
 import db as D
+import heartbeat
 import import_trial as IT
 
 # 技术名 → 搜索词。中文搜出来多是文章,英文才是视频,所以两种都给。
@@ -202,6 +203,7 @@ def main():
     out_dir = os.path.join(IT.TRIAL_ROOT, "condensed")
     os.makedirs(out_dir, exist_ok=True)
 
+    hb = heartbeat.Beat("auto_harvest")
     n_done = n_kept = n_clips = 0
     rnd = 0
     while a.rounds == 0 or rnd < a.rounds:
@@ -223,6 +225,8 @@ def main():
             if u not in seen:
                 seen.add(u); uniq.append((u, t))
         print("找到 %d 个没见过的候选" % len(uniq), flush=True)
+        hb.set(阶段="第 %d 轮" % rnd, 进度="累计处理 %d 留用 %d" % (n_done, n_kept),
+               当前="新候选 %d 个" % len(uniq))
         if not uniq:
             print("这一轮没有新候选。歇 5 分钟再试。", flush=True)
             time.sleep(300)
@@ -234,15 +238,18 @@ def main():
 
         for u, title in uniq:
             if n_done >= a.max_videos:
-                print("到达 --max-videos 上限,停。", flush=True); return 0
+                print("到达 --max-videos 上限,停。", flush=True)
+                hb.done("到达上限:处理 %d 留用 %d" % (n_done, n_kept)); return 0
             fg = free_gb(IT.TRIAL_ROOT)
             if fg < a.min_free_gb:
                 print("磁盘只剩 %.1f G(低于 %.1f G),停止拉取。"
                       % (fg, a.min_free_gb), flush=True)
-                return 0
+                hb.done("磁盘不足 %.1fG,停" % fg); return 0
             if not wait_for_ram(a.min_free_ram_gb):
                 continue
             n_done += 1
+            hb.set(阶段="下载+筛选", 进度="累计 %d 留用 %d" % (n_done, n_kept),
+                   当前=title[:56])
             print("[%d] %s" % (n_done, title[:60]), flush=True)
             got = IT.fetch_many(con_t, [u], workers=1)
             if not got:

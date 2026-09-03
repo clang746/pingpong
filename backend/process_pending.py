@@ -23,6 +23,7 @@
 import argparse
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -30,6 +31,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 import auto_harvest as AH
 import db as D
+import heartbeat
 import import_trial as IT
 
 
@@ -38,6 +40,9 @@ def main():
     ap.add_argument("--limit", type=int, default=0, help="0 = 全部")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--min-free-ram-gb", type=float, default=2.5)
+    ap.add_argument("--watch", action="store_true",
+                    help="队列清空后不退出,隔一阵再看有没有新素材(无人值守用)")
+    ap.add_argument("--interval", type=int, default=300, help="--watch 的间隔秒数")
     a = ap.parse_args()
 
     import shot_split as S
@@ -46,14 +51,41 @@ def main():
     out_dir = os.path.join(IT.TRIAL_ROOT, "condensed")
     os.makedirs(out_dir, exist_ok=True)
 
-    rows = [r for r in ct.execute(
-        "SELECT local_path, title FROM candidates"
-        " WHERE reason IS NULL AND local_path IS NOT NULL")
-        if os.path.exists(r["local_path"])]
-    if a.limit:
-        rows = rows[:a.limit]
-    print("待处理 %d 个已下载的原片" % len(rows), flush=True)
+    hb = heartbeat.Beat("process_pending")
+    n_keep = n_drop = n_clip = 0
+    while True:
+        rows = [r for r in ct.execute(
+            "SELECT local_path, title FROM candidates"
+            " WHERE reason IS NULL AND local_path IS NOT NULL")
+            if os.path.exists(r["local_path"])]
+        if a.limit:
+            rows = rows[:a.limit]
+        print("待处理 %d 个已下载的原片" % len(rows), flush=True)
+        hb.set(阶段="开始一轮", 进度="0/%d" % len(rows))
+        if not rows:
+            if not a.watch:
+                break
+            hb.set(阶段="队列空,等新素材")
+            print("队列空,%d 秒后再看。" % a.interval, flush=True)
+            time.sleep(a.interval)
+            continue
+        k, d_, c = _run_round(rows, a, S, con, ct, out_dir, hb)
+        # **必须累加返回值。** 之前 _run_round 里的计数是局部的,
+        # 外层那份永远是 0 —— 最后会打印"留用 0 片"这种假汇总。
+        n_keep += k; n_drop += d_; n_clip += c
+        if not a.watch:
+            break
+        hb.set(阶段="一轮结束,等新素材")
+        time.sleep(a.interval)
+    hb.done("留用 %d 片 / 废弃 %d 片 / 产出 %d 段" % (n_keep, n_drop, n_clip))
+    print()
+    print("完成:留用 %d 片 / 废弃 %d 片 / 产出 %d 个片段"
+          % (n_keep, n_drop, n_clip), flush=True)
+    return 0
 
+
+def _run_round(rows, a, S, con, ct, out_dir, hb):
+    """跑一轮队列。抽出来是为了让 --watch 能反复调用。"""
     n_keep = n_drop = n_clip = 0
     for i, r in enumerate(rows, 1):
         src = r["local_path"]
@@ -64,8 +96,9 @@ def main():
             print("内存长时间不够,先退出。等 worker 清完积压再重跑本脚本。",
                   flush=True)
             break
-        print("[%d/%d] %s" % (i, len(rows), (r["title"] or os.path.basename(src))[:56]),
-              flush=True)
+        title = (r["title"] or os.path.basename(src))[:56]
+        hb.set(阶段="处理中", 进度="%d/%d" % (i, len(rows)), 当前=title)
+        print("[%d/%d] %s" % (i, len(rows), title), flush=True)
         stem = os.path.splitext(os.path.basename(src))[0]
         # **崩了 ≠ 判废,这两件事必须分开。**
         # 第一版把异常也当成"废弃":写死 reason 再 `os.remove(src)` 删原片。
@@ -73,8 +106,10 @@ def main():
         # reason 已写,永远不会再被处理。**临时故障不能造成永久删除。**
         crashed = False
         try:
+            # strict=True:这是网上爬的素材,可以宁可错杀
+            #(素材免费可再爬;用户上传走 worker.auto_condense 的宽松模式)
             outs, err = S.condense(src, os.path.join(out_dir, "ok_" + stem),
-                                   device=a.device, verbose=False)
+                                   device=a.device, verbose=False, strict=True)
         except Exception as e:
             outs, err, crashed = [], "出错:" + str(e)[:90], True
         if crashed:
@@ -97,10 +132,7 @@ def main():
         ct.execute("UPDATE candidates SET reason=? WHERE local_path=?",
                    (("留用%d机位" % len(outs)) if outs else str(err)[:150], src))
         ct.commit()
-    print()
-    print("完成:留用 %d 片 / 废弃 %d 片 / 产出 %d 个片段"
-          % (n_keep, n_drop, n_clip), flush=True)
-    return 0
+    return n_keep, n_drop, n_clip
 
 
 if __name__ == "__main__":
