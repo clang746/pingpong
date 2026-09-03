@@ -137,12 +137,23 @@ def main():
                   % (r["id"], r["orig_name"][:32], r["n_lab"], why))
     # **只自动处理毫无争议的那批。** 门槛附近的一律只列出来给人看 ——
     # 判据在这批数据上的余量不厚(已知好素材出现在 0.63,门槛 0.70)。
+    # **按判据类型分,不是按数值分。**
+    # 第一版只按球飞值分档,而"渲染/动画"的理由里根本没有球飞值,
+    # 正则取不到就当成 999,结果 5 个毫无争议的动画片被归进"需人工确认"。
+    #
+    # 两条判据的可信度不一样,要分开看:
+    #   渲染/动画   间隔 37 个点(动画 55% vs 实拍最高 18%)   -> 毫无争议
+    #   整片没球    余量不厚(好素材出现在 0.63,门槛 0.70)   -> 只信 0.00 那档
     import re as _re
     def _val(w):
         m = _re.search(r"\(([\d.]+)\)", w or "")
         return float(m.group(1)) if m else 999.0
-    sure = [(r, w) for r, w in kill_free if _val(w) < a.void_below]
-    unsure = [(r, w) for r, w in kill_free if _val(w) >= a.void_below]
+    def _sure(w):
+        if "渲染/动画" in (w or ""):
+            return True                      # 分得极开,直接信
+        return _val(w) < a.void_below        # 球判据只信"一次都没检到"
+    sure = [(r, w) for r, w in kill_free if _sure(w)]
+    unsure = [(r, w) for r, w in kill_free if not _sure(w)]
     print()
     print("其中毫无争议(球飞 < %.2f)%d 个,门槛附近需人工确认 %d 个"
           % (a.void_below, len(sure), len(unsure)))
