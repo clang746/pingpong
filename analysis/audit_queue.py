@@ -101,9 +101,18 @@ def main():
                 why = "渲染/动画(零梯度 %.0f%%)" % (100 * z)
             else:
                 bmax = S.ball_ever_seen(p)
-                if bmax < S.BALL_ANY_MIN:
-                    why = "整片没见过球在飞(%.2f)" % bmax
-                    r_ball = bmax
+                # **只报"整片一次都没检到"这一档。**
+                # 人工复核过 8 个门槛附近的样本,**4 个是误判**(准确率 50%):
+                #   cgdeQllLahE 0.63 连续单人练习、Y4UyPjd5Rjg 0.51 多球训练、
+                #   Y0uxtBs3aPw 0.38 两人对打、OWxOQZlbuY8 0.38 少年多球。
+                # 后两个机位远,球小到检不出 —— 和女子多球是同一个失败模式。
+                # 判据在**原片**上标定,而队列里是**剪过的片段**:间歇已被剪掉,
+                # 片段更短,而 ball_ever_seen 固定采 12 个窗口,统计量不够,
+                # 最大值系统性偏低。
+                if bmax < 0.05:
+                    why = "整片一次都没检到球在飞(%.2f)" % bmax
+                elif bmax < S.BALL_ANY_MIN:
+                    why = ""      # 门槛附近的一律不报,报了也是一半错
         except Exception as e:
             why = ""
             print("%-34s  查不了:%s" % (r["orig_name"][:34], str(e)[:36]))
