@@ -470,6 +470,43 @@ async def api_delete(req: Request, x_token: str = Header(default="")):
     return {"ok": True, "removed": len(rows[:1])}
 
 
+@app.get("/api/trash/{vid}")
+def api_trash(vid: str, x_token: str = Header(default="")):
+    """这段视频最近被删掉的标注。**误删要能自己撤销。**
+
+    今天发生过两次误删:标注者点错删掉一条,以及清理测试数据时按时间
+    一刀切删掉 50 条真实标注。两次都得跑脚本才恢复得了 ——
+    软删除的数据一直都在,只是**没有界面入口**。
+    """
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    con = _con()
+    rows = con.execute(
+        "SELECT id, t_sec, technique, quality, deleted_at, deleted_by"
+        " FROM labels WHERE video_id=? AND deleted_at IS NOT NULL"
+        " ORDER BY deleted_at DESC LIMIT 50", (int(vid),)).fetchall()
+    return [{"id": r["id"], "t": r["t_sec"], "tech": r["technique"] or "",
+             "q": r["quality"], "at": r["deleted_at"]} for r in rows]
+
+
+@app.post("/api/restore")
+async def api_restore(req: Request, x_token: str = Header(default="")):
+    """把误删的标注恢复回来。"""
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    con = _con()
+    lid = int(b.get("id", 0))
+    r = con.execute("SELECT video_id FROM labels WHERE id=? AND"
+                    " deleted_at IS NOT NULL", (lid,)).fetchone()
+    if not r:
+        return JSONResponse({"error": "这条标注不在回收站里"}, status_code=404)
+    D.restore_label(con, lid)
+    return {"ok": True, "video": r["video_id"]}
+
+
 @app.post("/api/video_status")
 async def api_video_status(req: Request, x_token: str = Header(default="")):
     """标注者把一段视频标记为"标完了"或"作废"。

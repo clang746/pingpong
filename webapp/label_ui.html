@@ -24,6 +24,13 @@
  .tl b.on{width:6px;box-shadow:0 0 0 2px #fff9;z-index:3}
  .tl b.bad{background:#e04f4f}
  .tl u{position:absolute;top:0;bottom:0;width:2px;background:#ffd23f;pointer-events:none}
+ #trash{display:none;background:#1e1e1e;border:1px solid #2c2c2c;border-radius:6px;
+        padding:10px 12px;margin-top:8px;font-size:13px;max-height:200px;overflow-y:auto}
+ #trash .it{display:flex;justify-content:space-between;align-items:center;gap:12px;
+        padding:5px 0;border-bottom:1px solid #2a2a2a}
+ #trash .it:last-child{border-bottom:0}
+ #trash button{background:#2d6cdf;border:0;color:#fff;border-radius:4px;
+        padding:3px 10px;cursor:pointer;font-size:12px}
  #nodeinfo{background:#1e1e1e;border:1px solid #2c2c2c;border-radius:6px;padding:10px 12px;margin-top:8px;font-size:13px;display:none}
  #nodeinfo .k{color:#888;font-size:12px;margin-right:4px}
  #nodeinfo .v{color:#ddd;margin-right:14px}
@@ -110,7 +117,9 @@
     <div class="vbtn">
       <button class="done" id="btn-done">✓ 这个视频标完了</button>
       <button class="void" id="btn-void">✕ 这个视频作废</button>
+      <button id="btn-trash" title="看这段视频最近删掉的标注,可以恢复">🗑 回收站</button>
     </div>
+    <div id="trash"></div>
     <div class="box kbd" style="margin-top:10px">
       <code>空格</code> 播放/暂停 &nbsp; <code>J</code>/<code>L</code> 退/进 0.5 秒 &nbsp;
       <code>,</code>/<code>.</code> 逐帧 &nbsp; <code>Y</code> 规范 <code>N</code> 不规范 &nbsp;
@@ -711,13 +720,46 @@ async function del(t){
   var row = labels.filter(function(r){ return Math.abs(r['时间点秒'] - t) < 0.01; })[0];
   var desc = row ? ((row['动作类型'] || '') + ' ' + (row['身体动作是否规范'] || '')) : '';
   if (!confirm('删除 ' + (+t).toFixed(1) + 's 这条标注?\n' + desc +
-               '\n\n删掉就找不回来了。')) return;
+               '\n\n可以在下面的「回收站」里恢复。')) return;
   await api('/api/delete', {method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({video: q('vid').value, t: t})});
   labels = labels.filter(function(r){ return Math.abs(r['时间点秒'] - t) > 0.01; });
   render();
   bumpLabeled(q('vid').value, -1);
+}
+
+async function showTrash(){
+  // **误删要能自己撤销。** 今天发生过两次误删(标注者点错删掉一条、
+  // 清理测试数据时按时间一刀切删掉 50 条真实标注),两次都得跑脚本才恢复 ——
+  // 软删除的数据一直都在,只是没有界面入口。
+  var box = q('trash');
+  if (box.style.display === 'block'){ box.style.display = 'none'; return; }
+  var vid = q('vid').value;
+  if (!vid) return;
+  box.innerHTML = '读取中...';
+  box.style.display = 'block';
+  try {
+    var rows = await (await api('/api/trash/' + encodeURIComponent(vid))).json();
+    if (!rows || !rows.length){ box.innerHTML = '这段视频没有删掉的标注。'; return; }
+    box.innerHTML = rows.map(function(r){
+      return '<div class="it"><span>' + (+r.t).toFixed(1) + 's &nbsp; ' +
+        esc(r.tech || '(未填技术)') + ' &nbsp;<span style="color:#888">删于 ' +
+        esc(r.at || '') + '</span></span>' +
+        '<button data-rid="' + r.id + '">恢复</button></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-rid]'), function(b){
+      b.onclick = async function(){
+        b.disabled = true; b.textContent = '恢复中';
+        await api('/api/restore', {method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({id: +b.getAttribute('data-rid')})});
+        await pick(q('vid').value);     // 重新拉 meta,时间轴和列表跟着更新
+        box.style.display = 'none';
+        showTrash();                    // 重开,列表里少一条
+      };
+    });
+  } catch(e){ box.innerHTML = '读取失败'; }
 }
 
 function jump(d){
@@ -764,6 +806,7 @@ function curStatus(){
   var v = ALL.filter(function(x){ return x.name === q('vid').value; })[0];
   return v ? (v.lstatus || '') : '';
 }
+q('btn-trash').onclick = showTrash;
 q('btn-done').onclick = function(){ setVideoStatus(curStatus() === 'done' ? '' : 'done'); };
 q('btn-void').onclick = function(){ setVideoStatus(curStatus() === 'void' ? '' : 'void'); };
 // —— 视频事件 ——

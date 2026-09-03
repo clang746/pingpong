@@ -526,13 +526,9 @@ def suspect_labels(con):
     return out
 
 
-def soft_delete_label(con, label_id, user_id=None):
-    """标记为已删除,**不真的删行**。误删可恢复,也留下谁在什么时候删的。"""
-    with con:
-        con.execute("UPDATE labels SET deleted_at=?, deleted_by=? WHERE id=?",
-                    (now(), user_id, label_id))
-
-
+# `soft_delete_label` 已删:它和上面的 `delete_label` 是同一件事
+# (都是 UPDATE deleted_at)。我加它的时候没注意 delete_label 本来就是软删,
+# 结果两份实现并存 —— 以后改一个忘另一个必出事。
 def restore_label(con, label_id):
     with con:
         con.execute("UPDATE labels SET deleted_at=NULL, deleted_by=NULL"
