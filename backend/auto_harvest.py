@@ -392,6 +392,7 @@ def main():
                 print("   %s  %s" % (u[-11:], t[:60]), flush=True)
             return 0
 
+        n_ram_fail = 0
         for u, title in uniq:
             if n_done >= a.max_videos:
                 print("到达 --max-videos 上限,停。", flush=True)
@@ -402,7 +403,19 @@ def main():
                       % (fg, a.min_free_gb), flush=True)
                 hb.done("磁盘不足 %.1fG,停" % fg); return 0
             if not wait_for_ram(a.min_free_ram_gb):
+                # **连着等不到内存就直接收工,别一个个耗。**
+                # 第一版是 `continue`,于是每个候选各等一小时超时再跳下一个 ——
+                # 实测一轮白等 3 小时,一个视频都没下,机器却一直被占着。
+                # 内存不够是**全局**状况,不是这个候选的问题:等不到就是等不到,
+                # 换下一个候选毫无帮助。候选没打 reason,下次重跑还在队列里。
+                n_ram_fail += 1
+                if n_ram_fail >= 2:
+                    print("连续 %d 次等不到内存,本轮收工(候选保留,下次重跑)。"
+                          % n_ram_fail, flush=True)
+                    hb.done("内存长期不足,已停")
+                    return 0
                 continue
+            n_ram_fail = 0
             n_done += 1
             hb.set(阶段="下载+筛选", 进度="累计 %d 留用 %d" % (n_done, n_kept),
                    当前=title[:56])
