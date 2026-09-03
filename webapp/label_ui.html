@@ -378,6 +378,12 @@ async function pick(name){
       '请先核对骨架画在谁身上,拿不准就在备注里写一句。</span>';
   } else { wb.style.display = 'none'; }
   setTech(''); setOk(''); render(); loadKp(name);
+  // 顶部显示"正在标哪个视频"。**pick 是所有选视频路径的必经之处**,
+  // 放这里才不会漏(初始自动选第一个、从列表点选、上下切换都走 pick)。
+  // 之前只在别的地方调,初始加载后顶部一直是空的 ——
+  // 标注员看不出自己在标哪个文件。
+  q('vid').value = name;
+  showVideoTag();
 }
 
 function setTech(t){
@@ -444,11 +450,16 @@ async function setVideoStatus(st){
 
 function showVideoTag(){
   var v = ALL.filter(function(x){ return x.name === q('vid').value; })[0];
-  var tag = v && v.lstatus === 'done' ? '<span class="vtag done">已标完</span>'
-          : v && v.lstatus === 'void' ? '<span class="vtag void">已作废</span>' : '';
-  var base = v ? ((v.orig || v.name) +
-      (v.labeled ? '  (已标 ' + v.labeled + ' 条)' : '  (未标注)')) : '';
-  q('curname').innerHTML = esc(base) + tag;
+  // **查不到就别动。** 这个函数在初始化时会被调一次,那时 ALL 还没加载完,
+  // 查不到 v 就把 base 和 tag 都算成空串,**把已经填好的视频名擦掉** ——
+  // 表现是标注台顶部一直不显示正在标哪个视频。
+  // 按调用顺序去修很脆弱(任何一处提前调用都会重现),所以在这里兜住。
+  if (!v) return;
+  var tag = v.lstatus === 'done' ? '<span class="vtag done">已标完</span>'
+          : v.lstatus === 'void' ? '<span class="vtag void">已作废</span>' : '';
+  var base = (v.orig || v.name) +
+      (v.labeled ? '  (已标 ' + v.labeled + ' 条)' : '  (未标注)');
+  q('curname').innerHTML = esc(base) + (tag ? ' ' + tag : '');
   q('btn-done').textContent = (v && v.lstatus === 'done') ? '↺ 取消「标完了」' : '✓ 这个视频标完了';
   q('btn-void').textContent = (v && v.lstatus === 'void') ? '↺ 取消作废' : '✕ 这个视频作废';
 }
