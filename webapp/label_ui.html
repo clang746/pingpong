@@ -1,5 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>乒乓逐拍标注</title>
 <style>
  body{margin:0;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;background:#141414;color:#eee}
@@ -8,6 +9,21 @@
  button{cursor:pointer} button:hover{background:#3a3a3a}
  .main{display:flex;gap:14px;padding:14px;align-items:flex-start}
  .left{flex:1;min-width:0} .right{width:330px;flex-shrink:0}
+ /* 手机:左右分栏改成上下堆叠。
+    右栏原本固定 330px 且不收缩,375px 视口下左栏只剩 45px ——
+    实测"请先登录"提示被挤成一个字一行的竖排,面板互相重叠。
+    这个页面之前没有 viewport meta,手机按 980px 渲染再整体缩小,
+    问题被"全都很小"掩盖了;补上 meta 后才暴露出来。 */
+ @media(max-width:760px){
+   .main{flex-direction:column;padding:10px;gap:10px}
+   .right{width:auto;align-self:stretch}
+   .picks{flex-direction:column;gap:8px}
+   .pick{min-width:0}
+   header{padding:8px 10px;gap:10px}
+   /* 触摸目标至少 40px 高,手指点得中 */
+   .vbtn button{padding:12px}
+   select,button,input{padding:8px 10px}
+ }
  video{width:100%;background:#000;border-radius:6px}
  .tl{position:relative;height:40px;background:#222;border-radius:5px;margin-top:8px;cursor:pointer;overflow:hidden}
  .tl i{position:absolute;top:8px;bottom:8px;width:2px;background:#5a5a5a;cursor:pointer;transition:width .08s,background .08s}

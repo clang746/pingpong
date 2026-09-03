@@ -108,6 +108,17 @@ def fetch(url, max_mb=500):
         # 却要多花几倍的下载和解码时间。
         "format": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
         "merge_output_format": "mp4",
+        # **必须设超时和重试。** 不设的话一个卡住的连接会让整个采集
+        # 永久挂着 —— 实测发生过:auto_harvest 停在下载某个视频上
+        # 49 分钟,CPU 为 0,心跳不动,后面的候选全都不处理了。
+        # socket 级超时管单次读写,retries 管重试次数,
+        # 两个都要 —— 只设 socket_timeout 的话它会无限重试下去。
+        "socket_timeout": 30,
+        "retries": 3,
+        "fragment_retries": 3,
+        # 单个视频最多下这么久,超了直接放弃换下一个。
+        # 没有这一条的话,一个超慢的源能拖住整轮采集。
+        "max_sleep_interval": 5,
         "noplaylist": True,
         "max_filesize": max_mb * 1024 * 1024,
     }

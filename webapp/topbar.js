@@ -39,9 +39,14 @@
    '.r-admin{background:#4a3a12;color:#ffd88a}' +
    '#tb a,#tb .role{white-space:nowrap}' +
    '#tb .brand{overflow:hidden;text-overflow:ellipsis}' +
-   /* 窄屏(手机)先砍掉最不重要的:站名文字和身份徽章,保住导航和用户名 */
+   '#tb .bshort{display:none}' +
+   /* 窄屏(手机)砍掉身份徽章,站名换成短标签。
+      **不能整个隐藏站名** —— 那是回首页的常规入口,手机上砍掉之后
+      用户没有明确的"回首页"可点。换成"首页"两个字,省下大部分宽度
+      又保住功能。 */
    '@media(max-width:560px){#tb{padding:8px 10px;font-size:13px;gap:8px}' +
-   '#tb .brand{display:none}#tb a{margin-right:12px}' +
+   '#tb .bfull{display:none}#tb .bshort{display:inline}' +
+   '#tb .brand{margin-right:14px}#tb a{margin-right:12px}' +
    '#tb .role{display:none}#tb .btn{padding:5px 11px}}';
   document.head.appendChild(css);
 
@@ -56,7 +61,8 @@
   bar.id = 'tb';
   bar.innerHTML =
     '<div class="left">' +
-    '<a class="brand" href="/">乒乓动作分析</a>' +
+    '<a class="brand" href="/">' +
+    '<span class="bfull">乒乓动作分析</span><span class="bshort">首页</span></a>' +
     '<a href="/upload">上传</a><a href="/label">标注</a>' +
     '</div><div class="right" id="tbr"></div>';
   ready(function(){ document.body.insertBefore(bar, document.body.firstChild); });

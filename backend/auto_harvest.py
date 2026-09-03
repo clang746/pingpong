@@ -139,28 +139,70 @@ def wait_for_ram(need_gb, tag=""):
     return True
 
 
-def search(term, n):
-    """→ [(url, title)]。用 yt-dlp 自带搜索,不下载。"""
+MIN_DUR, MAX_DUR = 60, 1800      # 太短凑不出连续段落;太长下载和处理都不划算
+
+
+def search(term, n, con_t=None, depth=0):
+    """→ [(url, title)]。用 yt-dlp 自带搜索,不下载。
+
+    `depth`:跳过前多少条。**同一个词每轮往深里挖**,不然永远只看前 N 条 ——
+    那样搜十轮和搜一轮拿到的是同一批东西。
+
+    凡是返回过的都记进 `seen`(含被时长门槛滤掉的),下一轮不再浪费时间重判。
+    """
     import yt_dlp
     opts = {"quiet": True, "no_warnings": True, "noprogress": True,
-            "extract_flat": True, "skip_download": True}
+            "extract_flat": True, "skip_download": True,
+            "ignoreerrors": True, "socket_timeout": 25}
     out = []
     try:
         with yt_dlp.YoutubeDL(opts) as y:
-            info = y.extract_info("ytsearch%d:%s" % (n, term), download=False)
-            for e in (info or {}).get("entries") or []:
-                if not e:
-                    continue
+            info = y.extract_info("ytsearch%d:%s" % (depth + n, term),
+                                  download=False)
+            entries = [e for e in ((info or {}).get("entries") or []) if e]
+            for e in entries[depth:]:
                 u = e.get("url") or e.get("webpage_url")
-                if u and not u.startswith("http"):
+                if not u:
+                    continue
+                if not u.startswith("http"):
                     u = "https://www.youtube.com/watch?v=" + u
                 dur = e.get("duration") or 0
-                # 太短的凑不出连续段落;太长的下载和处理都不划算
-                if u and 60 <= dur <= 1800:
-                    out.append((u, (e.get("title") or "")[:90]))
+                title = (e.get("title") or "")[:90]
+                if dur and dur < MIN_DUR:
+                    why = "太短(%ds)" % dur
+                elif dur and dur > MAX_DUR:
+                    why = "太长(%ds)" % dur
+                else:
+                    why = ""
+                if con_t is not None:
+                    note_seen(con_t, u, title, dur, why or "进候选")
+                if not why:
+                    out.append((u, title))
+        if con_t is not None:
+            con_t.commit()
     except Exception as e:
         print("   搜索失败(%s): %s" % (term[:24], str(e)[:70]), flush=True)
     return out
+
+
+def term_depth(con_t, term):
+    r = con_t.execute("SELECT depth FROM term_state WHERE term=?",
+                      (term,)).fetchone()
+    return int(r["depth"]) if r else 0
+
+
+def bump_term(con_t, term, took, n_new):
+    """记下这个词挖到哪了、这轮带来几个新的。
+
+    连续几轮 n_new=0 就说明这个词枯竭了,`pick_terms` 会把它排到后面。
+    """
+    con_t.execute(
+        "INSERT INTO term_state(term,depth,last_run,n_new)"
+        " VALUES(?,?,datetime('now'),?)"
+        " ON CONFLICT(term) DO UPDATE SET depth=depth+?,"
+        " last_run=datetime('now'), n_new=?",
+        (term, took, n_new, took, n_new))
+    con_t.commit()
 
 
 def pick_terms(con):
@@ -174,11 +216,85 @@ def pick_terms(con):
     return terms + GENERIC
 
 
+def order_by_yield(con_t, terms):
+    """把**上轮没带来新素材**的词排到后面。
+
+    搜索词会枯竭:前 50 条挖完,再往深处全是不相关的。与其每轮都在
+    枯竭的词上花时间,不如先跑还在出货的。
+    """
+    def key(t):
+        r = con_t.execute("SELECT depth, n_new FROM term_state WHERE term=?",
+                          (t,)).fetchone()
+        if not r:
+            return (0, 0)              # 没跑过的优先
+        return (1 if int(r["n_new"]) == 0 else 0, int(r["depth"]))
+    return sorted(terms, key=key)
+
+
+# --- 见过的素材:**搜到就记,不管有没有下** ------------------------------------
+#
+# 原来只有下载过的才进 candidates(159 条),被时长门槛滤掉的**根本没记录**。
+# 于是每一轮搜索都把同一批视频重新拿回来、重新判一遍、重新扔掉 ——
+# 搜索词又固定取前 N 条,等于每轮做同样的无用功。
+#
+# 现在:**凡是搜索返回过的都记进 seen**,附带跳过的原因。
+# 再配合 term_state 记录每个搜索词已经挖到第几条,下一轮从更深处取,
+# 这样同一个词能持续产出新素材,而不是永远盯着前 8 条。
+
+def _ensure_seen(con_t):
+    con_t.execute("""CREATE TABLE IF NOT EXISTS seen(
+        vid TEXT PRIMARY KEY, url TEXT, title TEXT, duration INTEGER,
+        first_seen TEXT, n_hit INTEGER DEFAULT 1, skip_why TEXT)""")
+    con_t.execute("""CREATE TABLE IF NOT EXISTS term_state(
+        term TEXT PRIMARY KEY, depth INTEGER DEFAULT 0,
+        last_run TEXT, n_new INTEGER DEFAULT 0)""")
+    # **把已有的 candidates 回填进 seen。**
+    # 不回填的话,seen 刚建起来是空的,于是每条搜索结果都是"第一次见",
+    # 连下载过、判过废的老素材也会被当成新的重新拉一遍 ——
+    # 新表反而把原来的去重给废掉了。干跑时实测到:eL0BF7sp2-8、
+    # rLrnvlDBmTs、zAGc3h7gpxs、rmyxpfdySTY 这些早就下过的又全冒出来了。
+    n = con_t.execute("SELECT COUNT(*) c FROM seen").fetchone()["c"]
+    if n == 0:
+        rows = con_t.execute("SELECT url,title,duration FROM candidates").fetchall()
+        for r in rows:
+            con_t.execute(
+                "INSERT OR IGNORE INTO seen(vid,url,title,duration,"
+                "first_seen,n_hit,skip_why) VALUES(?,?,?,?,datetime('now'),9,?)",
+                (vid_of(r["url"]), r["url"], (r["title"] or "")[:120],
+                 int(r["duration"] or 0), "已在候选库"))
+        if rows:
+            print("已把 %d 条历史候选回填进 seen(避免重复拉取)" % len(rows),
+                  flush=True)
+    con_t.commit()
+
+
+def vid_of(url):
+    """从 URL 取平台内唯一 id。取不到就退回整个 URL(总比误匹配强)。"""
+    u = url or ""
+    if "v=" in u:
+        return u.split("v=")[-1].split("&")[0]
+    if "youtu.be/" in u:
+        return u.split("youtu.be/")[-1].split("?")[0]
+    return u.rstrip("/").rsplit("/", 1)[-1] or u
+
+
+def note_seen(con_t, url, title="", dur=0, why=""):
+    """记下"搜到过"。重复搜到就把命中次数加一 —— 命中次数高说明这个词挖干了。"""
+    v = vid_of(url)
+    con_t.execute(
+        "INSERT INTO seen(vid,url,title,duration,first_seen,skip_why)"
+        " VALUES(?,?,?,?,datetime('now'),?)"
+        " ON CONFLICT(vid) DO UPDATE SET n_hit=n_hit+1",
+        (v, url, title[:120], int(dur or 0), why[:60]))
+
+
 def already_seen(con_t, url):
-    vid = url.split("v=")[-1].split("&")[0]
-    r = con_t.execute("SELECT 1 FROM candidates WHERE url LIKE ?",
-                      ("%" + vid + "%",)).fetchone()
-    return r is not None
+    """见过就跳过。**查 seen 和 candidates 两张表**,主键精确匹配不再全表扫。"""
+    v = vid_of(url)
+    if con_t.execute("SELECT 1 FROM seen WHERE vid=?", (v,)).fetchone():
+        return True
+    return con_t.execute("SELECT 1 FROM candidates WHERE url LIKE ?",
+                         ("%" + v + "%",)).fetchone() is not None
 
 
 def main():
@@ -208,17 +324,38 @@ def main():
     rnd = 0
     while a.rounds == 0 or rnd < a.rounds:
         rnd += 1
-        terms = pick_terms(con)
+        _ensure_seen(con_t)
+        terms = order_by_yield(con_t, pick_terms(con))
         print("=" * 66, flush=True)
         print("第 %d 轮 | 已处理 %d 个源视频,留用 %d 个,产出 %d 个片段"
               % (rnd, n_done, n_kept, n_clips), flush=True)
         print("搜索词(按缺口排序):%s" % "、".join(t[:26] for t in terms[:4]), flush=True)
 
+        _ensure_seen(con_t)
         cands = []
         for t in terms:
-            for u, title in search(t, a.per_term):
-                if not already_seen(con_t, u):
-                    cands.append((u, title))
+            # **每轮从更深处取**:同一个词第 k 轮跳过前面已经看过的,
+            # 否则搜十轮拿到的是同一批东西。
+            d = term_depth(con_t, t)
+            got = search(t, a.per_term, con_t, d)
+            # **不能用 already_seen 判新旧了**:search 内部已经把这一批
+            # 全记进 seen,再查 already_seen 会全部命中,一个新素材都挑不出来。
+            # 改看 n_hit —— 只有这次是第一次记(=1)才是真的新。
+            fresh = []
+            for u, ti in got:
+                v = vid_of(u)
+                r = con_t.execute("SELECT n_hit FROM seen WHERE vid=?",
+                                  (v,)).fetchone()
+                if not r or int(r["n_hit"]) != 1:
+                    continue                      # 之前就见过
+                # **第二道保险**:即使 seen 里是新的,只要 candidates 里有
+                # 就说明下载过 —— 回填漏了或 id 解析不一致时兜底。
+                if con_t.execute("SELECT 1 FROM candidates WHERE url LIKE ?",
+                                 ("%" + v + "%",)).fetchone():
+                    continue
+                fresh.append((u, ti))
+            bump_term(con_t, t, a.per_term, len(fresh))
+            cands += fresh
         # 去重
         seen, uniq = set(), []
         for u, t in cands:

@@ -87,11 +87,45 @@ def read_all():
         elif not _alive(d.get("pid")):
             st = "**进程没了**(心跳停在 %s)" % d.get("心跳", "?")
         elif age > STALE_S:
-            st = "**可能卡住**(%.0f 分钟没动静)" % (age / 60)
+            # **光看"多久没更新"分不出卡死和被拖慢。** 实测遇到过:
+            # process_pending 157 分钟没更新心跳,但 CPU 满负荷 —— 它是被
+            # 另外两个任务抢资源拖慢的,不是卡住;而 auto_harvest 23 分钟
+            # 没动静且 **CPU 为 0**,那才是真挂了(yt-dlp 下载不返回)。
+            # 处理方式完全不同:前者等就行,后者要杀掉重启。
+            cpu = _cpu_busy(d.get("pid"))
+            if cpu is None:
+                st = "**可能卡住**(%.0f 分钟没动静,CPU 测不到)" % (age / 60)
+            elif cpu:
+                st = "在跑但慢(%.0f 分钟没更新心跳,但 CPU 在忙)" % (age / 60)
+            else:
+                st = "**卡死**(%.0f 分钟没动静,CPU 为 0)" % (age / 60)
         else:
             st = "在跑"
         out.append((d.get("名字", f[:-5]), d, st))
     return out
+
+
+def _cpu_busy(pid, sample_s=3.0, min_frac=0.02):
+    """这个进程还在用 CPU 吗?→ True/False/None(测不到)
+
+    区分"卡死"和"被拖慢"用的:卡死的进程 CPU 为 0,被拖慢的还在满负荷跑。
+    """
+    if not pid:
+        return None
+    try:
+        import subprocess
+        def t():
+            o = subprocess.run(
+                ["powershell", "-NoProfile", "-Command",
+                 "(Get-Process -Id %d -ErrorAction Stop)"
+                 ".TotalProcessorTime.TotalSeconds" % int(pid)],
+                capture_output=True, text=True, timeout=15)
+            return float((o.stdout or "").strip())
+        a = t()
+        time.sleep(sample_s)
+        return (t() - a) > min_frac * sample_s
+    except Exception:
+        return None
 
 
 def _alive(pid):
