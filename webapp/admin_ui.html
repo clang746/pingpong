@@ -34,6 +34,21 @@
       font-size:12px;font-weight:700;padding:0 6px;margin-left:6px}
  .quiet{color:#6a6a6a;font-size:13px}
  .card.hot{border:1px solid #7a3238;background:#241a1c}
+
+ /* ---- 窄屏(手机)覆盖,放最后 ----
+    表格在 375px 下被挤爆:身份徽章"工作人员"竖排成一列一个字、
+    "已标注"表头同样竖排、日期断成三行。原因是桌面表格硬塞进窄屏。 */
+ @media(max-width:620px){
+   /* 表格自己横向滚动,不再压缩单元格 */
+   .card{overflow-x:auto}
+   table{min-width:520px}
+   /* 徽章和表头永不断字 —— 竖排一个字一行是最难读的失败模式 */
+   .role,th{white-space:nowrap}
+   /* 注册时间在手机上价值最低,先让它不换行,由横向滚动兜住 */
+   td{white-space:nowrap}
+   /* 下拉框原来只有 30px 高,手指点不准 */
+   select{padding:8px 10px;min-height:40px}
+ }
 </style>
 <script src="/topbar.js"></script>
 <div class="wrap">
