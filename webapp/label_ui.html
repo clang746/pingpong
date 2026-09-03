@@ -509,6 +509,64 @@ async function savePersons(){
     : '<span style="color:#f0a8ae">保存失败</span>';
 }
 
+function lerpPose(frames, pts, fi, maxGap){
+  // 在相邻两个姿态帧之间线性插值。**数据本身是抽样的**:多人骨架按
+  // stride=4 采样,30fps 的视频只有 7.5 个姿态/秒 —— 就算每帧重画,
+  // 骨架也是一跳一跳的。插值把中间补上。
+  // 置信度取两端的较小值(宁可不画,也不要画出一条插出来的假肢)。
+  if (!frames || !frames.length) return null;
+  var k = nearestIdx(frames, fi);
+  if (k < 0) return null;
+  var j = (frames[k] <= fi) ? k + 1 : k - 1;      // 另一端
+  if (j < 0 || j >= frames.length){
+    return Math.abs(frames[k] - fi) <= maxGap ? pts[k] : null;
+  }
+  var lo = Math.min(k, j), hi = Math.max(k, j);
+  var f0 = frames[lo], f1 = frames[hi];
+  if (fi < f0 || fi > f1 || f1 === f0){
+    return Math.abs(frames[k] - fi) <= maxGap ? pts[k] : null;
+  }
+  if (f1 - f0 > maxGap) return Math.abs(frames[k] - fi) <= maxGap ? pts[k] : null;
+  var w = (fi - f0) / (f1 - f0);
+  var A = pts[lo], B = pts[hi], out = new Array(A.length);
+  for (var m = 0; m < A.length; m++){
+    out[m] = [A[m][0] + (B[m][0] - A[m][0]) * w,
+              A[m][1] + (B[m][1] - A[m][1]) * w,
+              Math.min(A[m][2], B[m][2])];
+  }
+  return out;
+}
+
+function nearestIdx(arr, v){
+  // arr 递增。返回离 v 最近的下标,-1 表示空。
+  if (!arr || !arr.length) return -1;
+  var lo = 0, hi = arr.length - 1;
+  if (v <= arr[0]) return 0;
+  if (v >= arr[hi]) return hi;
+  while (lo + 1 < hi){
+    var mid = (lo + hi) >> 1;
+    if (arr[mid] <= v) lo = mid; else hi = mid;
+  }
+  return (v - arr[lo] <= arr[hi] - v) ? lo : hi;
+}
+
+// **播放时用 requestAnimationFrame 重画骨架,不靠 timeupdate。**
+// timeupdate 浏览器只按约 4 次/秒触发(HTML5 规范允许 15~250ms),
+// 而视频是 25~60fps —— 骨架每秒只画 4 次,看起来就是一顿一顿的。
+// rAF 跟着屏幕刷新走,暂停时自动停,不浪费。
+var _rafId = null;
+function skelLoop(){
+  drawSkel();
+  _rafId = V && !V.paused && !V.ended ? requestAnimationFrame(skelLoop) : null;
+}
+function startSkelLoop(){
+  if (_rafId === null) _rafId = requestAnimationFrame(skelLoop);
+}
+function stopSkelLoop(){
+  if (_rafId !== null){ cancelAnimationFrame(_rafId); _rafId = null; }
+  drawSkel();          // 停下时补画一帧,保证画面是当前时刻的
+}
+
 function drawSkel(){
   var c = q('ov'), V2 = V;
   if (!c) return;
@@ -523,17 +581,15 @@ function drawSkel(){
   // 勾选的画实线加粗,没勾的画虚线变暗 —— 一眼能看出"我选的是不是这个人"。
   if (PERSONS && PERSONS.persons && PERSONS.persons.length){
     var fps = PERSONS.fps || 30;
-    var fi = Math.round(V2.currentTime * fps);
+    var fi = V2.currentTime * fps;            // 不取整,插值要用小数帧
     PERSONS.persons.forEach(function(p, pi){
-      var k = -1, best = 1e9;
-      for (var t = 0; t < p.frames.length; t++){
-        var d = Math.abs(p.frames[t] - fi);
-        if (d < best){ best = d; k = t; }
-      }
-      if (k < 0 || best > fps * 0.3) return;    // 附近没有该人的帧
+      // **二分找最近帧,不再每次全序列线性扫。** 原来每重画一次就对每个人
+      // 扫一遍几千帧的数组,长视频里多人叠加时明显拖慢。frames 是递增的。
+      var P = lerpPose(p.frames, p.pts, fi, Math.max(4, fps * 0.3));
+      if (!P) return;                           // 附近没有该人的帧
       var on = !!PSEL[p.track_id];
       var col = PCOL[pi % PCOL.length];
-      var P = p.pts[k], ms = PERSONS.min_score;
+      var ms = PERSONS.min_score;
       g.save();
       g.globalAlpha = on ? 1.0 : 0.35;
       g.setLineDash(on ? [] : [6, 5]);
@@ -570,14 +626,11 @@ function drawSkel(){
 
   // 没有多人数据时退回原来的单人画法
   if (!KP) return;
-  var fi2 = Math.round(V2.currentTime * (KP.fps || 30));
-  var i = KP.byFrame[fi2];
-  if (i === undefined){
-    for (var d2 = 1; d2 <= 3 && i === undefined; d2++)
-      i = KP.byFrame[fi2 - d2] !== undefined ? KP.byFrame[fi2 - d2] : KP.byFrame[fi2 + d2];
-  }
-  if (i === undefined) return;
-  var P2 = KP.pts[i], ms2 = KP.min_score;
+  var kfps = KP.fps || 30;
+  var fi2 = V2.currentTime * kfps;              // 不取整,插值要用小数帧
+  var P2 = lerpPose(KP.frames, KP.pts, fi2, Math.max(4, kfps * 0.3));
+  if (!P2) return;
+  var ms2 = KP.min_score;
   g.lineWidth = Math.max(2, W / 400); g.strokeStyle = '#31d158';
   KP.bones.forEach(function(b){
     var a = P2[b[0]], z = P2[b[1]];
@@ -719,12 +772,16 @@ q('btn-void').onclick = function(){ setVideoStatus(curStatus() === 'void' ? '' :
 V.addEventListener('loadedmetadata', function(){ render(); drawSkel(); });
 V.addEventListener('durationchange', function(){ render(); });
 V.addEventListener('timeupdate', function(){
+  // 这里只更新时间文字和游标 —— 骨架交给 rAF,不然每秒只画 4 次会卡顿
   q('time').textContent = (V.currentTime || 0).toFixed(2) + 's';
   var c = q('cursor');
   if (c && V.duration && isFinite(V.duration))
     c.style.left = (V.currentTime / V.duration * 100) + '%';
-  drawSkel();
 });
+V.addEventListener('play', startSkelLoop);
+V.addEventListener('playing', startSkelLoop);
+V.addEventListener('pause', stopSkelLoop);
+V.addEventListener('ended', stopSkelLoop);
 V.addEventListener('seeked', function(){ drawSkel(); });
 
 loadVideos();

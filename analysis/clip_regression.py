@@ -55,7 +55,7 @@ def save(items):
         json.dump(items, f, ensure_ascii=False, indent=1)
 
 
-def cmd_add(path, verdict, note=""):
+def cmd_add(path, verdict, note="", quick=False):
     items = load()
     path = os.path.abspath(path)
     for it in items:
@@ -66,7 +66,7 @@ def cmd_add(path, verdict, note=""):
             print("已更新:%s -> %s" % (os.path.basename(path), verdict))
             return 0
     items.append({"path": path, "verdict": verdict, "note": note,
-                  "added": time.strftime("%Y-%m-%d")})
+                  "quick": quick, "added": time.strftime("%Y-%m-%d")})
     save(items)
     print("已加入:%s (%s) 共 %d 个样本"
           % (os.path.basename(path), verdict, len(items)))
@@ -84,11 +84,30 @@ def cmd_list():
     return 0
 
 
-def cmd_run(device, strict, only):
+def cmd_run(device, strict, only, no_cache=False, quick=False):
     import shot_split as S
+    if not no_cache:
+        # 缓存"只和视频有关"的中间结果(姿态序列、切镜头、整片球判据)。
+        # 改阈值重跑时直接读缓存 —— 不然一轮 4 小时,一天只能跑两轮。
+        # **改了检测算法要把 clip_cache.ALGO_VERSION 加一**,
+        # 否则会用旧缓存验证新算法。
+        import clip_cache
+        clip_cache.enable()
+        n, mb = clip_cache.stats()
+        print("缓存:%d 项 %.1f MB(算法版本 v%d)"
+              % (n, mb, clip_cache.ALGO_VERSION))
     items = load()
     if only:
         items = [it for it in items if only in it["path"]]
+    if quick:
+        # **日常迭代用子集,定稿前才跑全集。** 第一次跑全集要约 4 小时
+        # (缓存得先建起来),每改一个阈值都等 4 小时的话迭代根本转不动。
+        # 子集挑的是**覆盖不同失败模式**的代表:近景对打/远机位多球/
+        # 单人练习/讲解片/动画/集体课。
+        items = [it for it in items if it.get("quick")]
+        if not items:
+            print("还没有标记为 quick 的样本(用 --add ... --quick)")
+            return 1
     if not items:
         print("回归集是空的。先用 --add 加样本。")
         return 1
@@ -155,12 +174,16 @@ def main():
     ap.add_argument("--lenient", action="store_true",
                     help="按用户上传的宽松模式跑(strict=False)")
     ap.add_argument("--only", default="", help="只跑路径里含这个串的样本")
+    ap.add_argument("--quick", action="store_true",
+                    help="只跑代表性子集(日常迭代用,定稿前跑全集)")
+    ap.add_argument("--no-cache", action="store_true",
+                    help="不用缓存(改了检测算法时用,或验证缓存本身)")
     a = ap.parse_args()
     if a.add:
-        return cmd_add(a.add[0], a.add[1], a.note)
+        return cmd_add(a.add[0], a.add[1], a.note, a.quick)
     if a.list:
         return cmd_list()
-    return cmd_run(a.device, not a.lenient, a.only)
+    return cmd_run(a.device, not a.lenient, a.only, a.no_cache, a.quick)
 
 
 if __name__ == "__main__":

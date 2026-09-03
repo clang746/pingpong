@@ -3,102 +3,119 @@
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\OfDJZjwTLlg.mp4",
   "verdict": "好",
   "note": "两人近景对打,穿插聊天",
-  "added": "2026-09-02"
+  "added": "2026-09-02",
+  "quick": true
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\T5XrEhi55EY.mp4",
   "verdict": "好",
   "note": "女子多球,机位远球检不到",
-  "added": "2026-09-02"
+  "added": "2026-09-02",
+  "quick": true
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\0-BAugiIQvI.mp4",
   "verdict": "好",
   "note": "专业多球,全程有效",
-  "added": "2026-09-02"
+  "added": "2026-09-02",
+  "quick": false
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\aRaUgqpV9uQ.mp4",
   "verdict": "好",
   "note": "两人连续对打",
-  "added": "2026-09-02"
+  "added": "2026-09-02",
+  "quick": false
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\6z2i0V0n6ow.mp4",
   "verdict": "坏",
   "note": "讲解片558s,独自站台边讲",
-  "added": "2026-09-02"
+  "added": "2026-09-02",
+  "quick": false
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\hs6lq7lPPOo.mp4",
   "verdict": "坏",
   "note": "讲解片,少年对镜头比划",
-  "added": "2026-09-02"
+  "added": "2026-09-02",
+  "quick": false
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\o6RWbZFB0oE.mp4",
   "verdict": "坏",
   "note": "画中画教学,动画图形误判为球",
-  "added": "2026-09-02"
+  "added": "2026-09-02",
+  "quick": false
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\vljsTjfoqHU.mp4",
   "verdict": "坏",
   "note": "3D动画,线框人物",
-  "added": "2026-09-02"
+  "added": "2026-09-02",
+  "quick": true
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\eL0BF7sp2-8.mp4",
   "verdict": "坏",
   "note": "讲解片27s,逐词字幕",
-  "added": "2026-09-02"
+  "added": "2026-09-02",
+  "quick": false
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\rLrnvlDBmTs.mp4",
   "verdict": "坏",
   "note": "讲解片677s,队列里最长",
-  "added": "2026-09-02"
+  "added": "2026-09-02",
+  "quick": true
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\rmyxpfdySTY.mp4",
   "verdict": "坏",
   "note": "少儿集体课,排队站着;已知无解",
-  "added": "2026-09-02"
+  "added": "2026-09-02",
+  "quick": true
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\zAGc3h7gpxs.mp4",
   "verdict": "坏",
   "note": "讲解片517s整帧字幕",
-  "added": "2026-09-03"
+  "added": "2026-09-03",
+  "quick": false
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\NpiQ5YIebaE.mp4",
   "verdict": "好",
   "note": "单人对回弹板练习,考验两人判据",
-  "added": "2026-09-03"
+  "added": "2026-09-03",
+  "quick": true
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\SuHCQLyoaQ8.mp4",
   "verdict": "好",
   "note": "真实击球但有解说字幕,考验字幕判据",
-  "added": "2026-09-03"
+  "added": "2026-09-03",
+  "quick": false
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\KpfWFIHckKE.mp4",
   "verdict": "好",
   "note": "混合:25s真训练+标题卡+说话+片尾",
-  "added": "2026-09-03"
+  "added": "2026-09-03",
+  "quick": false
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\88o3uqbhxiY.mp4",
   "verdict": "好",
   "note": "单人孩子练习,考验两人判据",
-  "added": "2026-09-03"
+  "added": "2026-09-03",
+  "quick": false
  },
  {
   "path": "E:\\pingpong_data\\platform\\import_trial\\media\\KdxhX2PQdmk.mp4",
   "verdict": "好",
   "note": "两人对打家庭球室",
-  "added": "2026-09-03"
+  "added": "2026-09-03",
+  "quick": false
  }
 ]
