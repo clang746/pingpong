@@ -36,7 +36,11 @@ sys.path.insert(0, os.path.join(HERE, "..", "backend"))
 def main():
     ap = argparse.ArgumentParser(description="盘点标注队列的素材质量")
     ap.add_argument("--void", action="store_true",
-                    help="把「没标注且会被废弃」的视频标为作废(可撤销)")
+                    help="把**毫无争议**的那批标为作废(可撤销)")
+    ap.add_argument("--void-below", type=float, default=0.05,
+                    help="自动作废只动球飞值低于此值的(默认 0.05,即"
+                         "整片一次都没检到)。**门槛附近的绝不自动动手** —— "
+                         "已知好素材出现在 0.63,而判据门槛是 0.70")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--only-web", action="store_true", default=True,
                     help="只查网上来源的(用户上传的不动)")
@@ -44,6 +48,24 @@ def main():
 
     import db as D
     import shot_split as S
+
+    # **保险一:回归集里人工判定为"好"的,绝不碰。**
+    # 实测差点出事:队列里 ok_SuHCQLyoaQ8_cam2 和 ok_NpiQ5YIebaE_cam2
+    # 的整片球飞值都是 0.63(门槛 0.70),会被判"废弃" ——
+    # 而这两个正是回归集里人工确认过的好素材(真实击球带解说、单人对回弹板)。
+    # 原因:判据是在**原片**上标定的,队列里是**已经剪过的片段**,更短,
+    # 球的统计量本来就不一样。判据不能跨着用。
+    import json as _json
+    safe = set()
+    try:
+        for it in _json.load(open(os.path.join(HERE, "clip_regression.json"),
+                                  encoding="utf-8")):
+            if it.get("verdict") == "好":
+                safe.add(os.path.splitext(os.path.basename(it["path"]))[0])
+    except Exception:
+        pass
+    if safe:
+        print("回归集里 %d 个好素材已列入保护,不会被判废弃" % len(safe))
 
     con = D.init()
     q = ("SELECT v.id, v.orig_name, v.stored_path, v.duration, v.label_status,"
@@ -66,6 +88,12 @@ def main():
     kill_free, kill_labeled, ok = [], [], []
     for r in rows:
         p = r["stored_path"]
+        # 保护名单:文件名里含回归集好素材的 id 就跳过
+        if any(k in r["orig_name"] for k in safe):
+            ok.append(r)
+            print("%-34s %5.0fs %5d 通过(回归集保护)"
+                  % (r["orig_name"][:34], r["duration"] or 0, r["n_lab"]))
+            continue
         why = ""
         try:
             rendered, z = S.looks_rendered(p)
@@ -75,6 +103,7 @@ def main():
                 bmax = S.ball_ever_seen(p)
                 if bmax < S.BALL_ANY_MIN:
                     why = "整片没见过球在飞(%.2f)" % bmax
+                    r_ball = bmax
         except Exception as e:
             why = ""
             print("%-34s  查不了:%s" % (r["orig_name"][:34], str(e)[:36]))
@@ -106,14 +135,30 @@ def main():
         for r, why in kill_labeled:
             print("   #%-5d %-32s %d 条标注 — %s"
                   % (r["id"], r["orig_name"][:32], r["n_lab"], why))
-    if a.void and kill_free:
-        for r, why in kill_free:
+    # **只自动处理毫无争议的那批。** 门槛附近的一律只列出来给人看 ——
+    # 判据在这批数据上的余量不厚(已知好素材出现在 0.63,门槛 0.70)。
+    import re as _re
+    def _val(w):
+        m = _re.search(r"\(([\d.]+)\)", w or "")
+        return float(m.group(1)) if m else 999.0
+    sure = [(r, w) for r, w in kill_free if _val(w) < a.void_below]
+    unsure = [(r, w) for r, w in kill_free if _val(w) >= a.void_below]
+    print()
+    print("其中毫无争议(球飞 < %.2f)%d 个,门槛附近需人工确认 %d 个"
+          % (a.void_below, len(sure), len(unsure)))
+    if unsure:
+        print("**门槛附近的这些没有自动处理**(判据余量不厚,先抽查):")
+        for r, w in sorted(unsure, key=lambda x: -_val(x[1]))[:8]:
+            print("   %-34s %5.0fs  %s" % (r["orig_name"][:34],
+                                           r["duration"] or 0, w))
+    if a.void and sure:
+        for r, why in sure:
             D.set_label_status(con, r["id"], "void", "自动盘点:" + why)
         print()
-        print("已把 %d 个没标注的标为作废(可在标注台撤销)" % len(kill_free))
-    elif kill_free:
+        print("已把 %d 个标为作废(可在标注台回收站撤销)" % len(sure))
+    elif sure:
         print()
-        print("加 --void 可把这 %d 个没标注的标为作废(可撤销)" % len(kill_free))
+        print("加 --void 可把这 %d 个毫无争议的标为作废(可撤销)" % len(sure))
     return 0
 
 
