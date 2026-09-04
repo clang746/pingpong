@@ -63,6 +63,9 @@ METRIC_CN = {
     "hip_speed_med": ("重心移动", "躯干长/秒"),
     "rhythm_cv": ("节奏稳定性", "越小越稳"),
     "elbow_rom": ("手臂动作幅度", "度"),
+    "recover_s": ("还原速度", "秒,越小越快"),
+    "contact_spread": ("击球点一致", "越小越固定"),
+    "repeat_sim": ("动作重复性", "越大越像"),
 }
 
 
@@ -73,6 +76,145 @@ def _torso_len(cols):
     d = np.hypot(dx, dy)
     d = d[np.isfinite(d) & (d > 1)]
     return float(np.median(d)) if len(d) >= 10 else None
+
+
+def _hip_speed_series(cols, torso, fps):
+    """髋中点的逐帧速度(已按躯干长归一化)。发力顺序要用它找峰值。"""
+    hip = np.column_stack([np.asarray(cols["hip_x"], float),
+                           np.asarray(cols["hip_y"], float)])
+    v = np.linalg.norm(np.diff(hip, axis=0), axis=1) / torso * fps
+    v = np.concatenate([[np.nan], v])          # 对齐长度
+    v[~np.isfinite(v)] = np.nan
+    v[v > 40] = np.nan                         # 跟丢跳人造出的假位移
+    return v
+
+
+def _smooth(v, k):
+    """滑动平均。找峰值前要平滑 —— 原始速度序列锯齿很多,
+    不平滑的话"峰值时刻"会落在噪声尖上,发力顺序全是随机数。"""
+    k = max(3, int(k) | 1)
+    x = np.asarray(v, float).copy()
+    ok = np.isfinite(x)
+    if ok.sum() < k:
+        return x
+    x[~ok] = np.interp(np.flatnonzero(~ok), np.flatnonzero(ok), x[ok])
+    ker = np.ones(k) / k
+    return np.convolve(x, ker, mode="same")
+
+
+def kinematics(cols, contacts, fps, torso):
+    """四个不依赖技术分类的指标。→ {} 里放算得出来的那些
+
+    **这四个都不需要知道"这一拍是什么技术"** —— 分类器现在平衡准确率
+    只有 61.7%(正手/反手二分类,21 类更差),依赖它的指标都会带着
+    4/10 的错误率。这四个是直接从运动学量出来的,不经过分类。
+
+      发力顺序    胯先动还是手先动。乒乓球发力是腿->腰->手的链条,
+                  胯的速度峰值应该**早于**手腕峰值。只有手在动 = 没用上身体。
+      还原速度    击球后多久回到低速(准备下一板)。慢 = 跟不上节奏。
+      击球点一致  每次触球时手腕相对髋部的位置有多散。散 = 击球点不固定。
+      动作重复性  相邻两拍的手腕轨迹有多像。多球训练里应该很像。
+    """
+    out = {}
+    n = len(cols["wrist_speed_px_s"])
+    if len(contacts) < 3 or n < 30:
+        return out
+    ws = _smooth(np.asarray(cols["wrist_speed_px_s"], float) / torso,
+                 max(3, fps * 0.10))
+    hs = _smooth(_hip_speed_series(cols, torso, fps), max(3, fps * 0.10))
+    hw = max(3, int(0.30 * fps))          # 触球前后各 0.3 秒
+
+    # 1) 发力顺序 —— **已停用,实测是噪声。**
+    #
+    # 165 个视频、1458 拍,扫了 5 档平滑强度(0 / 0.03 / 0.06 / 0.10 / 0.15 秒):
+    #
+    #     正值占比    50% 51% 51% 50% 50%     <- 胯先动/手先动各一半,抛硬币
+    #     绝对值中位  全部 0.133 秒            <- 和平滑无关,说明是随机的
+    #
+    # 不是平滑抹平了效应,是**这个测法抓不到动力链**。
+    # 根因:hip_x/hip_y 是髋中点的**平移**,而动力链靠的是**转胯** ——
+    # 转体时髋中点几乎不动,是左右髋点在绕轴转。用平移速度找不到转体峰值。
+    #
+    # 要测得用**左右髋连线的角速度**,而 _angles.csv 里只有髋中点,
+    # 没有左右髋分开的坐标 —— 得回 *_keypoints.npz 取。留给下一轮。
+    lags = []
+    if False:      # 停用,保留代码以便接上左右髋坐标后复活
+        for c in contacts:
+            a, b = max(0, c - hw), min(n, c + hw + 1)
+            if b - a < 8:
+                continue
+            w_seg, h_seg = ws[a:b], hs[a:b]
+            if not np.isfinite(w_seg).any() or not np.isfinite(h_seg).any():
+                continue
+            lag = (int(np.nanargmax(w_seg)) - int(np.nanargmax(h_seg))) / fps
+            if abs(lag) < 0.6:
+                lags.append(lag)
+        if len(lags) >= 3:
+            out["chain_lag"] = round(float(np.median(lags)), 3)
+
+    # 2) 还原速度:腕速峰值之后,降到峰值 30% 以下用多久
+    recs = []
+    for c in contacts:
+        a, b = max(0, c - hw), min(n, c + 2 * hw + 1)
+        seg = ws[a:b]
+        if len(seg) < 8 or not np.isfinite(seg).any():
+            continue
+        pk = int(np.nanargmax(seg))
+        thr = 0.30 * seg[pk]
+        after = seg[pk:]
+        idx = np.flatnonzero(np.isfinite(after) & (after < thr))
+        if len(idx):
+            recs.append(idx[0] / fps)
+    if len(recs) >= 3:
+        out["recover_s"] = round(float(np.median(recs)), 3)
+
+    # 3) 击球点一致性:触球时手腕相对髋中点的位置,取散布(越小越一致)
+    wx = np.asarray(cols["wrist_x"], float); wy = np.asarray(cols["wrist_y"], float)
+    hx = np.asarray(cols["hip_x"], float); hy = np.asarray(cols["hip_y"], float)
+    pts = []
+    for c in contacts:
+        if c >= n:
+            continue
+        dx, dy = wx[c] - hx[c], wy[c] - hy[c]
+        if np.isfinite(dx) and np.isfinite(dy):
+            pts.append((dx / torso, dy / torso))
+    if len(pts) >= 4:
+        p = np.array(pts)
+        # 到重心的平均距离 —— 比分别看 x/y 的标准差更直观
+        out["contact_spread"] = round(
+            float(np.median(np.linalg.norm(p - p.mean(0), axis=1))), 3)
+
+    # 4) 动作重复性:相邻两拍的**速度曲线形状**有多像。
+    #
+    # 第一版比的是 x/y 轨迹,实测四分位数是 -0.319 —— **四分之一的样本
+    # 负相关**,那是噪声不是动作差异。三种做法在 1100+ 对相邻拍上比过:
+    #
+    #     比 x/y 轨迹(不滑动)   中位 0.677  25分位 -0.319  >0.5 占 57%
+    #     比 x/y 轨迹(滑动对齐) 中位 0.778  25分位 -0.035  >0.5 占 62%
+    #     **比速度曲线形状**    中位 0.773  25分位  0.569  >0.5 占 80%
+    #
+    # 速度是**标量**,不受左右手、身体朝向、机位左右翻转的影响;
+    # 而 x/y 轨迹换个方向打就整个反过来,相关系数直接变负 ——
+    # 动作其实一模一样。所以比速度形状。
+    segs = []
+    for c in contacts:
+        a, b = c - hw, c + hw + 1
+        if a < 0 or b > n:
+            continue
+        seg = ws[a:b]
+        if np.isfinite(seg).all():
+            segs.append(seg - seg.mean())
+    sims = []
+    for i in range(len(segs) - 1):
+        u, v = segs[i], segs[i + 1]
+        if len(u) != len(v):
+            continue
+        d = np.linalg.norm(u) * np.linalg.norm(v)
+        if d > 1e-9:
+            sims.append(float(np.dot(u, v) / d))
+    if len(sims) >= 3:
+        out["repeat_sim"] = round(float(np.median(sims)), 3)
+    return out
 
 
 def video_metrics(work_dir):
@@ -146,7 +288,7 @@ def video_metrics(work_dir):
             roms.append(float(seg.max() - seg.min()))
     elbow_rom = float(np.median(roms)) if len(roms) >= 3 else float("nan")
 
-    return {
+    out = {
         "swings_per_min": round(swings_per_min, 2),
         "wrist_speed_med": round(float(np.median(peaks)), 3),
         "wrist_speed_p90": round(float(np.percentile(peaks, 90)), 3),
@@ -156,6 +298,10 @@ def video_metrics(work_dir):
         "_n_swings": len(contacts),
         "_dur_s": round(dur_s, 1),
     }
+    # 四个不依赖技术分类的运动学量。算不出来的键就不出现,
+    # **不要填 0** —— 0 会被当成"表现很差"参与平均。
+    out.update(kinematics(cols, contacts, fps, torso))
+    return out
 
 
 # 雷达图的五个轴。**不是六个** —— 腕速中位和腕速90分位实测相关 0.83
