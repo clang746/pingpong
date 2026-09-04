@@ -768,6 +768,18 @@ def topbar_js():
         return Response(f.read(), media_type="application/javascript")
 
 
+@app.get("/ui_smoke.js")
+def ui_smoke_js():
+    """界面冒烟检查。在浏览器控制台里 `await uiSmoke()` 跑。
+
+    不是给终端用户用的,是改完前端自查用的 —— 今天连着发现三类问题
+    (整页 SyntaxError、缺 viewport meta、桌面表格挤进 375px 导致文字竖排),
+    **都只有在浏览器里真正打开才看得见**,node --check 和读代码都发现不了。
+    """
+    with open(os.path.join(_W, "ui_smoke.js"), encoding="utf-8") as f:
+        return Response(f.read(), media_type="application/javascript")
+
+
 @app.get("/", response_class=HTMLResponse)
 def index():
     """首页 = 导航页。用户反馈"没看懂怎么用、没有启动页面",

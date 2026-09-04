@@ -1,0 +1,187 @@
+# -*- coding: utf-8 -*-
+"""从视频标题猜里面可能是什么技术 —— **只作提示,不作判定**。
+
+## 为什么要这个
+
+标注人力是最稀缺的资源,而现在 346/554 条标注是同一个技术(反手推挡)。
+`db.wanted()` 已经能算出缺什么,但标注者面对一列文件名
+(`ok_9hNxowBZMJc_cam2.mp4`)根本看不出该先标哪个。
+
+爬来的视频标题信息量很大 —— "The Perfect Forehand Loop"、
+"2-Ball Drill: Forehand Drop Short"、"COMBINED MULTIBALL + BLOCK"。
+把标题和缺口对上,就能把人力先导向零样本的那几个技术。
+
+## **这只是提示,绝不能变成标签**
+
+标题说是正手弧圈,视频里可能大半是别的。所以:
+
+  - 只用来**排序和提示**,决定"先看哪个视频"
+  - **绝不预填到技术选择框** —— 那会诱导标注者顺着提示误标,
+    而错标比不标有害得多(错标会污染训练集,不标只是慢)
+  - UI 上必须写明"标题猜的,未必准"
+
+## 匹配表从哪来
+
+`auto_harvest.TERM_MAP` 本来是"技术 -> 英文搜索词",倒过来用正好。
+另外补一些标题里常见但搜索词里没有的说法。
+"""
+
+import os
+import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                "..", "analysis"))
+
+# 英文关键词 -> 技术中文名。**顺序有意义**:先匹配长的、具体的,
+# 免得 "backhand loop" 被 "loop" 抢先匹配成正手弧圈。
+KEYWORDS = [
+    (r"backhand\s+(top\s*spin|loop|drive)", "反手弧圈"),
+    (r"backhand\s+(push|chop)", "反手搓球"),
+    (r"backhand\s+(smash|kill)", "反手扣杀"),
+    (r"backhand\s+(block|counter)", "反手推挡"),
+    (r"backhand\s+flick|banana", "反手拧拉"),
+    (r"backhand", "反手快攻"),
+    (r"forehand\s+loop\s+against\s+backspin|open(ing)?\s+up", "正手高吊弧圈"),
+    (r"forehand\s+(top\s*spin|loop|drive)", "正手前冲弧圈"),
+    (r"forehand\s+(smash|kill)", "正手扣杀"),
+    (r"forehand\s+(push|chop)", "正手快搓"),
+    (r"forehand\s+(block|counter)", "正手推挡"),
+    # **pivot 必须排在笼统的 forehand 前面。** 同侧只取最先匹配的一条,
+    # 放在后面的话 "Pivot Forehand" 会被 forehand 先占掉,得出"正手攻球"。
+    (r"pivot|footwork.*forehand", "侧身正手攻"),
+    (r"forehand", "正手攻球"),
+    (r"serve|service", "平击发球"),
+    (r"pendulum|side\s*spin", "侧下旋"),
+    (r"chop|defen[cs]e", "削球"),
+    (r"(fh|bh)\s*(and|/|\+)\s*(fh|bh)|alternate", "左推右攻"),
+]
+
+# 中文标题里的说法
+KEYWORDS_CN = [
+    (r"反手(拧|拧拉)", "反手拧拉"),
+    (r"反手(弧圈|拉球)", "反手弧圈"),
+    (r"反手(搓|摆短)", "反手搓球"),
+    (r"反手(推挡|挡球)", "反手推挡"),
+    (r"反手(快攻|攻球)", "反手快攻"),
+    (r"正手(前冲|冲球)", "正手前冲弧圈"),
+    (r"正手(高吊|拉下旋)", "正手高吊弧圈"),
+    (r"正手(弧圈|拉球)", "正手弧圈"),
+    (r"正手(扣杀|杀球)", "正手扣杀"),
+    (r"正手(搓|摆短)", "正手快搓"),
+    (r"正手(攻球|快攻)", "正手攻球"),
+    (r"侧身", "侧身正手攻"),
+    (r"发球", "平击发球"),
+    (r"削球", "削球"),
+]
+
+
+# 每条规则属于哪一"侧"。**同一侧只取最先匹配的那条**(表里已按从具体到
+# 笼统排列),否则 "backhand drive" 会既匹配 backhand+drive 得到反手弧圈,
+# 又落到笼统的 backhand 得到反手快攻 —— 一个词组给出两个互斥的猜测。
+# 而 "2 Backhand + 2 Forehand Loop" 这种**两侧都提到**的,两个都该给。
+def _side(tech):
+    if tech.startswith("反手"):
+        return "bh"
+    if tech.startswith("正手") or tech.startswith("侧身"):
+        return "fh"
+    return tech             # 发球/削球等各成一类
+
+
+def guess(title):
+    """→ [技术名]。猜不出返回空表。**只作提示,不作判定。**"""
+    if not title:
+        return []
+    t = title.lower()
+    out, seen_side = [], set()
+    for pats, text in ((KEYWORDS, t), (KEYWORDS_CN, title)):
+        for pat, tech in pats:
+            sd = _side(tech)
+            if sd in seen_side:
+                continue        # 这一侧已经有更具体的匹配了
+            if re.search(pat, text):
+                out.append(tech)
+                seen_side.add(sd)
+    return out[:2]          # 最多两个,再多就是噪声
+
+
+def backfill_titles(con):
+    """把试验库里的标题回填进主库。→ (回填数, 总数)
+
+    主库的 `orig_name` 形如 `ok_9hNxowBZMJc_cam2.mp4`,中间 11 位是
+    视频站的 id;试验库的 `candidates.url` 里也有同一个 id。实测 100% 能对上。
+    """
+    import import_trial as IT
+    cols = [r["name"] for r in con.execute("PRAGMA table_info(videos)")]
+    with con:
+        if "title" not in cols:
+            con.execute("ALTER TABLE videos ADD COLUMN title TEXT")
+    try:
+        ct = IT.tdb()
+    except Exception:
+        return 0, 0
+    tt = {}
+    for r in ct.execute("SELECT url,title FROM candidates"
+                        " WHERE title IS NOT NULL"):
+        m = re.search(r"(?:v=|/)([A-Za-z0-9_-]{11})", r["url"] or "")
+        if m:
+            tt[m.group(1)] = r["title"]
+    rows = con.execute("SELECT id, orig_name FROM videos"
+                       " WHERE title IS NULL OR title=''").fetchall()
+    n = 0
+    with con:
+        for v in rows:
+            m = re.search(r"([A-Za-z0-9_-]{11})",
+                          (v["orig_name"] or "").replace("ok_", ""))
+            if m and m.group(1) in tt:
+                con.execute("UPDATE videos SET title=? WHERE id=?",
+                            (tt[m.group(1)], v["id"]))
+                n += 1
+    return n, len(rows)
+
+
+def rank_videos(con, rows):
+    """按"标注价值"给视频排序。→ [(row, 分数, 说明)]
+
+    分数只来自**缺口**,不来自视频本身好坏 —— 素材质量由剪辑判据管,
+    这里管的是"同样都是好素材,先标哪个"。
+    """
+    import db as D
+    want = {w["tech"]: w for w in D.wanted(con, limit=100)}
+    out = []
+    for r in rows:
+        g = guess(r["title"] if "title" in r.keys() else None)
+        best, why = 0, ""
+        for tech in g:
+            w = want.get(tech)
+            if not w:
+                continue
+            # priority 0=一条都没有 1=只来自1个机位 2=条数不够 3=场次不够
+            sc = {0: 100, 1: 60, 2: 30, 3: 10}.get(w["priority"], 0)
+            if sc > best:
+                best, why = sc, "%s:%s" % (tech, w["why"])
+        out.append((r, best, why))
+    out.sort(key=lambda x: -x[1])
+    return out
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    import db as D
+    con = D.init()
+    n, tot = backfill_titles(con)
+    print("标题回填:%d / %d" % (n, tot))
+    rows = con.execute("SELECT id, orig_name, title FROM videos"
+                       " WHERE title IS NOT NULL AND label_status=''"
+                       " LIMIT 200").fetchall()
+    ranked = rank_videos(con, rows)
+    print()
+    print("按缺口排序,最该先标的:")
+    for r, sc, why in ranked[:12]:
+        if sc <= 0:
+            continue
+        print("  %3d  %-30s %s" % (sc, (r["title"] or "")[:30], why))
+    n_none = sum(1 for _, s, _ in ranked if s <= 0)
+    print()
+    print("猜不出技术的 %d 个(标题里没提,或不是练单一技术)" % n_none)

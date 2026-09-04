@@ -111,6 +111,15 @@
    .vbtn button{width:100%}
    /* 手机没有键盘,快捷键提示纯占地方 —— 而这个页面最缺的就是竖向空间 */
    .kbd .keys{display:none}
+   /* 复选框默认 13x13,手指点不准。它们都包在 <label> 里(点文字也能切换),
+      所以实际点击区没那么糟,但方框本身还是该做大。 */
+   input[type=checkbox]{width:20px;height:20px;vertical-align:-4px}
+   /* 有效点击区做到 40px。**用 min-height 而不是 padding 凑** ——
+      padding 要和内容行高相加才是最终高度,同样的 padding:9px
+      有的标签到 40px、有的只有 38px,靠算 padding 是碰运气。 */
+   label:has(input[type=checkbox]){display:inline-flex;align-items:center;
+     min-height:40px}
+   select{min-height:40px}
  }
 </style>
 <script src="/topbar.js"></script>

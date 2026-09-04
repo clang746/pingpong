@@ -39,11 +39,37 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "analysis"))
 
-# 名字 -> (脚本, 默认参数)。只放**真正需要长跑**的,别的还是前台跑。
+# 名字 -> (脚本, 默认参数, 需要什么能力)。只放**真正需要长跑**的。
+#
+# 第三项是选解释器的依据。两个环境是**分工**的,不是"一个更好":
+#
+#     Pose2SimGPU   onnxruntime 带 CUDA provider   没有 torch、没有 fastapi
+#     Pose2Sim      torch(CPU) + fastapi           onnxruntime 只有 CPU
+#
+# 踩过两个坑,方向相反:
+#   1. 一开始所有任务都用 GPU 环境 -> server 起不来(没 fastapi)。而脱离
+#      启动时报错只进日志,前台打印"已脱离启动 server (PID xxx)"看着成功,
+#      **实际平台是断的**。
+#   2. 改成按模块挑之后,GPU 任务我写成需要 "torch" —— 但它们靠的是
+#      onnxruntime 的 CUDA provider,GPU 环境**恰恰没装 torch**,
+#      于是三个 GPU 任务全被派到 CPU 环境,**慢 3.3 倍**还不报错。
+#
+# 所以查的是**能力**不是模块名:"cuda" = onnxruntime 能列出 CUDA provider。
 JOBS = {
-    "process_pending": ("process_pending.py", ["--device", "cuda"]),
-    "auto_harvest": ("auto_harvest.py", ["--rounds", "0", "--device", "cuda"]),
-    "worker": ("worker.py", ["--watch", "--device", "cuda"]),
+    "process_pending": ("process_pending.py", ["--device", "cuda"], "cuda"),
+    "auto_harvest": ("auto_harvest.py", ["--rounds", "0", "--device", "cuda"],
+                     "cuda"),
+    "worker": ("worker.py", ["--watch", "--device", "cuda"], "cuda"),
+    # 网站后端也该脱离会话 —— 否则关掉终端手机就访问不了平台了
+    "server": ("server.py", [], "fastapi"),
+}
+
+# 能力名 -> 一段用来验证的代码。返回码 0 表示这个解释器满足。
+PROBES = {
+    "cuda": ("import onnxruntime,sys;"
+             "sys.exit(0 if 'CUDAExecutionProvider' in "
+             "onnxruntime.get_available_providers() else 1)"),
+    "fastapi": "import fastapi",
 }
 
 
@@ -57,23 +83,44 @@ def log_dir():
     return d
 
 
-def python_exe():
-    """优先用带 CUDA 的解释器 —— 这几个任务都吃 GPU。"""
-    for p in (r"C:\Users\23108\Miniconda3\envs\Pose2SimGPU\python.exe",
-              r"C:\Users\23108\Miniconda3\envs\Pose2Sim\python.exe"):
-        if os.path.exists(p):
-            return p
-    return sys.executable
+ENVS = [r"C:\Users\23108\Miniconda3\envs\Pose2SimGPU\python.exe",
+        r"C:\Users\23108\Miniconda3\envs\Pose2Sim\python.exe"]
+
+
+def python_exe(need=None):
+    """挑一个**真能满足 need 这项能力**的解释器。→ (路径, 是否验证通过)
+
+    实际跑一段探针代码来验,不靠"哪个环境更好"的假设 ——
+    两个坑都是假设出来的(见 JOBS 上方注释)。
+    """
+    cands = [p for p in ENVS if os.path.exists(p)] or [sys.executable]
+    if not need:
+        return cands[0], True
+    probe = PROBES.get(need, "import " + need)
+    for p in cands:
+        try:
+            r = subprocess.run([p, "-c", probe], capture_output=True, timeout=90)
+            if r.returncode == 0:
+                return p, True
+        except Exception:
+            continue
+    # 一个都不满足:仍然返回第一个,但**明确告诉调用方没验过**,
+    # 别让它以为一切正常 —— 静默降级正是上面第 2 个坑的成因。
+    return cands[0], False
 
 
 def start(name, extra):
     if name not in JOBS:
         print("不认识的任务:%s。可选:%s" % (name, "、".join(JOBS)))
         return 1
-    script, default_args = JOBS[name]
+    script, default_args, need = JOBS[name]
     args = extra if extra else default_args
     logp = os.path.join(log_dir(), name + ".log")
-    cmd = [python_exe(), "-u", os.path.join(HERE, script)] + list(args)
+    exe, ok = python_exe(need)
+    if not ok:
+        print("**没有解释器满足「%s」** —— %s 仍会启动,但可能跑不起来"
+              "或悄悄降级。先修环境再说。" % (need, name))
+    cmd = [exe, "-u", os.path.join(HERE, script)] + list(args)
     # **必须重定向到文件,不能继承父进程的管道。**
     # 父进程退出后管道关闭,子进程往 stdout 写就会崩 —— 那样"脱离"也是白脱离。
     f = open(logp, "a", encoding="utf-8", errors="replace")
@@ -85,6 +132,7 @@ def start(name, extra):
                          stdin=subprocess.DEVNULL, creationflags=flags,
                          cwd=os.path.join(HERE, ".."), close_fds=True)
     print("已脱离启动 %s (PID %d)" % (name, p.pid))
+    print("  解释器: %s" % os.path.basename(os.path.dirname(exe)))
     print("  日志: %s" % logp)
     print("  看状态: python backend/heartbeat.py")
     return 0
