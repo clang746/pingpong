@@ -905,9 +905,19 @@ async function batchApply(){
       '主要姿态缺陷': '', '非姿态问题': '', '备注': ''});
   });
   bumpLabeled(q('vid').value, d.added);
-  batchStop();
-  flash('整段已记录 ' + d.added + ' 拍' +
-        (d.skipped ? '(跳过 ' + d.skipped + ' 拍已标过的)' : ''), true);
+  var msg = '整段已记录 ' + d.added + ' 拍' +
+            (d.skipped ? '(跳过 ' + d.skipped + ' 拍已标过的)' : '');
+  // **提示必须留在原地。** 原来只调 flash(),而 flash 写的是 #savemsg ——
+  // 那是右边单拍记录按钮旁边的位置,实测离这个确认按钮 **1331 像素**,
+  // 完全在视口外。用户点完确认,批量框一关,屏幕上什么都没变,
+  // 表现就是"点击没有反应" —— 功能其实一直是好的。
+  //
+  // 所以先在批量框原地显示,停留一会儿再关框;flash 也照发一份,
+  // 让右边的常驻提示位保持一致。
+  q('batchmsg').innerHTML =
+      '<span style="color:#8fe0ab">✓ ' + esc(msg) + '</span>';
+  flash(msg, true);
+  setTimeout(batchStop, 1600);
 }
 
 async function save(){
