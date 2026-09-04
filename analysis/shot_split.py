@@ -978,6 +978,30 @@ def condense(path, out_prefix, device="cpu", verbose=True, strict=True):
     但**用户完全可能一个人练球** —— 对发球机、教练在画面外、
     自己架手机拍单人多球。用严格模式会把这些全拒掉。
     """
+    # **先验元数据能不能读。** 这不是判据,是保护。
+    #
+    # 实测代价:一个文件让 process_pending 在**同一个文件上磨了 10 小时**,
+    # 后面 36 个原片全排队等着,而且不报任何错。
+    #
+    # 根因是那几个 .webm 是 **yt-dlp 分离下载残留的纯音频文件,没有视频流**
+    # (不是 webm 解码支持问题 —— 别往那个方向查)。OpenCV 对它们
+    # 帧数返回 -1、帧率返回 1.0,管线里所有按"总帧数/帧率"算的循环
+    # 就都以为视频只有 1 fps,每一层都按错误的时间尺度空转。
+    #
+    # 那批文件已由别的会话识别并清理。这里留下的是**通用保护**:
+    # 元数据不可信就立刻判废并说明,不要带着垃圾数值往下跑 ——
+    # 后面每一层都会基于错误的 fps 做无意义计算,而且全程不报错,
+    # 表现是"CPU 满负荷但永远不结束",比崩溃难查得多。
+    cap = open_video(path)
+    ok_meta = cap.isOpened()
+    n_frames = cap.get(cv2.CAP_PROP_FRAME_COUNT) if ok_meta else -1
+    fps_meta = cap.get(cv2.CAP_PROP_FPS) if ok_meta else 0.0
+    cap.release()
+    if not ok_meta or n_frames <= 0 or fps_meta < 5.0:
+        return [], ("读不出视频元数据(帧数 %.0f,帧率 %.1f) —— "
+                    "多半不是真视频(比如只有音频流的下载残留)"
+                    % (n_frames, fps_meta))
+
     # 先做整片级的一票否决 —— 便宜(几秒),否掉就不用跑后面上千秒的姿态估计
     z = zero_grad_frac(path)          # 只拿原始量,门槛在这里比(见函数文档)
     if z >= ANIM_ZERO_GRAD_MAX:
