@@ -214,6 +214,9 @@ def api_growth(x_token: str = Header(default="")):
             # **提醒由代码算,不经过模型。** 模型漏说过"样本少"(n=1 那次
             # 一个字没提),而这正是最不能漏的一句。前端照原样显示。
             "caveats": L.caveats(weeks) if weeks else [],
+            # 雷达图的五个轴,每周一份。分数是"在平台已有素材里的位置",
+            # **不是水平评分** —— 前端必须照这个说法写。
+            "radar": {w: G.radar(b) for w, b in weeks.items()},
             "summary": summary, "summary_note": note}
 
 

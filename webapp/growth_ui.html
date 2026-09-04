@@ -5,43 +5,72 @@
 <style>
  body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
       background:#141414;color:#eee}
- .wrap{max-width:820px;margin:0 auto;padding:28px 18px 60px}
- h1{font-size:23px;margin:0 0 6px}
- .sub{color:#888;margin-bottom:22px}
- .card{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:10px;
-       padding:16px 18px;margin-bottom:16px}
- h2{font-size:16px;margin:0 0 12px;color:#8ab4f8}
- table{width:100%;border-collapse:collapse;font-size:14px}
- th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #262626;
-       white-space:nowrap}
- th{color:#888;font-weight:normal;font-size:13px}
- td.v{font-family:monospace;font-size:15px}
- .up{color:#5bd97a} .down{color:#ff8f8f} .flat{color:#888}
- .thin{color:#6a6a6a;font-size:13px}
- /* 样本不足的那一周整行压暗 —— 1 个视频的均值不该和 10 个的看起来一样可信 */
- tr.weak td{opacity:.5}
- .badge{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;
-        background:#3a2f12;color:#ffd88a;margin-left:6px}
- /* **总结区必须和数据区长得不一样。** 一个是生成的,一个是测出来的,
-    看起来一样的话用户会把模型的话当成测量结论。 */
- /* 提醒区:比模型那段更显眼。这是对数字的限定,不能被当成可选阅读。 */
+ .wrap{max-width:760px;margin:0 auto;padding:26px 18px 60px}
+ h1{font-size:23px;margin:0 0 4px}
+ .sub{color:#888;margin-bottom:20px;font-size:14px}
+ .card{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:12px;
+       padding:18px;margin-bottom:14px}
+ h2{font-size:15px;margin:0 0 14px;color:#8ab4f8}
+
+ /* ---- 雷达图 ----
+    **这是整页的主角。** 用户反馈"分析长得太零碎抽象人根本不想看" ——
+    原来打头的是六列数字表,"腕速 1.345 躯干长/秒"对人没有意义。
+    现在第一眼是一个形状:哪边鼓、哪边瘪,不用读数字就知道。 */
+ .radarbox{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+ .radarbox svg{flex:0 0 auto}
+ /* 轴列表**不抢主角的宽度**:雷达图是一眼看形状的,列表是补充。 */
+ .axes{flex:1 1 220px;min-width:200px;max-width:330px}
+ .ax{display:flex;align-items:baseline;gap:8px;padding:5px 0;
+     border-bottom:1px solid #242424}
+ .ax:last-child{border-bottom:0}
+ .ax .nm{width:4.5em;color:#ddd;flex:0 0 auto}
+ .ax .bar{flex:1;height:6px;background:#262626;border-radius:3px;overflow:hidden}
+ .ax .bar i{display:block;height:100%;background:#5b8def;border-radius:3px}
+ .ax .sc{width:2.6em;text-align:right;font-family:monospace;color:#9ab}
+ .ax .hint{flex-basis:100%;color:#6a6a6a;font-size:12px;margin:1px 0 0 0}
+
+ /* 一句话结论:比表格更容易被读到 */
+ .lead{font-size:16px;line-height:1.75;color:#e8e8e8;margin:0 0 4px}
+ .lead b{color:#8fe0ab}
+ .lead .down{color:#ffb0b0}
+
+ /* 提醒:代码算出来的,不经过模型。比模型那段更显眼。 */
  .cav{background:#2a2113;border:1px solid #5a4520;border-left:3px solid #d9a441}
  .cav h2{color:#e8c98a}
  .cav ul{margin:0;padding-left:20px;color:#e8c98a;font-size:14px}
- .cav li{margin-bottom:5px}
+ .cav li{margin-bottom:4px}
+ /* 模型解读:和数据区刻意不同,一个是生成的一个是测出来的 */
  .ai{background:#171a22;border:1px solid #2b3550;border-left:3px solid #5b7fd4}
  .ai h2{color:#9db4ea}
- .ai .who{color:#7d8fb5;font-size:12px;margin-bottom:10px}
- .ai .body{white-space:pre-wrap;color:#c9d4ea}
- .warn{background:#2a2113;border:1px solid #5a4520;color:#e8c98a;
-       padding:12px 14px;border-radius:8px;font-size:14px}
+ .ai .who{color:#7d8fb5;font-size:12px;margin-bottom:9px}
+ .ai .body{white-space:pre-wrap;color:#c9d4ea;font-size:14px}
+
+ /* 明细表降级成折叠 —— 想看数字的人才展开 */
+ details{margin-top:2px}
+ summary{cursor:pointer;color:#8ab4f8;font-size:14px;padding:4px 0;
+         min-height:40px;display:flex;align-items:center}
+ table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+ th,td{padding:7px 9px;text-align:left;border-bottom:1px solid #262626;
+       white-space:nowrap}
+ th{color:#888;font-weight:normal;font-size:12px}
+ td.v{font-family:monospace}
+ tr.weak td{opacity:.5}
+ .badge{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11px;
+        background:#3a2f12;color:#ffd88a;margin-left:5px}
+ .up{color:#5bd97a} .down{color:#ff8f8f} .flat{color:#777}
+ .thin{color:#6a6a6a;font-size:12px}
  .scroll{overflow-x:auto}
- @media(max-width:620px){ .wrap{padding:18px 12px 44px} }
+ .warn{background:#2a2113;border:1px solid #5a4520;color:#e8c98a;
+       padding:14px;border-radius:10px;font-size:14px}
+ @media(max-width:620px){
+   .wrap{padding:18px 12px 44px}
+   .radarbox{gap:12px;justify-content:center}
+ }
 </style>
 <script src="/topbar.js"></script>
 <div class="wrap">
   <h1>我的成长记录</h1>
-  <div class="sub">按周汇总你上传的训练视频。每一项都是从画面里直接量出来的。</div>
+  <div class="sub">按周汇总你上传的训练视频,每一项都是从画面里直接量出来的。</div>
   <div id="box">读取中…</div>
 </div>
 <script>
@@ -51,15 +80,88 @@ function esc(s){ return String(s == null ? '' : s)
   .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
   .replace(/"/g,'&quot;'); }
 
-// 变化箭头。**不到一成的变化一律当持平** —— 周与周之间本来就有波动,
-// 把 3% 的抖动画成"上升"会让用户追着噪声调整训练。
+// 变化箭头。**不到一成一律当持平** —— 周与周本来就有波动,
+// 把 3% 的抖动画成"上升"会让人追着噪声调整训练。
 function delta(cur, prev){
   if (prev == null || cur == null || !prev) return '';
   var r = (cur - prev) / Math.abs(prev);
   if (Math.abs(r) < 0.10) return '<span class="flat">持平</span>';
-  var c = r > 0 ? 'up' : 'down';
-  return '<span class="' + c + '">' + (r > 0 ? '↑' : '↓') +
-         Math.abs(Math.round(r * 100)) + '%</span>';
+  return '<span class="' + (r > 0 ? 'up' : 'down') + '">' +
+         (r > 0 ? '↑' : '↓') + Math.abs(Math.round(r * 100)) + '%</span>';
+}
+
+// 画雷达图。**手写 SVG,不引外部库** —— 五个轴的多边形不值得为它加依赖,
+// 而且外部脚本还要过 CSP。
+function radarSVG(axes, prevAxes){
+  // 半径给足 —— 这是整页的主角。第一版 R=92 时 SVG 只有 236px 宽,
+  // 而容器有 722px,右边的轴列表把视觉重心全拉过去了。
+  var R = 132, cx = 168, cy = 158, n = axes.length;
+  function pt(i, frac){
+    var a = -Math.PI / 2 + i * 2 * Math.PI / n;   // 从正上方开始,顺时针
+    return [cx + R * frac * Math.cos(a), cy + R * frac * Math.sin(a)];
+  }
+  var s = '<svg width="336" height="322" viewBox="0 0 336 322" role="img" ' +
+          'aria-label="能力雷达图">';
+  // 背景环
+  [0.25, 0.5, 0.75, 1].forEach(function(f){
+    var d = axes.map(function(_, i){ var p = pt(i, f);
+      return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    s += '<path d="' + d + ' Z" fill="none" stroke="#2e2e2e" stroke-width="1"/>';
+  });
+  // 轴线
+  axes.forEach(function(_, i){ var p = pt(i, 1);
+    s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0].toFixed(1) +
+         '" y2="' + p[1].toFixed(1) + '" stroke="#2e2e2e" stroke-width="1"/>'; });
+  // 上一周的形状(虚线),让"变了没有"一眼看出来
+  function poly(list, fill, stroke, dash){
+    var ok = list.every(function(a){ return a.score != null; });
+    if (!ok) return '';
+    var d = list.map(function(a, i){ var p = pt(i, Math.max(a.score, 2) / 100);
+      return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    return '<path d="' + d + ' Z" fill="' + fill + '" stroke="' + stroke +
+           '" stroke-width="2"' + (dash ? ' stroke-dasharray="4 3"' : '') + '/>';
+  }
+  if (prevAxes) s += poly(prevAxes, 'none', '#6a6a6a', true);
+  s += poly(axes, 'rgba(91,141,239,.28)', '#5b8def', false);
+  // 顶点
+  axes.forEach(function(a, i){
+    if (a.score == null) return;
+    var p = pt(i, Math.max(a.score, 2) / 100);
+    s += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) +
+         '" r="4" fill="#5b8def"/>';
+  });
+  // 轴标签
+  axes.forEach(function(a, i){
+    var p = pt(i, 1.20);
+    s += '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + 4).toFixed(1) +
+         '" fill="#9ab" font-size="13" text-anchor="middle">' +
+         esc(a.name) + '</text>';
+  });
+  return s + '</svg>';
+}
+
+// 一句话结论。**先说人话,再给数字** —— 用户不想读六列表格。
+function leadText(axes, prevAxes){
+  var known = axes.filter(function(a){ return a.score != null; });
+  if (!known.length) return '这一周的数据还算不出画像。';
+  var best = known.slice().sort(function(x, y){ return y.score - x.score; })[0];
+  var worst = known.slice().sort(function(x, y){ return x.score - y.score; })[0];
+  var t = '这一周你最突出的是<b>' + esc(best.name) + '</b>,' +
+          '相对最弱的是<span class="down">' + esc(worst.name) + '</span>。';
+  if (prevAxes){
+    var moved = null, md = 0;
+    axes.forEach(function(a, i){
+      var p = prevAxes[i];
+      if (a.score == null || !p || p.score == null) return;
+      var d = a.score - p.score;
+      if (Math.abs(d) > Math.abs(md)){ md = d; moved = a; }
+    });
+    // 分数变化小于 8 分不提 —— 周间抖动,不是趋势
+    if (moved && Math.abs(md) >= 8)
+      t += '和上周比,<b>' + esc(moved.name) + '</b>' +
+           (md > 0 ? '涨了' : '降了') + Math.abs(Math.round(md)) + ' 分。';
+  }
+  return t;
 }
 
 async function load(){
@@ -77,57 +179,70 @@ async function load(){
       '<span class="thin">只统计<b>你自己上传</b>的视频。</span></div>';
     return;
   }
+  var cur = wks[wks.length - 1];
+  var axes = (d.radar || {})[cur] || [];
+  var prev = wks.length >= 2 ? (d.radar || {})[wks[wks.length - 2]] : null;
   var keys = Object.keys(d.metric_names);
   var h = '';
 
-  // ---- 数据区 ----
-  h += '<div class="card"><h2>每周数据</h2><div class="scroll"><table>';
-  h += '<tr><th>周</th><th>视频</th><th>挥拍</th>';
-  keys.forEach(function(k){ h += '<th>' + esc(d.metric_names[k]) + '</th>'; });
-  h += '</tr>';
-  wks.forEach(function(wk, i){
-    var b = d.weeks[wk], prev = i > 0 ? d.weeks[wks[i-1]] : null;
-    // 少于 3 个视频的周:压暗 + 明确标注,不让它和充分采样的周看起来一样
-    var weak = (b._n || 0) < 3;
-    h += '<tr class="' + (weak ? 'weak' : '') + '">';
-    h += '<td>' + esc(wk) + (weak ? '<span class="badge">样本少</span>' : '') + '</td>';
-    h += '<td class="v">' + (b._n || 0) + '</td>';
-    h += '<td class="v">' + (b._swings || 0) + '</td>';
-    keys.forEach(function(k){
-      var v = b[k];
-      h += '<td class="v">' + (v == null ? '—' : v) +
-           (weak ? '' : ' ' + delta(v, prev ? prev[k] : null)) + '</td>';
-    });
-    h += '</tr>';
+  // ---- 主角:雷达图 + 一句话 ----
+  h += '<div class="card"><h2>' + esc(cur) + ' 的动作画像</h2>';
+  h += '<div class="lead">' + leadText(axes, prev) + '</div>';
+  h += '<div class="radarbox">' + radarSVG(axes, prev) + '<div class="axes">';
+  axes.forEach(function(a){
+    h += '<div class="ax"><span class="nm">' + esc(a.name) + '</span>' +
+         '<span class="bar"><i style="width:' +
+         (a.score == null ? 0 : a.score) + '%"></i></span>' +
+         '<span class="sc">' + (a.score == null ? '—' : Math.round(a.score)) +
+         '</span><div class="hint">' + esc(a.hint) + '</div></div>';
   });
-  h += '</table></div>';
-  h += '<div class="thin" style="margin-top:10px">' +
-       '挥拍速度和重心移动已按身高归一化,不同远近的机位可以比。' +
-       '<b>但只适合你自己和自己比</b> —— 跨人比较还不可靠。<br>' +
-       '样本少于 3 个视频的周不计算变化:1 个视频的平均值不足以看出趋势。' +
-       '</div></div>';
+  h += '</div></div>';
+  // **刻度的含义必须写清楚。** 雷达图天然暗示"越靠外越好",
+  // 但这里的 0~100 是"在平台已有素材里的位置",不是水平评分。
+  h += '<div class="thin" style="margin-top:12px">' +
+       '0~100 是你的数值在平台已有 165 段素材里的位置,' +
+       '<b>不是水平评分</b> —— 不同机位、不同练法本来就落在不同区间。' +
+       '看形状(哪边鼓哪边瘪)比看分数有用。' +
+       (prev ? '虚线是上一周。' : '') + '</div></div>';
 
-  // ---- 数据本身的提醒(由服务端算出,不经过模型) ----
-  // 放在数据区和总结区**中间**:它是对上面数字的限定,
-  // 而且必须比模型那段更显眼 —— 模型漏说过这句。
+  // ---- 提醒(代码算的,不经过模型) ----
   if (d.caveats && d.caveats.length){
     h += '<div class="card cav"><h2>看这些数字时请注意</h2><ul>';
     d.caveats.forEach(function(c){ h += '<li>' + esc(c) + '</li>'; });
     h += '</ul></div>';
   }
 
-  // ---- 总结区(样式刻意做得和数据区不同) ----
+  // ---- 模型解读 ----
   if (d.summary){
     h += '<div class="card ai"><h2>本地模型的解读</h2>' +
-         '<div class="who">这段话是模型根据上面的数字生成的,' +
-         '不是测量结果。数字以上表为准。</div>' +
+         '<div class="who">这段话是模型根据数字生成的,不是测量结果。</div>' +
          '<div class="body">' + esc(d.summary) + '</div></div>';
-  } else {
-    h += '<div class="card ai"><h2>本地模型的解读</h2>' +
-         '<div class="who">暂时没有:' + esc(d.summary_note || '') + '</div>' +
-         '<div class="thin">上面的数据不受影响 —— 总结只是把数字换成一段话。</div>' +
-         '</div>';
   }
+
+  // ---- 明细表:折叠起来,想看数字的人才展开 ----
+  h += '<div class="card"><details><summary>看每周的具体数字</summary>' +
+       '<div class="scroll"><table><tr><th>周</th><th>视频</th><th>挥拍</th>';
+  keys.forEach(function(k){ h += '<th>' + esc(d.metric_names[k]) + '</th>'; });
+  h += '</tr>';
+  wks.forEach(function(wk, i){
+    var b = d.weeks[wk], pv = i > 0 ? d.weeks[wks[i-1]] : null;
+    var weak = (b._n || 0) < 3;
+    h += '<tr class="' + (weak ? 'weak' : '') + '"><td>' + esc(wk) +
+         (weak ? '<span class="badge">样本少</span>' : '') + '</td>';
+    h += '<td class="v">' + (b._n || 0) + '</td>';
+    h += '<td class="v">' + (b._swings || 0) + '</td>';
+    keys.forEach(function(k){
+      var v = b[k];
+      h += '<td class="v">' + (v == null ? '—' : v) +
+           (weak ? '' : ' ' + delta(v, pv ? pv[k] : null)) + '</td>';
+    });
+    h += '</tr>';
+  });
+  h += '</table></div><div class="thin" style="margin-top:8px">' +
+       '挥拍速度和重心移动已按身高归一化,不同远近的机位可以比,' +
+       '<b>但只适合你自己和自己比</b>。样本少于 3 个视频的周不算变化。' +
+       '</div></details></div>';
+
   q('box').innerHTML = h;
 }
 load();

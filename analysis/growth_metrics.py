@@ -158,6 +158,75 @@ def video_metrics(work_dir):
     }
 
 
+# 雷达图的五个轴。**不是六个** —— 腕速中位和腕速90分位实测相关 0.83
+# (165 个视频),放两个等于把"发力"这一项画两遍,形状凭空鼓出一块。
+# 其余五项两两相关都在 0.60 以下,可以共存。
+#
+# 每项配 (显示名, 是否越小越好, 一句人话)。
+# **"越小越好"必须标出来**:节奏变异系数是越小越稳,不翻转的话
+# 雷达图"越靠外越好"的直觉会完全读反。
+RADAR = [
+    ("wrist_speed_med", "发力", False, "挥拍时手的速度"),
+    ("hip_speed_med", "用身体", False, "有没有靠腰腿发力,不是只有手在动"),
+    ("elbow_rom", "动作幅度", False, "手臂展开的范围"),
+    ("rhythm_cv", "节奏稳", True, "每一拍之间的间隔齐不齐"),
+    ("swings_per_min", "练习密度", False, "单位时间打了多少拍"),
+]
+
+_REF_CACHE = [None]
+
+
+def reference():
+    """参照分布(各指标的分位数)。→ {指标: {p10..p90}} 或 {}
+
+    来自 165 个已分析视频。**它是"素材分布"不是"水平基准"** ——
+    界面上必须说成"在已有素材中的位置",不能说成"你的水平"。
+    跨用户比较不可靠:实测归一化只把机位距离的影响从 0.43 降到 0.33。
+    """
+    if _REF_CACHE[0] is None:
+        import json
+        fp = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                          "growth_reference.json")
+        try:
+            with open(fp, encoding="utf-8") as f:
+                _REF_CACHE[0] = json.load(f)
+        except Exception:
+            _REF_CACHE[0] = {}
+    return _REF_CACHE[0]
+
+
+def to_score(key, value):
+    """把一个指标折成 0~100。→ 分数 或 None
+
+    用分位数做刻度而不是 min-max:min-max 会被一两个极端值压扁
+    (腕速 90 分位 12.29 而中位才 4.07,线性缩放的话大多数人都挤在左边)。
+
+    **越小越好的项在这里翻转**,让"靠外 = 更好"在整张图上一致。
+    """
+    ref = reference().get(key)
+    if not ref or value is None:
+        return None
+    lo, hi = ref["p10"], ref["p90"]
+    if hi <= lo:
+        return None
+    s = 100.0 * (float(value) - lo) / (hi - lo)
+    smaller_better = next((sb for k, _, sb, _ in RADAR if k == key), False)
+    if smaller_better:
+        s = 100.0 - s
+    return round(max(0.0, min(100.0, s)), 1)
+
+
+def radar(week_bucket):
+    """一周的数据 → 雷达图用的五个轴。→ [{key,名字,分数,原值,说明}]"""
+    out = []
+    for key, name, smaller_better, hint in RADAR:
+        v = week_bucket.get(key)
+        out.append({"key": key, "name": name, "score": to_score(key, v),
+                    "raw": v, "hint": hint,
+                    "smaller_better": smaller_better})
+    return out
+
+
 def week_key(ts):
     """把上传时间归到"周"。→ 'YYYY-Www'(ISO 周),用户已确认一周一个点。
 
