@@ -53,6 +53,19 @@ except Exception:
 POLL_S = 10.0          # 多久重试一次
 REPORT_EVERY = 60.0    # 等待时多久打印一次,免得看起来像卡死
 
+# **最长持有时间。** 超过这么久还不放,等待方直接抢走。
+#
+# 为什么需要:一个持锁者卡死会把所有人饿死。实测发生过 ——
+# process_pending 处理一个**纯音频文件**(yt-dlp 残留的 .webm)时死循环,
+# 握着锁 7 小时不放,auto_harvest 等了 445 分钟一次都没拿到,最后一起失败。
+#
+# 光靠"持锁进程还活着"判断不够:那个进程一直活着,只是在死循环。
+# 所以还要有时间上限。
+#
+# 45 分钟是这么定的:实测最慢的单个视频 condense 约 25 分钟(1500 秒),
+# 留一倍余量。真需要更久的活应该自己分段,而不是长期霸占 GPU。
+MAX_HOLD_S = 45 * 60.0
+
 
 def _alive(pid):
     if not pid:
@@ -103,17 +116,24 @@ def _try_take(name):
 
 
 def _steal_if_dead():
-    """持锁进程已经不在了就把锁清掉。→ 清了吗"""
+    """该抢锁了吗?两种情况都抢:持锁进程没了,或者持有太久。→ 抢了吗"""
     d = _read()
     if d is None:
         # 锁文件在但读不出(可能正在写),不动它
         return False
-    if _alive(d.get("pid")):
+    held = time.time() - d.get("_ts", time.time())
+    if not _alive(d.get("pid")):
+        why = "进程已经不在"
+    elif held > MAX_HOLD_S:
+        # **进程活着但卡死了** —— 光判 PID 抓不到这种。
+        why = "持有 %.0f 分钟超过上限 %.0f 分钟(多半卡死了)" % (
+            held / 60, MAX_HOLD_S / 60)
+    else:
         return False
     try:
         os.remove(LOCK)
-        print("   上一个持锁进程(%s pid %s)已经不在,接管。"
-              % (d.get("名字", "?"), d.get("pid")), flush=True)
+        print("   抢锁:上一个持有者 %s(pid %s)%s。"
+              % (d.get("名字", "?"), d.get("pid"), why), flush=True)
         return True
     except OSError:
         return False
@@ -138,7 +158,13 @@ def acquire(name, timeout=None, quiet=False):
                   % (d.get("名字", "?"), d.get("pid", "?"),
                      (now - t0) / 60), flush=True)
             last = now
-        time.sleep(POLL_S)
+        # **睡眠不能睡过超时点。** 轮询间隔是 10 秒,如果调用方只给 1.5 秒,
+        # 直接 sleep(10) 会让 timeout 形同虚设 —— 等 10 秒才返回,
+        # 而且期间锁可能已经被别人拿走又放掉。
+        nap = POLL_S
+        if timeout is not None:
+            nap = min(nap, max(0.05, t0 + timeout - now))
+        time.sleep(nap)
 
 
 def release(name=None):
