@@ -117,6 +117,13 @@ def main():
             why = ""
             print("%-34s  查不了:%s" % (r["orig_name"][:34], str(e)[:36]))
             continue
+        # **结论落库**,不只是打印。原来跑完就没了,标注者在界面上看不到 ——
+        # 而批量标注一次能造出几十条标注,动手前多看一眼比事后清理省事。
+        # 门槛附近那档已经在上面被置空,所以这里存的只有"毫无争议"的两类。
+        try:
+            D.set_quality_note(con, r["id"], why)
+        except Exception:
+            pass          # 落库失败不该影响盘点本身
         tag = "通过"
         if why:
             if r["n_lab"] > 0:

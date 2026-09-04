@@ -293,6 +293,34 @@ TODO = [
 # 切不到 sufe1x。等能上校园网了再跑 ssh_check.py。
 
 
+def growth():
+    head("6.5 用户成长记录")
+    import db as D
+    con = D.init()
+    n = con.execute("SELECT COUNT(*) c FROM growth_metrics").fetchone()["c"]
+    nu = con.execute("SELECT COUNT(DISTINCT uploader_id) c"
+                     " FROM growth_metrics").fetchone()["c"]
+    line("  已入记录的视频 %d 个,涉及 %d 位用户" % (n, nu))
+    # **这个数字小是正常的,不是 bug。** 成长记录只统计用户自己上传的;
+    # 网上爬来的素材没有上传者,不属于任何人的训练记录。
+    web = con.execute("SELECT COUNT(*) c FROM videos"
+                      " WHERE uploader_id IS NULL").fetchone()["c"]
+    line("  (另有 %d 个视频没有上传者 —— 网上爬的素材,"
+         "只进标注队列不进任何人的记录)" % web)
+    for r in con.execute("SELECT week, COUNT(*) n FROM growth_metrics"
+                         " GROUP BY week ORDER BY week DESC LIMIT 4"):
+        line("     %s  %d 个视频" % (r["week"], r["n"]))
+    try:
+        sys.path.insert(0, os.path.join(HERE, "backend"))
+        import llm_summary as L
+        ok, info = L.available()
+        line("  本地模型:%s —— %s" % ("可用" if ok else "不可用", info))
+        if not ok:
+            line("     模型缺席时数据照常显示,只是没有那段文字总结。")
+    except Exception as e:
+        line("  本地模型:查不了(%s)" % str(e)[:50])
+
+
 def todo():
     head("7. 接下来要做的")
     for i, (what, why) in enumerate(TODO, 1):
@@ -304,7 +332,7 @@ def main():
     ap = argparse.ArgumentParser(description="一个入口看清系统状态")
     ap.add_argument("--net", action="store_true", help="额外测服务器连通性")
     a = ap.parse_args()
-    for fn in (jobs, platform, harvest, criteria, machine):
+    for fn in (jobs, platform, harvest, criteria, growth, machine):
         try:
             fn()
         except Exception as e:

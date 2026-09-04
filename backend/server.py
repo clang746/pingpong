@@ -379,6 +379,13 @@ def api_videos(x_token: str = Header(default="")):
         "SELECT v.*, (SELECT COUNT(*) FROM labels l WHERE l.video_id=v.id"
         "  AND l.deleted_at IS NULL) n"
         " FROM videos v WHERE v.status='processed' ORDER BY v.id").fetchall()
+    # 标题提示 + 缺口分数 + 素材质量。**一次算完整批**,
+    # 不要逐个视频调 —— 那会为每个视频查一遍 wanted()。
+    try:
+        import title_hint as TH
+        hints = TH.video_hints(con, rows)
+    except Exception:
+        hints = {}          # 提示是锦上添花,算不出不该让整个列表挂掉
     out = []
     for r in rows:
         # 以前这里写死 True,不管有没有关键点都说"有骨架" ——
@@ -400,7 +407,18 @@ def api_videos(x_token: str = Header(default="")):
                                 and r["n_strokes"] else 0),
                     "orig": r["orig_name"],
                     "lstatus": (r["label_status"] or ""),
-                    "lnote": (r["label_note"] or "")})
+                    "lnote": (r["label_note"] or ""),
+                    # 下面四个都是**提示**,不是判定:
+                    #   title   视频原标题(网上爬的才有)
+                    #   want    为什么该先标这个(缺口),给人看的一句话
+                    #   score   缺口分数,列表按它排序
+                    #   quality 素材质量提示(盘点判据的结论,可能是误判)
+                    # **guess(标题猜的技术)故意不返回** —— 见 title_hint 文档:
+                    # 它绝不能出现在标注环节,否则会诱导标注者顺着提示误标。
+                    "title": (hints.get(r["id"], {}).get("title") or ""),
+                    "want": (hints.get(r["id"], {}).get("why") or ""),
+                    "score": (hints.get(r["id"], {}).get("score") or 0),
+                    "quality": (hints.get(r["id"], {}).get("quality") or "")})
     return out
 
 

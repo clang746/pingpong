@@ -83,11 +83,23 @@
  #vlist{max-height:260px;overflow-y:auto;background:#1a1a1a;border:1px solid #2c2c2c;
       border-radius:8px;margin-bottom:10px;display:none}
  #vlist .it{padding:7px 12px;cursor:pointer;font-size:13px;
-      border-bottom:1px solid #242424;display:flex;gap:8px;align-items:baseline}
+      border-bottom:1px solid #242424;display:flex;gap:8px;align-items:baseline;
+      /* **必须 wrap。** 缺口/质量提示用 flex-basis:100% 独占一行,
+         容器不换行的话它们挤在同一行里,把标题压成一个字符宽 ——
+         实测标题会竖着排成一列。JS 层查不出来,只有截图能看见。 */
+      flex-wrap:wrap}
  #vlist .it:hover{background:#252a33}
  #vlist .it.cur{background:#2d6cdf22;border-left:3px solid #2d6cdf}
- #vlist .it .nm{flex:1;color:#ddd;word-break:break-all}
+ /* **min-width 不能省。** flex:1 等价于 flex-basis:0 + 允许收缩,
+    再叠上 word-break:break-all,标题能一路缩到**一个字符宽**、
+    竖着排成一列(实测宽 10px 高 478px)。加了 flex-wrap 也救不了 ——
+    换行只决定能不能另起一行,不阻止这一行里的元素被压扁。 */
+ #vlist .it .nm{flex:1 1 auto;min-width:12em;color:#ddd;word-break:break-word}
  #vlist .it .meta{color:#888;font-size:12px;white-space:nowrap}
+ /* 缺口提示(该先标这个)和质量提示(这段可能不是训练素材)。
+    整行占满 —— 行内挤不下,而这两条正是决定"点不点开"的信息。 */
+ #vlist .it .want{flex-basis:100%;color:#8fe0ab;font-size:12px;margin-top:2px}
+ #vlist .it .warn{flex-basis:100%;color:#e0b48f;font-size:12px;margin-top:2px}
 
  /* ---- 窄屏(手机)覆盖 ----
     **必须放在样式表最后。** 第一版插在 .vbtn{display:flex} 之前,
@@ -283,7 +295,15 @@ function fillList(){
                  // 不封顶的话这种假高分会压过真正快标完的视频。
                  var pa = Math.min(1, a.strokes ? (a.labeled||0)/a.strokes : 0);
                  var pb = Math.min(1, b.strokes ? (b.labeled||0)/b.strokes : 0);
-                 return pb - pa;
+                 // **已开工的一律排在没开工的前面。**
+                 // 接着标最省力(视频已经看过、上下文还在),
+                 // 丢下半成品去追缺口是浪费。
+                 var sa = (a.labeled||0) > 0, sb = (b.labeled||0) > 0;
+                 if (sa !== sb) return sa ? -1 : 1;
+                 if (sa) return pb - pa;            // 都开工了:快标完的在前
+                 // 都没开工:按缺口排 —— 现在 346/554 条标注是同一个技术,
+                 // 优先标零样本的那几个,不然失衡只会越来越重。
+                 return (b.score||0) - (a.score||0);
                });
   var done_ = vs.filter(function(v){ return v.lstatus === 'done'; })
                .sort(function(a, b){ return (b.labeled||0) - (a.labeled||0); });
@@ -330,11 +350,23 @@ function prog(v){
   box.innerHTML = arr.map(function(v){
     return '<div class="it' + (v.name === cur ? ' cur' : '') +
       '" data-v="' + esc(v.name) + '">' +
-      '<span class="nm">' + esc(v.orig || v.name) + '</span>' +
+      // 有标题就显示标题 —— 文件名 ok_9hNxowBZMJc_cam2.mp4 看不出内容,
+      // 而标题("The Perfect Forehand Loop")一眼能判断值不值得点开。
+      '<span class="nm">' + esc(v.title || v.orig || v.name) + '</span>' +
       '<span class="meta">' + esc(v.subset) +
       (v.labeled ? ' · ' + prog(v) : '') +
       (v.lstatus === 'done' ? ' · ✓标完' : '') +
-      (v.skeleton ? '' : ' · 无骨架') + '</span></div>';
+      (v.skeleton ? '' : ' · 无骨架') + '</span>' +
+      // 缺口提示:为什么该先标这个。**只出现在选视频这一步** ——
+      // 绝不放到技术按钮旁边,那会诱导标注者顺着提示误标,
+      // 而错标比不标有害得多(不标只是慢,错标污染训练集且极难发现)。
+      (v.want ? '<span class="want">▲ ' + esc(v.want) + '</span>' : '') +
+      // 素材质量提示。批量标注一次能造出几十条,动手前多看一眼
+      // 比事后清理省事。**是提示不是判定**:门槛附近的判据
+      // 人工复核过 8 个错 4 个,所以这里只显示毫无争议的那两类。
+      (v.quality ? '<span class="warn">⚠ ' + esc(v.quality) +
+                   '(判据提示,仅供参考)</span>' : '') +
+      '</div>';
   }).join('');
   // 必须显式写 'block'。样式表里有 #vlist{display:none},
   // 而 style.display='' 是**清掉内联样式**,反而让那条 CSS 生效 ——
@@ -838,6 +870,11 @@ async function batchApply(){
   // 后端的 120 条上限只防手滑选中整片,不是质量判据。
   var warn = n > 60 ? '\n\n这段有 ' + n + ' 拍,比常见的多球组长得多 —— ' +
              '确认中间没有换动作?' : '';
+  // 素材质量提示要在**这里**再说一次。批量标注一次造出几十条,
+  // 如果这段本来就是讲解片,几十条全是垃圾 —— 事后清理比现在多看一眼贵得多。
+  var vq = (ALL.filter(function(x){ return x.name === q('vid').value; })[0] || {}).quality;
+  if (vq) warn += '\n\n⚠ 这段素材有质量提示:' + vq +
+                  '\n(判据提示,可能是误判 —— 但批量标注一次造几十条,先确认一下)';
   var lo = Math.min(BATCH.t0, BATCH.t1), hi = Math.max(BATCH.t0, BATCH.t1);
   // **提交前必须确认。** 一次能造出几十条标注,手滑的代价比单条大得多。
   if (!confirm('把 ' + lo.toFixed(1) + '~' + hi.toFixed(1) + 's 这段里的 ' +

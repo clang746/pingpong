@@ -187,6 +187,7 @@ def connect():
     _ensure_soft_delete(con)
     _ensure_label_status(con)
     _ensure_label_batch(con)
+    _ensure_quality_note(con)
     return con
 
 
@@ -564,6 +565,31 @@ def delete_batch(con, batch_id, user_id=None):
             " WHERE batch_id=? AND deleted_at IS NULL",
             (now(), user_id, batch_id))
     return cur.rowcount
+
+
+def _ensure_quality_note(con):
+    """盘点判据的结论落库,供界面显示。
+
+    `audit_queue` 原来只把结论打印出来,跑完就没了 —— 标注者在界面上
+    看不到"这个视频可能是讲解片"。而**批量标注一次能造出几十条标注**,
+    在动手前多看一眼比事后清理省事得多。
+
+    存的是**提示不是判定**:门槛附近的判据准确率只有 50%
+    (人工复核 8 个,4 个是误判),所以界面上必须写明"仅供参考"。
+    """
+    cols = [r["name"] for r in con.execute("PRAGMA table_info(videos)")]
+    with con:
+        if "quality_note" not in cols:
+            con.execute("ALTER TABLE videos ADD COLUMN quality_note TEXT")
+        if "quality_at" not in cols:
+            con.execute("ALTER TABLE videos ADD COLUMN quality_at TEXT")
+
+
+def set_quality_note(con, video_id, note):
+    """写入素材质量提示。空串表示"查过了,没问题"。"""
+    with con:
+        con.execute("UPDATE videos SET quality_note=?, quality_at=? WHERE id=?",
+                    (note or "", now(), video_id))
 
 
 def set_n_strokes(con, video_id, n):

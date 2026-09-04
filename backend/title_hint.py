@@ -183,12 +183,23 @@ def video_hints(con, video_rows):
     **score 只来自缺口,不代表视频质量。** 素材好不好由剪辑判据管。
     """
     ranked = rank_videos(con, video_rows)
+    ids = [r["id"] for r, _, _ in ranked]
+    # 素材质量提示:盘点判据的结论(audit_queue 写入)。**是提示不是判定** ——
+    # 门槛附近那档准确率只有 50%,所以盘点只落库"毫无争议"的两类。
+    qn = {}
+    if ids:
+        qs = ",".join("?" * len(ids))
+        for x in con.execute(
+                "SELECT id, quality_note FROM videos WHERE id IN (%s)" % qs, ids):
+            if x["quality_note"]:
+                qn[x["id"]] = x["quality_note"]
     out = {}
     for r, sc, why in ranked:
         out[r["id"]] = {
             "title": r["title"] if "title" in r.keys() else None,
             "guess": guess(r["title"] if "title" in r.keys() else None),
             "score": sc, "why": why,
+            "quality": qn.get(r["id"], ""),
         }
     return out
 
