@@ -416,6 +416,9 @@ async function pick(name){
   q('nonpose').innerHTML = '<option value="">(无)</option>' +
     meta.defects.nonpose.map(function(d){ return '<option>' + d + '</option>'; }).join('');
   var w = meta.warnings || [];
+  // **存起来给批量确认用。** 骨架跟错人时,批量一次就是几十条错归属的数据 ——
+  // 这条比素材质量提示更该拦在批量标注前面。
+  WARNINGS = w;
   var wb = q('warn');
   if (w.length){
     wb.style.display = 'block';
@@ -806,6 +809,8 @@ function bumpLabeled(name, delta){
 // **默认关。** 两人对打正反手交替,整段标上去就是系统性错误 ——
 // 所以这是标注者自己判断后主动开启的功能,不做自动。
 var BATCH = null;          // {t0, t1} 或 null
+// 当前视频的质检警告(pick 时从 /api/meta 存下来)。批量确认要用。
+var WARNINGS = [];
 
 function batchStart(){
   if (!V.duration || !isFinite(V.duration)){ flash('视频还没加载好', false); return; }
@@ -881,6 +886,19 @@ async function batchApply(){
   var vq = (ALL.filter(function(x){ return x.name === q('vid').value; })[0] || {}).quality;
   if (vq) warn += '\n\n⚠ 这段素材有质量提示:' + vq +
                   '\n(判据提示,可能是误判 —— 但批量标注一次造几十条,先确认一下)';
+  // **质检警告比素材质量提示更该拦。** 尤其骨架跟踪:
+  // 跟错人的话这几十条标注全是错归属的,而且事后极难发现 ——
+  // 数据看着完整,只是标到了别人身上。
+  // 实测遇到过:视频页面已经在警告"骨架跟踪:严重:跳变 12 次,最大 13.9 个躯干长",
+  // 但批量确认弹窗里完全看不到。
+  var skel = (WARNINGS || []).filter(function(x){ return /骨架/.test(x); });
+  var other = (WARNINGS || []).filter(function(x){ return !/骨架/.test(x); });
+  if (skel.length)
+    warn += '\n\n⚠⚠ 骨架跟踪有问题:' + skel.join(';') +
+            '\n骨架若跟错了人,这 ' + n + ' 拍**全部是错归属的数据**,' +
+            '而且事后极难发现。先核对骨架画在谁身上再批量标。';
+  if (other.length)
+    warn += '\n\n⚠ 其他质检提示:' + other.join(';');
   var lo = Math.min(BATCH.t0, BATCH.t1), hi = Math.max(BATCH.t0, BATCH.t1);
   // **提交前必须确认。** 一次能造出几十条标注,手滑的代价比单条大得多。
   if (!confirm('把 ' + lo.toFixed(1) + '~' + hi.toFixed(1) + 's 这段里的 ' +
