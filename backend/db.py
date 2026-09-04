@@ -148,6 +148,29 @@ CREATE TABLE IF NOT EXISTS model_runs (
     note         TEXT
 );
 
+-- 用户成长记录:每个视频算出来的五个可比指标。
+--
+-- **存在服务器上**(用户已确认):既给用户看成长曲线,也兼作标注素材来源。
+-- 手机上只缓存**周聚合结果**(几十个数字),不缓存这张表。
+--
+-- 指标含义和为什么是这五个,见 analysis/growth_metrics.py 的文档。
+-- 一句话:技术分类器现在还不可信,所以只用不依赖分类的直接测量量。
+CREATE TABLE IF NOT EXISTS growth_metrics (
+    video_id        INTEGER PRIMARY KEY REFERENCES videos(id),
+    uploader_id     INTEGER REFERENCES users(id),
+    week            TEXT NOT NULL,        -- ISO 周 'YYYY-Www',边界固定可复现
+    swings_per_min  REAL,
+    wrist_speed_med REAL,                 -- 已按躯干长归一化,跨机位可比
+    wrist_speed_p90 REAL,
+    hip_speed_med   REAL,
+    rhythm_cv       REAL,
+    elbow_rom       REAL,
+    n_swings        INTEGER,
+    dur_s           REAL,
+    computed_at     TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_growth_user ON growth_metrics(uploader_id, week);
+
 CREATE INDEX IF NOT EXISTS idx_labels_video ON labels(video_id);
 CREATE INDEX IF NOT EXISTS idx_videos_status ON videos(status);
 CREATE INDEX IF NOT EXISTS idx_videos_session ON videos(session_key);
@@ -556,6 +579,40 @@ def set_label_status(con, video_id, status, note="", user_id=None):
     with con:
         con.execute("UPDATE videos SET label_status=?, label_note=? WHERE id=?",
                     (status, note or "", video_id))
+
+
+def save_growth(con, video_id, uploader_id, week, m):
+    """存一个视频的成长指标。m 是 growth_metrics.video_metrics() 的返回。
+
+    **指标算不出来时不要调这个函数**(video_metrics 返回 None 就跳过) ——
+    写一行全 NULL 进去,聚合时会被当成"有这个视频但表现为空",
+    n 被撑大而均值不变,可信度就被高估了。宁可这个视频不在记录里。
+    """
+    import time
+    if not m:
+        return False
+    with con:
+        con.execute(
+            "INSERT OR REPLACE INTO growth_metrics"
+            " (video_id, uploader_id, week, swings_per_min, wrist_speed_med,"
+            "  wrist_speed_p90, hip_speed_med, rhythm_cv, elbow_rom,"
+            "  n_swings, dur_s, computed_at)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (video_id, uploader_id, week, m.get("swings_per_min"),
+             m.get("wrist_speed_med"), m.get("wrist_speed_p90"),
+             m.get("hip_speed_med"), m.get("rhythm_cv"), m.get("elbow_rom"),
+             m.get("_n_swings"), m.get("_dur_s"),
+             time.strftime("%Y-%m-%d %H:%M:%S")))
+    return True
+
+
+def growth_rows(con, uploader_id):
+    """某个用户的全部逐视频指标,按周排序。→ [sqlite3.Row]"""
+    return con.execute(
+        "SELECT g.*, v.orig_name, v.uploaded_at FROM growth_metrics g"
+        " JOIN videos v ON v.id = g.video_id"
+        " WHERE g.uploader_id = ? ORDER BY g.week, v.uploaded_at",
+        (uploader_id,)).fetchall()
 
 
 def _ensure_soft_delete(con):

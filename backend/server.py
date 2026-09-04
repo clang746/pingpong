@@ -184,6 +184,36 @@ def api_me(x_token: str = Header(default="")):
     return out
 
 
+@app.get("/api/growth")
+def api_growth(x_token: str = Header(default="")):
+    """本人的成长记录:按周聚合 + 本地模型总结。
+
+    **只返回自己的数据。** 用登录态里的 id,不接受前端传 user_id ——
+    否则改个参数就能看别人的训练记录。
+
+    模型没装时照常返回数据,`summary` 为 null 并在 `summary_note` 说明原因。
+    数据是本体,总结是可选层。
+    """
+    u = _who(x_token)
+    if not u:
+        return JSONResponse({"error": "请先登录"}, status_code=401)
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                    "..", "analysis"))
+    import growth_metrics as G
+    import llm_summary as L
+    con = _con()
+    rows = [dict(r) for r in D.growth_rows(con, u["id"])]
+    weeks = G.weekly_aggregate(
+        [{"week": r["week"], "metrics": r, "techs": {}} for r in rows])
+    # **总结和数据分开返回**,前端也要分开显示:
+    # 数据是测出来的,总结是生成的。混在一起用户会把幻觉当诊断。
+    summary, note = L.summarize(u["username"], weeks) if weeks else (None, "还没有数据")
+    return {"weeks": weeks, "n_videos": len(rows),
+            "metric_names": {k: v[0] for k, v in G.METRIC_CN.items()},
+            "metric_units": {k: v[1] for k, v in G.METRIC_CN.items()},
+            "summary": summary, "summary_note": note}
+
+
 @app.post("/api/request_role")
 async def api_request_role(req: Request, x_token: str = Header(default="")):
     """申请成为工作人员 —— 交给管理员审批。"""
@@ -766,6 +796,13 @@ def topbar_js():
     """全站共用顶栏。单独一个文件,免得五个页面各写一份再改不同步。"""
     with open(os.path.join(_W, "topbar.js"), encoding="utf-8") as f:
         return Response(f.read(), media_type="application/javascript")
+
+
+@app.get("/growth", response_class=HTMLResponse)
+def growth_page():
+    """我的成长记录。"""
+    with open(os.path.join(_W, "growth_ui.html"), encoding="utf-8") as f:
+        return f.read()
 
 
 @app.get("/ui_smoke.js")

@@ -1,0 +1,219 @@
+# -*- coding: utf-8 -*-
+"""用户成长记录:从一段视频的姿态数据里算出五个可比的量。
+
+## 为什么是这五个,以及为什么**不**用技术分类
+
+技术分类器目前平衡准确率还是个位数(21 类里 10 类零样本,554 条标注里
+346 条是反手推挡)。拿它去告诉用户"你的正手弧圈进步了",那是编的。
+
+所以第一版只用**直接从姿态测出来**的量 —— 每一个都不需要知道
+"这一拍是什么技术"就能算,而且都能对用户解释清楚:
+
+    每分钟挥拍次数    训练密度
+    腕速中位/90分位   发力水平
+    胯速中位          有没有用上身体(不是只有手在动)
+    挥拍间隔变异系数  节奏稳不稳
+    肘角活动范围      动作幅度
+
+## **所有速度必须按躯干长归一化**
+
+`wrist_speed_px_s` 是**像素速度**。同一个人离镜头近,像素速度就高 ——
+不归一化的话,"这周机位摆得近了"会被算成"发力进步了",
+而用户看到的是"你最近状态上升",完全是假的。
+
+这和项目里 `shot_split.swing_stats` 是同一个口径(除以躯干长),
+两边的数值可以互相印证。
+
+**但归一化只解决了一部分,别当它已经根治。** 11 个视频实测:
+
+    躯干长(机位距离的代理)        43 ~ 349 像素,差 8 倍
+    和躯干长的相关性  原始 0.43 -> 归一化后 0.33
+
+方向对,但**残留相关仍然明显**。原因分不开:这批视频的内容本身也不同
+(近景对打 vs 远景多球,动作强度本来有别),躯干长和真实差异混在一起,
+用现有素材没法区分。
+
+→ 实际影响:**同一个用户、同一个机位**的纵向比较是可靠的(机位不变,
+残留项也不变);跨用户横向比较不可靠。所以成长记录只做**用户自己和
+自己比**,不做排名。等有了"同一个人换机位拍同一组动作"的样本再重标定。
+
+## 跨技术平均会制造假波动 —— 所以要记技术构成
+
+正手弧圈的腕速本来就高于反手搓球。用户这周多拍了几段搓球,
+平均腕速就掉了 —— **动作没退步,只是拍的内容变了**。
+
+这一层解决不了(单个视频里也可能混着多种技术),但**周聚合那一层必须
+把技术构成一起存下来**,构成变了就不报"水平变化"。见 `weekly_aggregate`。
+"""
+
+import glob
+import os
+import sys
+
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# 指标名 -> (给用户看的名字, 单位说明)。集中放一份,前端和总结提示词都用它,
+# 免得三个地方各写一遍再改不同步。
+METRIC_CN = {
+    "swings_per_min": ("每分钟挥拍", "次/分钟"),
+    "wrist_speed_med": ("挥拍速度(中位)", "躯干长/秒"),
+    "wrist_speed_p90": ("挥拍速度(最快那些)", "躯干长/秒"),
+    "hip_speed_med": ("重心移动", "躯干长/秒"),
+    "rhythm_cv": ("节奏稳定性", "越小越稳"),
+    "elbow_rom": ("手臂动作幅度", "度"),
+}
+
+
+def _torso_len(cols):
+    """躯干长(像素)。所有速度都除以它,好让不同机位距离的视频可比。"""
+    dx = np.asarray(cols["shoulder_x"], float) - np.asarray(cols["hip_x"], float)
+    dy = np.asarray(cols["shoulder_y"], float) - np.asarray(cols["hip_y"], float)
+    d = np.hypot(dx, dy)
+    d = d[np.isfinite(d) & (d > 1)]
+    return float(np.median(d)) if len(d) >= 10 else None
+
+
+def video_metrics(work_dir):
+    """→ {指标: 值} 或 None(数据不全)。
+
+    只读已经算好的 `*_angles.csv`,不重跑姿态 —— 那是 worker 的活,
+    这里做的是**汇总**,必须便宜到能随时重算。
+    """
+    import stroke_features as SF
+
+    ac = glob.glob(os.path.join(work_dir or "", "*_angles.csv"))
+    if not ac:
+        return None
+    cols = SF.read_angle_csv(ac[0])
+    need = ("wrist_speed_px_s", "elbow_interior_deg",
+            "shoulder_x", "shoulder_y", "hip_x", "hip_y")
+    if any(k not in cols for k in need):
+        return None
+    fps = SF.infer_fps(cols)
+    if not fps or fps < 5:
+        return None
+    torso = _torso_len(cols)
+    if not torso:
+        return None
+
+    speed = np.asarray(cols["wrist_speed_px_s"], float)
+    contacts = SF.find_contacts(speed, fps)
+    dur_s = len(speed) / fps
+    if dur_s < 5 or len(contacts) < 3:
+        # 太短或几乎没挥拍:这段视频给不出有意义的统计,
+        # **返回 None 而不是返回 0** —— 0 会被当成"表现很差"参与平均。
+        return None
+
+    # 1) 训练密度
+    swings_per_min = len(contacts) * 60.0 / dur_s
+
+    # 2) 发力:每一拍的速度峰值(已归一化),取中位和 90 分位
+    hw = max(2, int(0.25 * fps))
+    peaks = []
+    for c in contacts:
+        a, b = max(0, c - hw), min(len(speed), c + hw + 1)
+        seg = speed[a:b]
+        seg = seg[np.isfinite(seg)]
+        if len(seg):
+            peaks.append(float(seg.max()) / torso)
+    if len(peaks) < 3:
+        return None
+
+    # 3) 重心移动:髋中点的逐帧位移(归一化)
+    hip = np.column_stack([np.asarray(cols["hip_x"], float),
+                           np.asarray(cols["hip_y"], float)])
+    hd = np.linalg.norm(np.diff(hip, axis=0), axis=1) / torso * fps
+    hd = hd[np.isfinite(hd)]
+    hd = hd[hd < 40]          # 跟丢跳人会造出巨大假位移,掐掉
+    hip_med = float(np.median(hd)) if len(hd) >= 10 else float("nan")
+
+    # 4) 节奏:相邻挥拍间隔的变异系数(标准差/均值),越小越稳
+    gaps = np.diff(np.asarray(contacts, float)) / fps
+    gaps = gaps[(gaps > 0.1) & (gaps < 10)]
+    rhythm_cv = (float(np.std(gaps) / np.mean(gaps))
+                 if len(gaps) >= 3 and np.mean(gaps) > 0 else float("nan"))
+
+    # 5) 动作幅度:每一拍窗口内肘角的活动范围,取中位
+    el = np.asarray(cols["elbow_interior_deg"], float)
+    roms = []
+    for c in contacts:
+        a, b = max(0, c - hw), min(len(el), c + hw + 1)
+        seg = el[a:b]
+        seg = seg[np.isfinite(seg)]
+        if len(seg) >= 4:
+            roms.append(float(seg.max() - seg.min()))
+    elbow_rom = float(np.median(roms)) if len(roms) >= 3 else float("nan")
+
+    return {
+        "swings_per_min": round(swings_per_min, 2),
+        "wrist_speed_med": round(float(np.median(peaks)), 3),
+        "wrist_speed_p90": round(float(np.percentile(peaks, 90)), 3),
+        "hip_speed_med": round(hip_med, 3) if np.isfinite(hip_med) else None,
+        "rhythm_cv": round(rhythm_cv, 3) if np.isfinite(rhythm_cv) else None,
+        "elbow_rom": round(elbow_rom, 1) if np.isfinite(elbow_rom) else None,
+        "_n_swings": len(contacts),
+        "_dur_s": round(dur_s, 1),
+    }
+
+
+def week_key(ts):
+    """把上传时间归到"周"。→ 'YYYY-Www'(ISO 周),用户已确认一周一个点。
+
+    用 ISO 周而不是"最近7天":ISO 周的边界固定,同一段数据不管什么时候
+    重算都落在同一个桶里。"最近7天"每天算出来的分组都不一样,
+    昨天的结论今天就复现不出来。
+    """
+    import datetime as dt
+    if isinstance(ts, str):
+        ts = ts.strip().replace("T", " ")[:19]
+        for f in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d"):
+            try:
+                ts = dt.datetime.strptime(ts, f)
+                break
+            except ValueError:
+                continue
+        if isinstance(ts, str):
+            return None
+    y, w, _ = ts.isocalendar()
+    return "%04d-W%02d" % (y, w)
+
+
+def weekly_aggregate(rows):
+    """把逐视频指标按周汇总。rows: [{'week':..., 'metrics':{...}, 'techs':{...}}]
+
+    → {周: {指标: 均值, '_n': 视频数, '_swings': 总拍数, '_techs': {技术: 条数}}}
+
+    **两件事必须一起存下来,否则这个时间线会骗人:**
+
+      `_n`     这周有几个视频。1 个视频的均值和 10 个的可信度天差地别,
+               n 太小时前端不画趋势,只显示"数据不足"。
+      `_techs` 这周的技术构成。正手弧圈的腕速本就高于反手搓球,
+               构成一变平均值就变 —— **那不是水平变化**。
+               构成变了就不能报"最近有波动"。
+    """
+    out = {}
+    for r in rows:
+        wk = r.get("week")
+        m = r.get("metrics") or {}
+        if not wk or not m:
+            continue
+        b = out.setdefault(wk, {"_vals": {}, "_n": 0, "_swings": 0, "_techs": {}})
+        b["_n"] += 1
+        # 拍数在两个来源里叫法不同:video_metrics() 返回 '_n_swings',
+        # 而从 growth_metrics 表读出来的行是列名 'n_swings'。
+        # 两个都认 —— 只认一个的话,从数据库读的路径会静默算出"拍数 0",
+        # 而其他字段都正常,很难发现。
+        b["_swings"] += int(m.get("_n_swings") or m.get("n_swings") or 0)
+        for k in METRIC_CN:
+            v = m.get(k)
+            if v is not None:
+                b["_vals"].setdefault(k, []).append(float(v))
+        for t, c in (r.get("techs") or {}).items():
+            b["_techs"][t] = b["_techs"].get(t, 0) + int(c)
+    for wk, b in out.items():
+        vals = b.pop("_vals")
+        for k, arr in vals.items():
+            b[k] = round(float(np.mean(arr)), 3)
+    return out

@@ -216,6 +216,25 @@ def process_one(con, v, device="cpu", hand="right"):
                 summary["检出挥拍"] = n_sw
         except Exception as e:
             D.add_check(con, v["id"], "挥拍计数", True, f"未产出,放行:{e}")
+        # 成长记录:算出这个视频的五个指标存库。
+        #
+        # **只对有上传者的视频做** —— 网上爬来的素材 uploader_id 是空,
+        # 它们不属于任何人的训练记录,混进去会让曲线变成"全站平均",
+        # 而用户以为那是自己的。
+        #
+        # 算不出来就**不写**(不是写 0):写一行空值进去,聚合时 n 被撑大
+        # 而均值不变,那一周的可信度就被高估了。
+        try:
+            if v["uploader_id"]:
+                import growth_metrics as GM
+                gm = GM.video_metrics(out_dir)
+                wk = GM.week_key(v["uploaded_at"])
+                if gm and wk:
+                    D.save_growth(con, v["id"], v["uploader_id"], wk, gm)
+                    summary["成长记录"] = wk
+        except Exception as e:
+            # 成长记录是附加功能,算不出来不该影响视频本身的处理
+            D.add_check(con, v["id"], "成长记录", True, f"未产出,放行:{e}")
         D.set_status(con, v["id"], "processed")
         return True, summary
     except Exception as e:

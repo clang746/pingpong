@@ -1,0 +1,120 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的成长记录</title>
+<style>
+ body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
+      background:#141414;color:#eee}
+ .wrap{max-width:820px;margin:0 auto;padding:28px 18px 60px}
+ h1{font-size:23px;margin:0 0 6px}
+ .sub{color:#888;margin-bottom:22px}
+ .card{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:10px;
+       padding:16px 18px;margin-bottom:16px}
+ h2{font-size:16px;margin:0 0 12px;color:#8ab4f8}
+ table{width:100%;border-collapse:collapse;font-size:14px}
+ th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #262626;
+       white-space:nowrap}
+ th{color:#888;font-weight:normal;font-size:13px}
+ td.v{font-family:monospace;font-size:15px}
+ .up{color:#5bd97a} .down{color:#ff8f8f} .flat{color:#888}
+ .thin{color:#6a6a6a;font-size:13px}
+ /* 样本不足的那一周整行压暗 —— 1 个视频的均值不该和 10 个的看起来一样可信 */
+ tr.weak td{opacity:.5}
+ .badge{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;
+        background:#3a2f12;color:#ffd88a;margin-left:6px}
+ /* **总结区必须和数据区长得不一样。** 一个是生成的,一个是测出来的,
+    看起来一样的话用户会把模型的话当成测量结论。 */
+ .ai{background:#171a22;border:1px solid #2b3550;border-left:3px solid #5b7fd4}
+ .ai h2{color:#9db4ea}
+ .ai .who{color:#7d8fb5;font-size:12px;margin-bottom:10px}
+ .ai .body{white-space:pre-wrap;color:#c9d4ea}
+ .warn{background:#2a2113;border:1px solid #5a4520;color:#e8c98a;
+       padding:12px 14px;border-radius:8px;font-size:14px}
+ .scroll{overflow-x:auto}
+ @media(max-width:620px){ .wrap{padding:18px 12px 44px} }
+</style>
+<script src="/topbar.js"></script>
+<div class="wrap">
+  <h1>我的成长记录</h1>
+  <div class="sub">按周汇总你上传的训练视频。每一项都是从画面里直接量出来的。</div>
+  <div id="box">读取中…</div>
+</div>
+<script>
+function q(i){ return document.getElementById(i); }
+function tok(){ try { return localStorage.getItem('pp_token') || ''; } catch(e){ return ''; } }
+function esc(s){ return String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;'); }
+
+// 变化箭头。**不到一成的变化一律当持平** —— 周与周之间本来就有波动,
+// 把 3% 的抖动画成"上升"会让用户追着噪声调整训练。
+function delta(cur, prev){
+  if (prev == null || cur == null || !prev) return '';
+  var r = (cur - prev) / Math.abs(prev);
+  if (Math.abs(r) < 0.10) return '<span class="flat">持平</span>';
+  var c = r > 0 ? 'up' : 'down';
+  return '<span class="' + c + '">' + (r > 0 ? '↑' : '↓') +
+         Math.abs(Math.round(r * 100)) + '%</span>';
+}
+
+async function load(){
+  var r = await fetch('/api/growth', {headers: {'X-Token': tok()}});
+  if (r.status === 401){
+    q('box').innerHTML = '<div class="warn">看成长记录要先登录。' +
+      '<a href="/account" style="color:#8ab4f8">去登录</a></div>';
+    return;
+  }
+  var d = await r.json();
+  var wks = Object.keys(d.weeks || {}).sort();
+  if (!wks.length){
+    q('box').innerHTML = '<div class="warn">还没有数据。' +
+      '上传训练视频后,系统分析完就会出现在这里。<br>' +
+      '<span class="thin">只统计<b>你自己上传</b>的视频。</span></div>';
+    return;
+  }
+  var keys = Object.keys(d.metric_names);
+  var h = '';
+
+  // ---- 数据区 ----
+  h += '<div class="card"><h2>每周数据</h2><div class="scroll"><table>';
+  h += '<tr><th>周</th><th>视频</th><th>挥拍</th>';
+  keys.forEach(function(k){ h += '<th>' + esc(d.metric_names[k]) + '</th>'; });
+  h += '</tr>';
+  wks.forEach(function(wk, i){
+    var b = d.weeks[wk], prev = i > 0 ? d.weeks[wks[i-1]] : null;
+    // 少于 3 个视频的周:压暗 + 明确标注,不让它和充分采样的周看起来一样
+    var weak = (b._n || 0) < 3;
+    h += '<tr class="' + (weak ? 'weak' : '') + '">';
+    h += '<td>' + esc(wk) + (weak ? '<span class="badge">样本少</span>' : '') + '</td>';
+    h += '<td class="v">' + (b._n || 0) + '</td>';
+    h += '<td class="v">' + (b._swings || 0) + '</td>';
+    keys.forEach(function(k){
+      var v = b[k];
+      h += '<td class="v">' + (v == null ? '—' : v) +
+           (weak ? '' : ' ' + delta(v, prev ? prev[k] : null)) + '</td>';
+    });
+    h += '</tr>';
+  });
+  h += '</table></div>';
+  h += '<div class="thin" style="margin-top:10px">' +
+       '挥拍速度和重心移动已按身高归一化,不同远近的机位可以比。' +
+       '<b>但只适合你自己和自己比</b> —— 跨人比较还不可靠。<br>' +
+       '样本少于 3 个视频的周不计算变化:1 个视频的平均值不足以看出趋势。' +
+       '</div></div>';
+
+  // ---- 总结区(样式刻意做得和数据区不同) ----
+  if (d.summary){
+    h += '<div class="card ai"><h2>本地模型的解读</h2>' +
+         '<div class="who">这段话是模型根据上面的数字生成的,' +
+         '不是测量结果。数字以上表为准。</div>' +
+         '<div class="body">' + esc(d.summary) + '</div></div>';
+  } else {
+    h += '<div class="card ai"><h2>本地模型的解读</h2>' +
+         '<div class="who">暂时没有:' + esc(d.summary_note || '') + '</div>' +
+         '<div class="thin">上面的数据不受影响 —— 总结只是把数字换成一段话。</div>' +
+         '</div>';
+  }
+  q('box').innerHTML = h;
+}
+load();
+</script>
