@@ -24,6 +24,11 @@
         background:#3a2f12;color:#ffd88a;margin-left:6px}
  /* **总结区必须和数据区长得不一样。** 一个是生成的,一个是测出来的,
     看起来一样的话用户会把模型的话当成测量结论。 */
+ /* 提醒区:比模型那段更显眼。这是对数字的限定,不能被当成可选阅读。 */
+ .cav{background:#2a2113;border:1px solid #5a4520;border-left:3px solid #d9a441}
+ .cav h2{color:#e8c98a}
+ .cav ul{margin:0;padding-left:20px;color:#e8c98a;font-size:14px}
+ .cav li{margin-bottom:5px}
  .ai{background:#171a22;border:1px solid #2b3550;border-left:3px solid #5b7fd4}
  .ai h2{color:#9db4ea}
  .ai .who{color:#7d8fb5;font-size:12px;margin-bottom:10px}
@@ -101,6 +106,15 @@ async function load(){
        '<b>但只适合你自己和自己比</b> —— 跨人比较还不可靠。<br>' +
        '样本少于 3 个视频的周不计算变化:1 个视频的平均值不足以看出趋势。' +
        '</div></div>';
+
+  // ---- 数据本身的提醒(由服务端算出,不经过模型) ----
+  // 放在数据区和总结区**中间**:它是对上面数字的限定,
+  // 而且必须比模型那段更显眼 —— 模型漏说过这句。
+  if (d.caveats && d.caveats.length){
+    h += '<div class="card cav"><h2>看这些数字时请注意</h2><ul>';
+    d.caveats.forEach(function(c){ h += '<li>' + esc(c) + '</li>'; });
+    h += '</ul></div>';
+  }
 
   // ---- 总结区(样式刻意做得和数据区不同) ----
   if (d.summary){

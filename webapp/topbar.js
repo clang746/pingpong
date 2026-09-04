@@ -47,7 +47,14 @@
    '@media(max-width:560px){#tb{padding:8px 10px;font-size:13px;gap:8px}' +
    '#tb .bfull{display:none}#tb .bshort{display:inline}' +
    '#tb .brand{margin-right:14px}#tb a{margin-right:12px}' +
-   '#tb .role{display:none}#tb .btn{padding:5px 11px}}';
+   /* 手机上按钮的有效点击区做到 40px。**用 min-height 定死,不靠 padding 凑**
+      —— padding 要和内容行高相加才是最终高度,算 padding 是碰运气
+      (标注台那边同样的 padding:9px 有的到 40px 有的只有 38px)。
+      这个按钮登录后就不显示了(换成用户名+登出),所以只在**未登录**时
+      能看见 —— 界面冒烟以登录态跑了很久都没发现,退登才暴露出来。 */
+   '#tb .role{display:none}' +
+   '#tb .btn{padding:5px 11px;min-height:40px;display:inline-flex;' +
+   'align-items:center}}';
   document.head.appendChild(css);
 
   // 这些页面没有显式的 <body> 标签,脚本又在内容之前,
