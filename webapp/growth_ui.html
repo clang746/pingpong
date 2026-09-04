@@ -17,14 +17,25 @@
     原来打头的是六列数字表,"腕速 1.345 躯干长/秒"对人没有意义。
     现在第一眼是一个形状:哪边鼓、哪边瘪,不用读数字就知道。 */
  .radarbox{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
- .radarbox svg{flex:0 0 auto}
+ /* SVG 写死了 336px 宽,窄屏(实测 265px 的窗口)会顶出页面,
+    整页跟着横向滚动。它有 viewBox,所以只要允许它缩就行。 */
+ .radarbox svg{flex:0 1 auto;max-width:100%;height:auto}
  /* 轴列表**不抢主角的宽度**:雷达图是一眼看形状的,列表是补充。 */
  .axes{flex:1 1 220px;min-width:200px;max-width:330px}
- .ax{display:flex;align-items:baseline;gap:8px;padding:5px 0;
+ /* 一行 = 名字 + 进度条 + 分数,说明另起一行。
+    **必须 flex-wrap** —— 说明那行写了 flex-basis:100% 却没开 wrap,
+    它不会换行,只会把同一行的进度条挤扁。
+    **名字必须 nowrap** —— "击球点固定"五个字在 4.5em 里会折成两行,
+    整行变高、进度条被挤成 0 宽,手机上等于没有条。 */
+ .ax{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;padding:5px 0;
      border-bottom:1px solid #242424}
  .ax:last-child{border-bottom:0}
- .ax .nm{width:4.5em;color:#ddd;flex:0 0 auto}
- .ax .bar{flex:1;height:6px;background:#262626;border-radius:3px;overflow:hidden}
+ .ax .nm{width:5.4em;color:#ddd;flex:0 0 auto;white-space:nowrap}
+ /* 进度条封顶。技术卡比雷达图右边的轴列表宽得多,不封顶的话
+    同一个 60 分,在雷达卡里是 180px 的条、在技术卡里是 588px,
+    两边对不上 —— 六条用的是同一把尺子,长度也该是同一把。 */
+ .ax .bar{flex:1 1 60px;min-width:60px;max-width:340px;height:6px;
+          background:#262626;border-radius:3px;overflow:hidden}
  .ax .bar i{display:block;height:100%;background:#5b8def;border-radius:3px}
  .ax .sc{width:2.6em;text-align:right;font-family:monospace;color:#9ab}
  .ax .hint{flex-basis:100%;color:#6a6a6a;font-size:12px;margin:1px 0 0 0}
@@ -62,6 +73,25 @@
  .scroll{overflow-x:auto}
  .warn{background:#2a2113;border:1px solid #5a4520;color:#e8c98a;
        padding:14px;border-radius:10px;font-size:14px}
+ /* ---- 分技术卡片 ----
+    每种技术一张,**卡片之间要能横着比**:同样的六条、同样的顺序、
+    同样的刻度。用户想知道的是"我的正手和反手差在哪",
+    六条排列不一致的话根本比不了。 */
+ .tech{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:12px;
+       padding:15px 17px;margin-bottom:11px}
+ .tech .hd{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;
+           margin-bottom:11px}
+ .tech .tn{font-size:17px;color:#eee;font-weight:600}
+ .tech .cnt{color:#7d7d7d;font-size:12px}
+ /* 来源徽章:人工标注和模型识别的可信度差着量级,**颜色必须不一样**,
+    不能让用户以为两种卡片一样可靠。 */
+ .src{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px}
+ .src.human{background:#1d4a2c;color:#8fe0ab}
+ .src.model{background:#3a2f12;color:#ffd88a}
+ .src.mixed{background:#23324a;color:#9db4ea}
+ .stab{margin-top:11px;padding-top:9px;border-top:1px solid #242424;
+       font-size:13px;color:#bbb}
+ .tech .note{color:#7a7a7a;font-size:12px;margin-top:9px;line-height:1.65}
  @media(max-width:620px){
    .wrap{padding:18px 12px 44px}
    .radarbox{gap:12px;justify-content:center}
@@ -95,12 +125,18 @@ function delta(cur, prev){
 function radarSVG(axes, prevAxes){
   // 半径给足 —— 这是整页的主角。第一版 R=92 时 SVG 只有 236px 宽,
   // 而容器有 722px,右边的轴列表把视觉重心全拉过去了。
-  var R = 132, cx = 168, cy = 158, n = axes.length;
+  //
+  // **画布要比图形大一圈,留给轴标签。** 标签画在 1.20R 处:
+  // 上一版 cx=168 cy=158 画布 336x322,算出来左边的"练习密度"中心落在
+  // x=9.6,四个字向左伸出画布外,手机上显示成"习密度";顶上的"发力"
+  // 基线在 y=4,整行被切掉一半。viewBox 一裁就没了,没有报错。
+  var R = 132, cx = 200, cy = 172, W = 400, H = 340, n = axes.length;
   function pt(i, frac){
     var a = -Math.PI / 2 + i * 2 * Math.PI / n;   // 从正上方开始,顺时针
     return [cx + R * frac * Math.cos(a), cy + R * frac * Math.sin(a)];
   }
-  var s = '<svg width="336" height="322" viewBox="0 0 336 322" role="img" ' +
+  var s = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' +
+          W + ' ' + H + '" role="img" ' +
           'aria-label="能力雷达图">';
   // 背景环
   [0.25, 0.5, 0.75, 1].forEach(function(f){
@@ -159,9 +195,83 @@ function leadText(axes, prevAxes){
     // 分数变化小于 8 分不提 —— 周间抖动,不是趋势
     if (moved && Math.abs(md) >= 8)
       t += '和上周比,<b>' + esc(moved.name) + '</b>' +
-           (md > 0 ? '涨了' : '降了') + Math.abs(Math.round(md)) + ' 分。';
+           (md > 0 ? '涨了 ' : '降了 ') + Math.abs(Math.round(md)) + ' 分。';
   }
   return t;
+}
+
+// 来源 -> (给用户看的说法, 徽章配色)。**必须显示** ——
+// 人工标注是真值,模型识别跨视频准确率才七成,两者不能长得一样。
+var SRC_CN = {human: ['工作人员标注', 'human'],
+              classifier: ['模型自动识别', 'model'],
+              mixed: ['人工标注 + 模型补充', 'mixed']};
+
+// 一行:名字 + 进度条 + 分数 + 一句人话。和雷达图右边的轴列表用同一套样式,
+// 是故意的 —— 同一个刻度就该长得一样。
+function axRow(a, withHint){
+  return '<div class="ax"><span class="nm">' + esc(a.name) + '</span>' +
+         '<span class="bar"><i style="width:' +
+         (a.score == null ? 0 : a.score) + '%"></i></span>' +
+         '<span class="sc">' + (a.score == null ? '—' : Math.round(a.score)) +
+         '</span>' +
+         (withHint === false ? '' :
+            '<div class="hint">' + esc(a.hint) + '</div>') + '</div>';
+}
+
+function techSection(d){
+  var ts = d.techniques || [], cov = d.tech_cover || {}, mi = cov.model || null;
+  var h = '<div class="card"><h2>分技术看动作</h2>';
+
+  // **空状态才是今天的常态**,所以它不能只是一句"暂无数据" ——
+  // 用户会以为功能坏了。要说清楚为什么空,以及怎样才会不空。
+  if (!ts.length){
+    h += '<div class="lead">还认不出你练的是哪几种技术,这里先空着。</div>' +
+         '<div class="thin" style="margin-top:10px">' +
+         '技术种类有两个来源:工作人员在标注台里逐拍标过的算真值;' +
+         '没人标过时才让模型自动认,而且<b>只采纳模型有把握的那些</b>。';
+    if (mi && mi.classes && mi.classes.length)
+      h += '现在的模型只认得' + esc(mi.classes.join('、')) +
+           ',把握不到 ' + Math.round(mi.conf * 100) + '% 就不表态。';
+    h += '<br>宁可空着也不猜:不设门槛的话九成多的拍会被认成同一种技术,' +
+         '每个人打开都看到一样的结果,那不叫分析。' +
+         '</div></div>';
+    return h;
+  }
+
+  h += '<div class="lead">你练了 <b>' + ts.length + '</b> 种技术。' +
+       '每张卡片的六条是同一把尺子,可以横着比。</div>';
+  h += '</div>';
+
+  ts.forEach(function(t, idx){
+    var s = SRC_CN[t.source] || ['来源不明', 'model'];
+    h += '<div class="tech"><div class="hd">' +
+         '<span class="tn">' + esc(t.cn) + '</span>' +
+         '<span class="src ' + s[1] + '">' + esc(s[0]) +
+         (t.source !== 'human' && t.conf != null
+            ? ' ' + Math.round(t.conf * 100) + '%' : '') + '</span>' +
+         '<span class="cnt">' + t.n_strokes + ' 拍 · ' +
+         t.n_videos + ' 个视频</span></div>';
+    // 六个名字每张卡都一样,说明只在第一张卡上写一次
+    (t.axes || []).forEach(function(a){ h += axRow(a, idx === 0); });
+    if (t.form_sd != null)
+      h += '<div class="stab">触球姿势稳定度 <b>σ ' + t.form_sd +
+           '°</b> <span class="thin">越小越一致</span></div>';
+    h += '</div>';
+  });
+
+  // 说明**只说一次**。每张卡片上各写一遍的话,四种技术就重复四遍,
+  // 用户翻到第二张就开始跳过 —— 真正要紧的话反而被自己淹掉。
+  h += '<div class="thin" style="margin:-2px 0 14px 2px;line-height:1.75">';
+  if (cov.n_all)
+    h += '这些卡片来自 ' + cov.n_strokes + ' 拍,占你全部 ' + cov.n_all +
+         ' 拍的 ' + Math.round(100 * cov.n_strokes / cov.n_all) + '%,' +
+         '认不出技术的拍没有计入。<br>';
+  h += 'σ 是你每次触球时手臂角度的离散度 —— 同一段视频里机位不变,' +
+       '所以它说明的是<b>你自己稳不稳</b>,不能和别人比,也不能跨机位比。';
+  if (ts.some(function(t){ return t.form_note; }))
+    h += '<br>动作<b>标不标准</b>暂时判不了,原因见下面那块提醒。';
+  h += '</div>';
+  return h;
 }
 
 async function load(){
@@ -189,23 +299,19 @@ async function load(){
   h += '<div class="card"><h2>' + esc(cur) + ' 的动作画像</h2>';
   h += '<div class="lead">' + leadText(axes, prev) + '</div>';
   h += '<div class="radarbox">' + radarSVG(axes, prev) + '<div class="axes">';
-  axes.forEach(function(a){
-    h += '<div class="ax"><span class="nm">' + esc(a.name) + '</span>' +
-         '<span class="bar"><i style="width:' +
-         (a.score == null ? 0 : a.score) + '%"></i></span>' +
-         '<span class="sc">' + (a.score == null ? '—' : Math.round(a.score)) +
-         '</span><div class="hint">' + esc(a.hint) + '</div></div>';
-  });
+  axes.forEach(function(a){ h += axRow(a); });
   h += '</div></div>';
   // **刻度的含义必须写清楚。** 雷达图天然暗示"越靠外越好",
   // 但这里的 0~100 是"在平台已有素材里的位置",不是水平评分。
   h += '<div class="thin" style="margin-top:12px">' +
-       '0~100 是你的数值在平台已有 165 段素材里的位置,' +
+       '0~100 是你的数值在平台已有 181 段素材里的位置,' +
        '<b>不是水平评分</b> —— 不同机位、不同练法本来就落在不同区间。' +
        '看形状(哪边鼓哪边瘪)比看分数有用。' +
        (prev ? '虚线是上一周。' : '') + '</div></div>';
 
   // ---- 提醒(代码算的,不经过模型) ----
+  h += techSection(d);
+
   if (d.caveats && d.caveats.length){
     h += '<div class="card cav"><h2>看这些数字时请注意</h2><ul>';
     d.caveats.forEach(function(c){ h += '<li>' + esc(c) + '</li>'; });

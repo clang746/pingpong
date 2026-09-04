@@ -227,11 +227,23 @@ def process_one(con, v, device="cpu", hand="right"):
         try:
             if v["uploader_id"]:
                 import growth_metrics as GM
-                gm = GM.video_metrics(out_dir)
+                # 人工标注优先:标注台里标过的拍是真值,模型只补没标过的。
+                # (刚上传的视频通常一条都没有,那就全靠模型 —— 也没关系,
+                #  模型没把握的拍不会进统计,见 stroke_technique。)
+                human = [(r["t_sec"], r["technique"]) for r in con.execute(
+                    "SELECT t_sec, technique FROM labels"
+                    " WHERE video_id=? AND deleted_at IS NULL", (v["id"],))]
+                rep = GM.video_report(out_dir, human=human,
+                                      view=v["view_hint"] or None)
                 wk = GM.week_key(v["uploaded_at"])
-                if gm and wk:
-                    D.save_growth(con, v["id"], v["uploader_id"], wk, gm)
+                if rep and wk:
+                    D.save_growth(con, v["id"], v["uploader_id"], wk,
+                                  rep["metrics"])
+                    n_t = D.save_growth_tech(con, v["id"], v["uploader_id"], wk,
+                                             rep["techniques"])
                     summary["成长记录"] = wk
+                    if n_t:
+                        summary["分技术"] = "%d 个技术" % n_t
         except Exception as e:
             # 成长记录是附加功能,算不出来不该影响视频本身的处理
             D.add_check(con, v["id"], "成长记录", True, f"未产出,放行:{e}")

@@ -171,6 +171,36 @@ CREATE TABLE IF NOT EXISTS growth_metrics (
 );
 CREATE INDEX IF NOT EXISTS idx_growth_user ON growth_metrics(uploader_id, week);
 
+-- 分技术的动作评价。一个视频里练了几种技术就有几行。
+--
+-- **为什么不塞进 growth_metrics 一行里**:一个视频的技术数是不定的,
+-- 塞进去就要拿 JSON 存,那样没法按技术查"这个用户的正手弧圈这几周怎么样"。
+--
+-- source/conf_mean 必须存:同一张卡片可能来自人工标注(真值)也可能来自
+-- 模型推断(跨视频准确率 69%),界面上要说清楚是哪种,不能混着展示。
+CREATE TABLE IF NOT EXISTS growth_technique (
+    video_id        INTEGER NOT NULL REFERENCES videos(id),
+    technique       TEXT NOT NULL,        -- 分类表里的英文代号
+    uploader_id     INTEGER REFERENCES users(id),
+    week            TEXT NOT NULL,
+    source          TEXT,                 -- human / classifier / mixed
+    conf_mean       REAL,                 -- 人工恒 1.0;模型是平均置信度
+    n_strokes       INTEGER,              -- 这个技术进了统计的拍数
+    wrist_speed_med REAL,
+    elbow_rom       REAL,
+    recover_s       REAL,
+    contact_spread  REAL,
+    repeat_sim      REAL,
+    rhythm_cv       REAL,
+    form_sd         REAL,                 -- 触球肘角段内离散度(不受机位影响)
+    form_dev        REAL,                 -- 和基准的偏差,**要机位才有**
+    form_tol        REAL,
+    form_note       TEXT,                 -- 判不了的原因,照实显示给用户
+    computed_at     TEXT,
+    PRIMARY KEY (video_id, technique)
+);
+CREATE INDEX IF NOT EXISTS idx_gtech_user ON growth_technique(uploader_id, week);
+
 CREATE INDEX IF NOT EXISTS idx_labels_video ON labels(video_id);
 CREATE INDEX IF NOT EXISTS idx_videos_status ON videos(status);
 CREATE INDEX IF NOT EXISTS idx_videos_session ON videos(session_key);
@@ -188,6 +218,7 @@ def connect():
     _ensure_label_status(con)
     _ensure_label_batch(con)
     _ensure_quality_note(con)
+    _ensure_growth_technique(con)
     return con
 
 
@@ -639,6 +670,66 @@ def growth_rows(con, uploader_id):
         " JOIN videos v ON v.id = g.video_id"
         " WHERE g.uploader_id = ? ORDER BY g.week, v.uploaded_at",
         (uploader_id,)).fetchall()
+
+TECH_COLS = ("wrist_speed_med", "elbow_rom", "recover_s",
+             "contact_spread", "repeat_sim", "rhythm_cv")
+
+
+def save_growth_tech(con, video_id, uploader_id, week, techs):
+    """存一个视频的分技术评价。techs 是 growth_metrics.by_technique 的返回。
+
+    **先删后插**:重算时这个视频的技术构成可能变了(模型换代、有人补了
+    人工标注),留着旧行会让"这个用户练过哪些技术"里混进已经不成立的条目。
+    """
+    import time
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    with con:
+        con.execute("DELETE FROM growth_technique WHERE video_id=?", (video_id,))
+        for slug, d in (techs or {}).items():
+            f = d.get("_form") or {}
+            con.execute(
+                "INSERT INTO growth_technique"
+                " (video_id, technique, uploader_id, week, source, conf_mean,"
+                "  n_strokes, wrist_speed_med, elbow_rom, recover_s,"
+                "  contact_spread, repeat_sim, rhythm_cv, form_sd, form_dev,"
+                "  form_tol, form_note, computed_at)"
+                " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (video_id, slug, uploader_id, week, d.get("_source"),
+                 d.get("_conf"), d.get("_n"),
+                 *[d.get(k) for k in TECH_COLS],
+                 d.get("_form_sd"), f.get("dev"), f.get("tol"),
+                 f.get("reason"), now))
+    return len(techs or {})
+
+
+def growth_tech_rows(con, uploader_id):
+    """某个用户的全部分技术行,按周排序。→ [sqlite3.Row]"""
+    return con.execute(
+        "SELECT t.*, v.uploaded_at FROM growth_technique t"
+        " JOIN videos v ON v.id = t.video_id"
+        " WHERE t.uploader_id = ? ORDER BY t.week, v.uploaded_at",
+        (uploader_id,)).fetchall()
+
+
+def _ensure_growth_technique(con):
+    """老库没有这张表 —— SCHEMA 只在 init() 跑,已经建好的库不会补。
+
+    这个项目已经因为"新表只加进 SCHEMA、没写迁移"栽过:代码里查得好好的,
+    到了用户那台机器上直接 no such table。凡是新表都要在这里补一句。
+    """
+    con.execute("""CREATE TABLE IF NOT EXISTS growth_technique (
+        video_id INTEGER NOT NULL REFERENCES videos(id),
+        technique TEXT NOT NULL,
+        uploader_id INTEGER REFERENCES users(id),
+        week TEXT NOT NULL,
+        source TEXT, conf_mean REAL, n_strokes INTEGER,
+        wrist_speed_med REAL, elbow_rom REAL, recover_s REAL,
+        contact_spread REAL, repeat_sim REAL, rhythm_cv REAL,
+        form_sd REAL, form_dev REAL, form_tol REAL, form_note TEXT,
+        computed_at TEXT,
+        PRIMARY KEY (video_id, technique))""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_gtech_user"
+                " ON growth_technique(uploader_id, week)")
 
 
 def _ensure_soft_delete(con):

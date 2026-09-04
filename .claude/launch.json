@@ -30,6 +30,18 @@
         "8502"
       ],
       "port": 8502
+    },
+    {
+      "name": "api",
+      "runtimeExecutable": "C:\\Users\\23108\\Miniconda3\\envs\\Pose2Sim\\python.exe",
+      "runtimeArgs": [
+        "E:\\乒乓球动作识别\\backend\\server.py"
+      ],
+      "port": 8621,
+      "env": {
+        "PINGPONG_PORT": "8621",
+        "PINGPONG_HOST": "127.0.0.1"
+      }
     }
   ]
 }

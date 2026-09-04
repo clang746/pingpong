@@ -201,22 +201,48 @@ def api_growth(x_token: str = Header(default="")):
                                     "..", "analysis"))
     import growth_metrics as G
     import llm_summary as L
+    import stroke_technique as ST
     con = _con()
     rows = [dict(r) for r in D.growth_rows(con, u["id"])]
+    trows = [dict(r) for r in D.growth_tech_rows(con, u["id"])]
+
+    # 每个视频的技术构成 —— **周聚合必须拿到它**。
+    # 正手弧圈的腕速本来就高于反手搓球,用户这周多拍了几段搓球,
+    # 平均腕速就掉了 —— 那不是退步,是内容变了。构成变了就不报"水平变化"。
+    # (以前这里硬写 {},所以那条防线一直是空转的。)
+    comp = {}
+    for t in trows:
+        comp.setdefault(t["video_id"], {})[t["technique"]] = t["n_strokes"]
     weeks = G.weekly_aggregate(
-        [{"week": r["week"], "metrics": r, "techs": {}} for r in rows])
+        [{"week": r["week"], "metrics": r,
+          "techs": comp.get(r["video_id"], {})} for r in rows])
+
+    techs = G.technique_summary(trows)
+    # 分技术只覆盖了多少拍。**这个比例要显示出来** —— 模型只在有把握时才
+    # 表态,实测新素材上只有 5.5% 的拍够格,卡片上那几个数字背后可能只是
+    # 一小撮拍。不说清楚的话用户会以为那是他全部的训练。
+    n_all = sum(int(r.get("n_swings") or 0) for r in rows)
+    n_tech = sum(t["n_strokes"] for t in techs)
+
     # **总结和数据分开返回**,前端也要分开显示:
     # 数据是测出来的,总结是生成的。混在一起用户会把幻觉当诊断。
-    summary, note = L.summarize(u["username"], weeks) if weeks else (None, "还没有数据")
+    summary, note = (L.summarize(u["username"], weeks, techs) if weeks
+                     else (None, "还没有数据"))
     return {"weeks": weeks, "n_videos": len(rows),
             "metric_names": {k: v[0] for k, v in G.METRIC_CN.items()},
             "metric_units": {k: v[1] for k, v in G.METRIC_CN.items()},
             # **提醒由代码算,不经过模型。** 模型漏说过"样本少"(n=1 那次
             # 一个字没提),而这正是最不能漏的一句。前端照原样显示。
-            "caveats": L.caveats(weeks) if weeks else [],
+            "caveats": (L.caveats(weeks, techs, n_tech, n_all)
+                        if weeks else []),
             # 雷达图的五个轴,每周一份。分数是"在平台已有素材里的位置",
             # **不是水平评分** —— 前端必须照这个说法写。
             "radar": {w: G.radar(b) for w, b in weeks.items()},
+            # 分技术的卡片。可能是空的:模型没把握、又没人工标注时,
+            # 界面要照实说"还认不出技术种类",不要显示一张空卡。
+            "techniques": techs,
+            "tech_cover": {"n_strokes": n_tech, "n_all": n_all,
+                           "model": ST.model_info()},
             "summary": summary, "summary_note": note}
 
 
