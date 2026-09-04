@@ -50,7 +50,10 @@ KEYWORDS = [
     (r"forehand\s+(block|counter)", "正手推挡"),
     # **pivot 必须排在笼统的 forehand 前面。** 同侧只取最先匹配的一条,
     # 放在后面的话 "Pivot Forehand" 会被 forehand 先占掉,得出"正手攻球"。
-    (r"pivot|footwork.*forehand", "侧身正手攻"),
+    # 只认 pivot。**去掉了 footwork** —— "Forehand Footwork Drill" 既可能是
+    # 侧身,也可能是正手移动中击球,证据不足。宁可猜不出,不要猜错:
+    # 这个提示会影响标注者先看哪个视频,猜错就是把人力导向错误的方向。
+    (r"pivot", "侧身正手攻"),
     (r"forehand", "正手攻球"),
     (r"serve|service", "平击发球"),
     (r"pendulum|side\s*spin", "侧下旋"),
@@ -163,6 +166,30 @@ def rank_videos(con, rows):
                 best, why = sc, "%s:%s" % (tech, w["why"])
         out.append((r, best, why))
     out.sort(key=lambda x: -x[1])
+    return out
+
+
+def video_hints(con, video_rows):
+    """给一批视频算"标题提示 + 缺口分数"。→ {video_id: {...}}
+
+    **这是给 UI 用的唯一入口。** 界面那边只要调它,不用关心匹配细节。
+
+    返回每个视频:
+        title    标题(可能为 None)
+        guess    ["正手前冲弧圈", ...] 标题猜的技术,可能为空
+        score    缺口分数,越大越该先标(0 = 猜不出或不缺)
+        why      为什么该先标,给人看的一句话
+
+    **score 只来自缺口,不代表视频质量。** 素材好不好由剪辑判据管。
+    """
+    ranked = rank_videos(con, video_rows)
+    out = {}
+    for r, sc, why in ranked:
+        out[r["id"]] = {
+            "title": r["title"] if "title" in r.keys() else None,
+            "guess": guess(r["title"] if "title" in r.keys() else None),
+            "score": sc, "why": why,
+        }
     return out
 
 
