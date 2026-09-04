@@ -195,11 +195,21 @@ def video_hints(con, video_rows):
                 qn[x["id"]] = x["quality_note"]
     out = {}
     for r, sc, why in ranked:
+        q = qn.get(r["id"], "")
+        # **有质量警告的一律不进推荐前列。**
+        # 实测撞上过:"The Stool Trick" 同时拿到最高缺口分(正手高吊弧圈一条都没有)
+        # 和质量警告(整片一次都没检到球在飞) —— 等于把最可疑的素材推到第一位,
+        # 给标注者的是自相矛盾的指引。
+        # 不直接清零:万一是误判(门槛附近那档准确率只有 50%),
+        # 清零会让它彻底沉底再也没人看。降到"排在所有干净素材之后"即可。
+        if q and sc > 0:
+            why = why + "(但有质量警告,已降序)"
+            sc = 1
         out[r["id"]] = {
             "title": r["title"] if "title" in r.keys() else None,
             "guess": guess(r["title"] if "title" in r.keys() else None),
             "score": sc, "why": why,
-            "quality": qn.get(r["id"], ""),
+            "quality": q,
         }
     return out
 

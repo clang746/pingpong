@@ -211,6 +211,9 @@ def api_growth(x_token: str = Header(default="")):
     return {"weeks": weeks, "n_videos": len(rows),
             "metric_names": {k: v[0] for k, v in G.METRIC_CN.items()},
             "metric_units": {k: v[1] for k, v in G.METRIC_CN.items()},
+            # **提醒由代码算,不经过模型。** 模型漏说过"样本少"(n=1 那次
+            # 一个字没提),而这正是最不能漏的一句。前端照原样显示。
+            "caveats": L.caveats(weeks) if weeks else [],
             "summary": summary, "summary_note": note}
 
 
