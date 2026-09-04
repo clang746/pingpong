@@ -324,7 +324,11 @@ function fillList(){
   renderList(todo, done_);
 }
 
-function renderList(todo, done){
+// **prog 必须定义在顶层。** 它一度被嵌进 renderList 内部(插入位置放错了),
+// 而 bumpLabeled 在外面调它 —— 作用域外必然 ReferenceError。
+// 后果很隐蔽:标注**已经存进库了**(报错发生在接口返回之后),
+// 但顶部进度不刷新、列表不更新,用户以为没存上,可能重复点。
+// 单条保存、批量标注、删除标注三处都调 bumpLabeled,全中招。
 function prog(v){
   // 标注进度文案。**标注数超过检出数时不能显示百分比** ——
   // 那不是"标了 540%",是自动挥拍检测漏了拍。如实说明,
@@ -336,6 +340,8 @@ function prog(v){
          Math.round(100 * v.labeled / v.strokes) + '%)';
 }
 
+
+function renderList(todo, done){
   var box = q('vlist');
   q('pk-todo').classList.toggle('on', VMODE === 'todo');
   q('pk-done').classList.toggle('on', VMODE === 'done');
