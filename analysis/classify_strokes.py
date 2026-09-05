@@ -44,6 +44,24 @@ MODEL = os.path.join(os.path.dirname(os.path.abspath(__file__)),
 RA = P.under("reference_analysis")
 MIN_BASELINE_N = 3      # 少于这么多样本谈不上"分布",不给基准
 MAX_BASELINE_STD = 25.0  # σ 超过这个数说明该视角几何失真,基准不可用
+# **基准至少要来自这么多个不同视频。**
+#
+# 只查拍数挡不住"一个人的习惯":实测 (反手快攻, 正侧面) 有 29 拍、σ 只有
+# 6.7 度,轻松过 3 拍的门槛 —— 但那 29 拍**全部来自同一个视频**。
+# σ 小恰恰是因为同一个人、同一台摄像机,不是因为这个技术本来就稳定。
+# 拿它当"标准动作"去判别人,量到的是那个人的习惯加那台机器的角度。
+#
+# 这不是理论担心。2026-09-05 实测,按 (技术, 机位) 分组之后:
+#     视频**内** σ 中位 12.8 度
+#     同机位类**跨视频** σ 中位 37.7 度      <- 2.9 倍
+# 想检出的技术偏差量级只有 15 度左右,而单视频基准把 38 度的机位差异
+# 全当成了"标准"。
+#
+# 和"单样本基准不给"是同一条道理的延伸:那条挡的是 n=1 拍,
+# 这条挡的是 n=1 个视频。老的 _technique_stats.csv(按文件夹归类算的)
+# 没有"视频数"这一列,来源不明,一律不收 —— 项目已有定论:标一句
+# "仅供参考"拦不住下游把它当结论用,所以直接不给。
+MIN_BASELINE_VIDEOS = 2
 
 # 技术 → 借哪个技术目录的基准(某技术自己的基准还没建起来时)。
 #
@@ -86,9 +104,23 @@ def load_baseline(tech, view=None):
         except ValueError:
             return 99.0
 
+    def _nv(r):
+        """这条基准来自几个不同视频。→ 整数(拿不到算 0)
+
+        老的 _technique_stats.csv 没有这一列,拿不到就是 0,会被下面挡掉 ——
+        **这是有意的**:来源不明的基准和单视频基准一样不能用来判别人。
+        """
+        try:
+            return int(float(r.get("视频数") or 0))
+        except (TypeError, ValueError):
+            return 0
+
     # 单样本基准没有离散度,拿它判"偏差多少度"是无中生有 —— 一律不给。
     # (backhand_drive 曾只有 N=1/σ=0 的基准,若放行会让守卫全部失效。)
-    rows = [r for r in rows if _n(r) >= MIN_BASELINE_N and _std(r) > 0]
+    # 三道门槛缺一不可:够多拍、有离散度、**来自够多视频**。
+    # 第三道是 2026-09-05 补的,见 MIN_BASELINE_VIDEOS 的说明。
+    rows = [r for r in rows if _n(r) >= MIN_BASELINE_N and _std(r) > 0
+            and _nv(r) >= MIN_BASELINE_VIDEOS]
     if not rows:
         return None
     if view:
@@ -100,7 +132,7 @@ def load_baseline(tech, view=None):
             if _std(r) > MAX_BASELINE_STD:
                 return None
             return (float(r["触球肘角均值"]), _std(r), _n(r),
-                    f"{view}({r['_src']})")
+                    f"{view}({r['_src']},{_nv(r)}个视频)")
         return None
     # 未指定视角时能不能自动挑一个?
     # 只有当各视角的基准值本来就差不多时才行。反手推挡实测:
@@ -120,7 +152,7 @@ def load_baseline(tech, view=None):
         return None
     r = min(usable, key=_std)
     return (float(r["触球肘角均值"]), _std(r), _n(r),
-            f"{r['视角']}({r['_src']},自动选σ最小可用视角)")
+            f"{r['视角']}({r['_src']},{_nv(r)}个视频,自动选σ最小可用视角)")
 
 
 def effective_tol(std, base_tol=15.0, k=1.5):
