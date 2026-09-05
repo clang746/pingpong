@@ -82,8 +82,17 @@ def detect_candidates(prev, cur, nxt, diff_thresh=20,
     return out
 
 
-def track_ball(frames_gray, min_tracklet_len=5, min_tracklet_speed=2.5, **det_kw):
-    """轨迹片段(tracklet)竞争式追踪。返回 (N,2) 轨迹数组,丢失帧为 NaN。
+def track_ball_greedy(frames_gray, min_tracklet_len=5, min_tracklet_speed=2.5,
+                      **det_kw):
+    """**旧版**(2026-09-05 起不再是默认)。轨迹片段竞争式追踪,按"路径长度"评分。
+
+    留着是为了 A/B 对比 —— 新版 `track_ball` 用重力筛,想看差多少就跑
+    `python analysis/ball_tracker.py 视频 --compare`。
+
+    **它的失败模式已经拍照存证**:选手的浅色衣服会产生几十个又小又亮的
+    运动斑块,"路径长度"评分分不开衣服和球,实测锁在袖口/帽子上。
+
+    返回 (N,2) 轨迹数组,丢失帧为 NaN。
 
     架构说明(真实视频教训):
     旧版"单假设就近跟踪"先锁上谁就一直跟谁——真实视频里先后锁死在
@@ -172,6 +181,241 @@ def track_ball(frames_gray, min_tracklet_len=5, min_tracklet_speed=2.5, **det_kw
                 track[f] = p
                 occupied[f] = True
     return track
+
+
+# ---------------- 新版:用重力挑轨迹 ----------------
+#
+# ## 为什么换掉旧版
+#
+# 旧版按"路径长度 = x跨度 × 中位速度"给 tracklet 打分。真实视频里这个分数
+# **分不开球和衣服**:选手的浅色卫衣/羽绒服在动的时候会产生二三十个
+# 又小、又圆、又亮的运动斑块,跨度和速度都不比球差。
+#
+# 实测存证(2026-09-05,back__004 第 900~1100 帧):球明明被检出来了
+# (在球台上方,候选里有),而最终选中的点落在选手的袖口和帽子上。
+# 整片重力自检 21 个视频 0 个过关,开口向上只占 52~68%。
+#
+# ## 换成什么
+#
+# **球是这个画面里唯一服从自由落体的东西。** 衣服、手、球拍都由肌肉驱动,
+# 加速度方向随便变;球一旦离拍,图像里的 y(t) 必然是开口向下的抛物线
+# (图像 y 向下,所以二次项系数 > 0),而且二次项系数在**同一段视频里是常数**
+# —— 它只由"每米多少像素"决定,和球速、发球角度、旋转全都无关。
+#
+# 所以判据从"跑得远不远"换成"服不服从重力"。这条几何上就把衣服排除了。
+#
+# ## 两遍
+#
+# 第一遍二次项系数**自由拟合**,只要求它为正、残差小,拿到一堆值取中位数
+# → 这段视频的重力尺度 a_hat。第二遍把系数**锁在 a_hat 附近**再筛一次。
+# 第一遍定尺度、第二遍用尺度,比一上来就假设尺度稳,也不需要任何标注。
+#
+# ## 这会不会让重力自检变成同义反复
+#
+# **会,而且必须说清楚。** 用重力筛完再用"开口向上占比"验收,那个数字
+# 必然接近 100%,它不再是证据。真正还站得住的验收有三条,都在别处:
+#
+#   1. **幅值**:a_hat 是从球的运动**自己估**出来的,9.81×躯干长是从
+#      **人体尺寸**独立预测的。两个来源毫无关系,对得上才说明跟对了。
+#   2. **合成真值**:`--selftest` 里球的轨迹是已知的,直接比位置误差。
+#   3. **人眼看帧**:`--annotate` 出图,球在不在圈里一看就知道。
+#
+# 这三条一条都不能省 —— 项目里"自己标定的判据自己验"已经栽过两次。
+
+def _fit_gravity(fr, xs, ys, a_fix=None):
+    """一段点拟合"匀加速下落 + 匀速平移"。→ (a, 残差, 预测函数) 或 None
+
+    fr 是帧号(不是秒),所以 a 的单位是 px/帧²。换算成 px/秒² 要 ×fps²。
+    a_fix 给定时只拟合剩下的一次项和常数项(第二遍用)。
+    """
+    fr = np.asarray(fr, float)
+    t = fr - fr[0]
+    ys = np.asarray(ys, float)
+    xs = np.asarray(xs, float)
+    if len(t) < 3:
+        return None
+    if a_fix is None:
+        cy = np.polyfit(t, ys, 2)
+        a = float(cy[0])
+    else:
+        a = float(a_fix)
+        cy = np.concatenate(([a], np.polyfit(t, ys - a * t * t, 1)))
+    cx = np.polyfit(t, xs, 1)          # x 方向不受重力,一次就够
+    resid = np.hypot(ys - np.polyval(cy, t), xs - np.polyval(cx, t))
+    return a, float(np.sqrt(np.mean(resid ** 2))), (fr[0], cx, cy)
+
+
+def _predict(model, frame):
+    f0, cx, cy = model
+    t = frame - f0
+    return float(np.polyval(cx, t)), float(np.polyval(cy, t))
+
+
+def _gravity_runs(tr, win, tol, a_fix=None, a_band=None, min_a=1e-3):
+    """一条 tracklet 里哪些帧落在"服从重力"的窗口内。
+
+    → (被支持的帧集合, [该窗口拟合出的 a ...])
+
+    **必须逐窗口看,不能整条看。** 一条 tracklet 常常跨过落台或击球,
+    整条拟合必然拟合不住;而窗口只要不跨事件就干净。
+    """
+    fr = np.asarray(tr["frames"], float)
+    pts = np.asarray(tr["pts"], float)
+    good, avals = set(), []
+    for s in range(0, len(fr) - win + 1):
+        sl = slice(s, s + win)
+        if fr[s + win - 1] - fr[s] > win + 3:      # 窗内断得太开,不算
+            continue
+        r = _fit_gravity(fr[sl], pts[sl, 0], pts[sl, 1], a_fix)
+        if r is None:
+            continue
+        a, rms, _ = r
+        if a <= min_a or rms > tol:
+            continue
+        if a_band and not (a_band[0] <= a <= a_band[1]):
+            continue
+        good.update(int(f) for f in fr[sl])
+        avals.append(a)
+    return good, avals
+
+
+def _link_tracklets(cand_per_frame, n, gate_base=45.0, max_miss=3):
+    """把逐帧候选按时间就近链成 tracklet。
+
+    和旧版的唯一区别:**一个候选可以被两条 tracklet 同时认领**。
+    旧版是独占的,谁先匹配上谁拿走 —— 结果是衣服上的 tracklet 先起步,
+    把球那一帧的候选抢走,球的链就断了。让它们并存,后面用重力去分。
+    """
+    tracklets, active = [], []
+    for i in range(n):
+        cands = [np.array(c[:2], float) for c in cand_per_frame[i]]
+        claims = [0] * len(cands)
+        for tr in active:
+            pred = tr["pts"][-1] + tr["vel"] * max(1, i - tr["frames"][-1])
+            gate = max(gate_base, 3.0 * float(np.linalg.norm(tr["vel"])) + 15.0)
+            best_j, best_d = -1, gate
+            for j, p in enumerate(cands):
+                if claims[j] >= 2:          # 最多两条链共用,免得指数爆炸
+                    continue
+                d = float(np.linalg.norm(p - pred))
+                if d < best_d:
+                    best_j, best_d = j, d
+            if best_j >= 0:
+                p = cands[best_j]
+                claims[best_j] += 1
+                step = max(1, i - tr["frames"][-1])
+                tr["vel"] = 0.5 * tr["vel"] + 0.5 * (p - tr["pts"][-1]) / step
+                tr["frames"].append(i)
+                tr["pts"].append(p)
+                tr["miss"] = 0
+            else:
+                tr["miss"] += 1
+        still = []
+        for tr in active:
+            (tracklets if tr["miss"] > max_miss else still).append(tr)
+        active = still
+        for j, p in enumerate(cands):
+            if claims[j] == 0:
+                active.append({"frames": [i], "pts": [p],
+                               "vel": np.zeros(2), "miss": 0})
+    return tracklets + active
+
+
+def track_ball(frames_gray, win=7, min_run=5, tol=None, **det_kw):
+    """按重力挑出球的轨迹。返回 (N,2),丢失帧为 NaN。
+
+    参数只有一个需要解释:`win` 是判重力用的滑窗帧数。7 帧 @30fps ≈ 0.23 秒,
+    比"两次事件之间"(击球到落台约 0.3~0.5 秒)短,所以窗内一般不跨事件。
+    调大更严更准、检出更少;调小会开始把手的摆动认成抛物线。
+    """
+    track, _ = track_ball_segments(frames_gray, win, min_run, tol, **det_kw)
+    return track
+
+
+def track_ball_segments(frames_gray, win=7, min_run=5, tol=None, **det_kw):
+    """→ (轨迹 (N,2), 飞行段列表)
+
+    飞行段是给**落点检测**用的:每段是一次不含事件的自由飞行,
+    带着拟合好的抛物线模型,落台就发生在相邻两段之间。
+    每段 {'frames': [...], 'a': 二次项(px/帧²), 'rms': 残差, 'model': (f0,cx,cy)}
+    """
+    n = len(frames_gray)
+    if n < win + 4:
+        return np.full((n, 2), np.nan), []
+    h, w = frames_gray[0].shape[:2]
+    if tol is None:
+        # 质心噪声约 2~3px,再按画面对角线给一点余量(高分辨率下球更大更抖)
+        tol = 3.0 + 0.0035 * float(np.hypot(w, h))
+
+    cand_per_frame = [[] for _ in range(n)]
+    for i in range(2, n - 2):
+        cand_per_frame[i] = detect_candidates(frames_gray[i - 2], frames_gray[i],
+                                              frames_gray[i + 2], **det_kw)
+    tracklets = [t for t in _link_tracklets(cand_per_frame, n)
+                 if len(t["frames"]) >= win]
+
+    # 第一遍:自由拟合,估这段视频的重力尺度
+    all_a = []
+    for tr in tracklets:
+        all_a += _gravity_runs(tr, win, tol)[1]
+    if len(all_a) < 5:
+        return np.full((n, 2), np.nan), []
+    a_hat = float(np.median(all_a))
+    band = (a_hat * 0.45, a_hat * 2.2)      # 放宽两倍:球台远近本来就差一截
+
+    # 第二遍:系数锁在尺度附近再筛一次,然后按"被重力支持的帧数"贪心占位
+    scored = []
+    for tr in tracklets:
+        good, _ = _gravity_runs(tr, win, tol, a_band=band)
+        if len(good) >= min_run:
+            scored.append((len(good), tr, good))
+    scored.sort(key=lambda x: -x[0])
+
+    track = np.full((n, 2), np.nan)
+    for _, tr, good in scored:
+        for f, p in zip(tr["frames"], tr["pts"]):
+            if f in good and np.isnan(track[f, 0]):
+                track[f] = p
+
+    # 切成飞行段。**不能只按"检出有没有断"来切。**
+    #
+    # 第一版就是那么做的,合成视频立刻打脸:球 98% 的帧都检得到,整段
+    # 一个缺口都没有,于是 125 帧被当成**一段**飞行,残差 109 像素 ——
+    # 而这 125 帧里明明有一次击打和一次落台。
+    #
+    # 飞行段的定义是"中间没有事件",判据只能是**抛物线还拟不拟得住**:
+    # 从一帧开始往后贪心地加,加到残差超标就收口,下一段从收口处重新起步。
+    # 落台就发生在两段的接缝上 —— 这正是 ball_landing 要找的东西。
+    runs, cur = [], []
+    for i in range(n):
+        if not np.isnan(track[i, 0]):
+            if cur and i - cur[-1] > 2:
+                runs.append(cur)
+                cur = []
+            cur.append(i)
+    if cur:
+        runs.append(cur)
+
+    out = []
+    for run in runs:
+        fr = np.array(run)
+        i = 0
+        while i < len(fr) - min_run + 1:
+            best = None
+            j = i + min_run
+            while j <= len(fr):
+                r = _fit_gravity(fr[i:j], track[fr[i:j], 0], track[fr[i:j], 1])
+                if r is None or r[1] > tol:
+                    break
+                best, j = (j, r), j + 1
+            if best is None:
+                i += 1
+                continue
+            j, (a, rms, model) = best
+            out.append({"frames": [int(f) for f in fr[i:j]], "a": a,
+                        "rms": rms, "model": model})
+            i = j          # 下一段从接缝处起步,落台点就在这个接缝上
+    return track, out
 
 
 def detect_events(track, fps, smooth_win=5, min_speed=None, debounce_s=0.30):
@@ -334,11 +578,16 @@ def selftest():
     print(f"[{'通过' if ok else '失败'}] 4. 弹跳事件: 真值 f{bounce_f}, 检出 {bounces} (要求±4)")
 
     print("-" * 62)
-    print("全部通过 ✅" if fails == 0 else f"{fails} 项失败 ❌")
+    print("全部通过" if fails == 0 else "%d 项失败" % fails)
     return fails
 
 
 def main():
+    # 控制台默认 GBK,输出里有中文/符号会直接抛 UnicodeEncodeError
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:
+        pass
     ap = argparse.ArgumentParser(description="乒乓球检测追踪")
     ap.add_argument("video", nargs="?")
     ap.add_argument("--selftest", action="store_true")
