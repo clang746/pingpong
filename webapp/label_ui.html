@@ -176,7 +176,7 @@
              style="vertical-align:-2px"> 显示骨架叠加</label>
       <span id="skelstat" style="margin-left:10px"></span>
     </div>
-    <div class="tl" id="tl" title="灰=系统检测到的挥拍(仅提示,可无视); 绿/红=你标的; 黄=当前位置"></div>
+    <div class="tl" id="tl" title="灰=系统检测到的挥拍(仅提示,可无视); 绿/红=你标的; 黄=当前位置。点空白处可以把时间定到那里,再标"></div>
     <div id="nodeinfo"></div>
     <div id="batchbar">
       拖动绿框两端选一段 —— 这段里系统检出 <b id="bcount">0</b> 拍
@@ -1091,6 +1091,36 @@ V.addEventListener('playing', startSkelLoop);
 V.addEventListener('pause', stopSkelLoop);
 V.addEventListener('ended', stopSkelLoop);
 V.addEventListener('seeked', function(){ drawSkel(); });
+
+
+// 点时间轴的**空白处** = 把时间定到那里,黄色光柱跟过去,然后就能直接标它。
+//
+// 以前只有灰柱(系统检出)和绿柱(已标)能点,空白处点了没反应 ——
+// 而 .tl 的样式写着 cursor:pointer,等于界面承诺能点、点了却没动静。
+// 系统漏检的拍(漏检很常见)因此只能靠拖视频进度条一点点找。
+// save() 用的就是 V.currentTime,所以定完时间直接点保存就是标这一拍。
+//
+// **绑一次就够。** render() 换的是 #tl 的 innerHTML,#tl 这个容器本身
+// 不会被替换;柱子上的 onclick 才需要每次 render 重绑,那是另一回事
+// (那个坑项目栽过:innerHTML 一换旧监听器就没了)。
+q('tl').addEventListener('click', function(ev){
+  // 绿框和它两端的把手有自己的拖动行为,别在那上面抢
+  if (ev.target.closest && ev.target.closest('s')) return;
+  var D = V.duration;
+  if (!D || !isFinite(D)) return;
+  var r = this.getBoundingClientRect();
+  var t = Math.max(0, Math.min(D, (ev.clientX - r.left) / r.width * D));
+  V.currentTime = t; V.pause();
+  // 光柱**立刻**跟过去,不等 timeupdate —— 浏览器最慢 250ms 才触发一次,
+  // 那段延迟会让人以为没点中,于是再点一下。
+  var c = q('cursor');
+  if (c) c.style.left = (t / D * 100) + '%';
+  q('nodeinfo').style.display = 'none';
+  Array.prototype.forEach.call(q('tl').querySelectorAll('b'), function(x){
+    x.classList.remove('on');
+  });
+  flash('时间定到 ' + t.toFixed(2) + 's —— 选好技术就能标这一拍', true);
+});
 
 q('btn-batch').onclick = function(){ BATCH ? batchStop() : batchStart(); };
 q('btn-batch-ok').onclick = batchApply;
