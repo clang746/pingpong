@@ -503,7 +503,7 @@ def by_technique(rows, angles_csv, fps, human=None, ball_csv=None, view=None):
 # **"越小越好"必须标出来**:节奏变异系数是越小越稳,不翻转的话
 # 雷达图"越靠外越好"的直觉会完全读反。
 RADAR = [
-    ("wrist_speed_med", "发力", False, "挥拍时手的速度"),
+    ("wrist_speed_med", "发力", False, "手挥得多快 —— 力量测不到,这是最接近的代理量"),
     ("hip_speed_med", "用身体", False, "有没有靠腰腿发力,不是只有手在动"),
     ("elbow_rom", "动作幅度", False, "手臂展开的范围"),
     ("rhythm_cv", "节奏稳", True, "每一拍之间的间隔齐不齐"),
@@ -571,7 +571,7 @@ def to_score(key, value):
 # 反过来,还原速度/击球点/重复性分技术看才有意义 ——
 # 搓球和拉球的还原时间本来就不一样,混在一起平均等于两个都没说。
 TECH_AXES = [
-    ("wrist_speed_med", "发力", False, "挥拍时手的速度"),
+    ("wrist_speed_med", "发力", False, "手挥得多快 —— 力量测不到,这是最接近的代理量"),
     ("elbow_rom", "动作幅度", False, "手臂展开的范围"),
     ("recover_s", "还原快", True, "打完多久回到低速,准备下一板"),
     ("contact_spread", "击球点固定", True, "每次触球的位置散不散"),
