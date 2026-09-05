@@ -194,9 +194,8 @@ def bounces_from_segments(segs, max_gap=MAX_GAP, min_seg=MIN_SEG):
         if _vy(B["model"], fb) >= 0:          # 后段不是在上升
             continue
         # 解 yA(t) = yB(t)
-        f0a, cxa, cya = A["model"]
-        f0b, cxb, cyb = B["model"]
-        pa = np.polynomial.polynomial.Polynomial(cya[::-1])   # 以 f0a 为原点
+        f0a, _cxa, cya = A["model"]
+        f0b, _cxb, cyb = B["model"]
         # 统一到绝对帧号:把两条曲线都展开成 f 的多项式
         def to_abs(c, f0):
             a, b, c0 = c
