@@ -245,12 +245,6 @@ def _fit_gravity(fr, xs, ys, a_fix=None):
     return a, float(np.sqrt(np.mean(resid ** 2))), (fr[0], cx, cy)
 
 
-def _predict(model, frame):
-    f0, cx, cy = model
-    t = frame - f0
-    return float(np.polyval(cx, t)), float(np.polyval(cy, t))
-
-
 def _gravity_runs(tr, win, tol, a_fix=None, a_band=None, min_a=1e-3):
     """一条 tracklet 里哪些帧落在"服从重力"的窗口内。
 

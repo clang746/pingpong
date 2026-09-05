@@ -284,7 +284,13 @@ def analyze(video, t0=0.0, t1=None, max_frames=CHUNK * 4, verbose=False):
                 s["frames"] = [f + base for f in s["frames"]]
                 f0, cx, cy = s["model"]
                 s["model"] = (f0 + base, cx, cy)
-            landings += bounces_from_segments(segs)
+            # **去重。** 相邻两块之间故意重叠了 12 帧(免得跨块的落台漏掉),
+            # 于是落在重叠区里的落台会被**两块各报一次**。
+            # 同一次落台重复计一次,分区统计就会偏,所以按帧号去重。
+            for L in bounces_from_segments(segs):
+                if any(abs(L["frame"] - P["frame"]) < 3 for P in landings):
+                    continue
+                landings.append(L)
             keep = buf[-12:]                     # 重叠一点,别把跨块的落台漏掉
             base = base + len(buf) - len(keep)
             buf = keep
