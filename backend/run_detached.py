@@ -60,6 +60,8 @@ JOBS = {
     "auto_harvest": ("auto_harvest.py", ["--rounds", "0", "--device", "cuda"],
                      "cuda"),
     "worker": ("worker.py", ["--watch", "--device", "cuda"], "cuda"),
+    # 落点是纯 CPU(OpenCV),不占 GPU;但整批跑要几十分钟,该脱离会话
+    "landing": ("landing_jobs.py", [], None),
     # 网站后端也该脱离会话 —— 否则关掉终端手机就访问不了平台了
     "server": ("server.py", [], "fastapi"),
 }

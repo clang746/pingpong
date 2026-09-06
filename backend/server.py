@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 "..", "analysis"))
 
 from fastapi import FastAPI, Request, UploadFile, File, Form, Header
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse, Response, FileResponse
 
 import db as D
 
@@ -827,6 +827,237 @@ def api_video(vid: str, request: Request, x_token: str = Header(default=""),
 
 
 # ------------------------------------------------------------ 管理与状态 --
+# ---------------- 球台标定 + 落点 ----------------
+#
+# **为什么要人来点四个角。** 落点组扫了 100 个视频,自动检测报"找到"69 个,
+# 从里面抽 6 个逐帧核对**6 个全错**,其中两个的置信分数还是满分 ——
+# 所以那三个分数不能用来判对错,自动结果只能当"提议"。
+# 平台这边的规矩:**只有人眼确认过的标定(src='human')才拿去算落点。**
+#
+# 标定按**场次**存不按视频存:session_key 的定义就是同一机位,
+# 球台在画面里的位置只取决于机位,标一次管一整批。
+
+def _analysis_path():
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                        "..", "analysis")
+
+
+@app.get("/api/table/sessions")
+def api_table_sessions(x_token: str = Header(default="")):
+    """有哪些场次、标定到哪一步了。→ 按"还没标的排前面"给。"""
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    con = _con()
+    rows = con.execute(
+        "SELECT session_key, COUNT(*) n, MIN(id) ref, SUM(duration) dur"
+        " FROM videos WHERE status='processed' AND session_key IS NOT NULL"
+        " GROUP BY session_key").fetchall()
+    out = []
+    for r in rows:
+        c = D.get_calib(con, r["session_key"])
+        n_land = con.execute(
+            "SELECT COUNT(*) c FROM landings l JOIN videos v ON v.id=l.video_id"
+            " WHERE v.session_key=?", (r["session_key"],)).fetchone()["c"]
+        out.append({"session_key": r["session_key"], "n_videos": r["n"],
+                    "ref_video_id": r["ref"],
+                    "dur": round(float(r["dur"] or 0), 1),
+                    "calib": (None if not c else
+                              {"src": c["src"], "at": c["at"],
+                               "center_score": c["center_score"],
+                               "ref_video_id": c["ref_video_id"]}),
+                    "n_landings": n_land})
+    # 没标的排前面,再按视频多的排 —— 标一次管一整批,先标大的最划算
+    out.sort(key=lambda d: (d["calib"] is not None, -d["n_videos"]))
+    return {"sessions": out}
+
+
+@app.get("/api/table/bg/{vid}")
+def api_table_bg(vid: int, x_token: str = Header(default=""), t: str = ""):
+    """背景帧(中位数合成,人被抹掉)。**标定就在这张图上点。**
+
+    用它而不是随便一帧:一是人挡不住台角,二是它和 ball_landing 内部
+    用的是同一张图、同一套像素坐标,点出来的角不用做任何换算。
+    算一次要读 25 帧,所以缓存到磁盘。
+
+    **必须鉴权**:画面里是真人。和 /video 一样,`<img src>` 发不出自定义头,
+    所以这里也额外接受 ?t= 查询参数里的令牌。
+    """
+    u = _who(x_token) or _who(t)
+    if not u or u["role"] not in ("annotator", "admin"):
+        return _deny()
+    con = _con()
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if not v or not v["stored_path"] or not os.path.exists(v["stored_path"]):
+        return JSONResponse({"error": "视频文件不在"}, status_code=404)
+    # 缓存放数据盘,不放项目目录 —— 数据在 E:\pingpong_data,
+    # 项目目录里不该长出二进制产物
+    cache_dir = os.path.join(os.path.dirname(D.DB_PATH), "table_bg")
+    os.makedirs(cache_dir, exist_ok=True)
+    fp = os.path.join(cache_dir, "%d.jpg" % vid)
+    if not os.path.exists(fp):
+        sys.path.insert(0, _analysis_path())
+        import cv2
+        import table_detect as TD
+        bg = TD.background(v["stored_path"])
+        if bg is None:
+            return JSONResponse({"error": "读不出视频"}, status_code=400)
+        cv2.imwrite(fp, bg)
+    return FileResponse(fp, media_type="image/jpeg")
+
+
+@app.get("/api/table/propose/{vid}")
+def api_table_propose(vid: int, x_token: str = Header(default="")):
+    """自动检测给的**提议**四个角。→ {corners, why}
+
+    **返回里没有置信分数,是故意的。** 落点组实测那三个分数和对错无关
+    (满分的两个照样只框住半张台),给出来只会让人照着分数点"确认"。
+    要判断对不对只能看图 —— 所以前端把提议画在背景帧上让人核对。
+    """
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    con = _con()
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if not v or not v["stored_path"] or not os.path.exists(v["stored_path"]):
+        return JSONResponse({"error": "视频文件不在"}, status_code=404)
+    sys.path.insert(0, _analysis_path())
+    import table_detect as TD
+    try:
+        bg = TD.background(v["stored_path"])
+        res = TD.detect_table(bg) if bg is not None else None
+    except Exception as e:
+        return {"corners": None, "why": "自动检测出错:" + str(e)[:80]}
+    if res is None:
+        return {"corners": None,
+                "why": "自动检测做不了:" + (TD.last_reason() or "没找到球台")}
+    return {"corners": [[float(x), float(y)] for x, y in res["corners"]],
+            "why": ""}
+
+
+@app.post("/api/table/calib")
+async def api_table_calib(req: Request, x_token: str = Header(default="")):
+    """人工确认四个角。**这是落点唯一的入口。**
+
+    朝向(flip)不问人:由中线判据算出来 —— 让人去想"哪条边是 2.74 米"
+    是把几何问题推给用户,他答错了还不知道自己错了。
+    """
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    sk = (b.get("session_key") or "").strip()
+    vid = b.get("video_id")
+    pts = b.get("corners") or []
+    if not sk or not vid or len(pts) != 4:
+        return JSONResponse({"error": "要有场次、参考视频和四个角"},
+                            status_code=400)
+    con = _con()
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if not v or not v["stored_path"] or not os.path.exists(v["stored_path"]):
+        return JSONResponse({"error": "视频文件不在"}, status_code=404)
+    sys.path.insert(0, _analysis_path())
+    import numpy as np
+    import table_detect as TD
+    bg = TD.background(v["stored_path"])
+    if bg is None:
+        return JSONResponse({"error": "读不出视频"}, status_code=400)
+    try:
+        quad = TD._order_quad(np.array([[float(p[0]), float(p[1])] for p in pts],
+                                       float))
+    except Exception:
+        return JSONResponse({"error": "四个角的坐标不对"}, status_code=400)
+    s0 = TD.center_line_score(bg, quad, False)
+    s1 = TD.center_line_score(bg, quad, True)
+    flip = bool(s1 > s0)
+    score = float(max(s0, s1))
+    D.save_calib(con, sk, quad, flip, score, "human", int(vid), u["id"])
+    # 中线得分低 = 四个角很可能点偏了。**照实说,不拦着** ——
+    # 判断权在人(也可能这段视频中线本来就看不清),但要让他知道。
+    warn = ("" if score >= TD.CENTER_MIN else
+            "中线得分只有 %.2f(低于 %.2f)—— 四个角可能点偏了,"
+            "先看一眼落点图对不对得上再用。" % (score, TD.CENTER_MIN))
+    return {"ok": True, "flip": flip, "center_score": round(score, 3),
+            "warn": warn}
+
+
+@app.post("/api/table/calib_clear")
+async def api_table_calib_clear(req: Request, x_token: str = Header(default="")):
+    """删掉一个场次的标定,重新标。点错了要能重来 —— 不能重来的话人不敢点。"""
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    sk = (b.get("session_key") or "").strip()
+    if not sk:
+        return JSONResponse({"error": "要有场次"}, status_code=400)
+    D.clear_calib(_con(), sk)
+    return {"ok": True}
+
+
+@app.get("/api/table/landings/{session_key}")
+def api_table_landings(session_key: str, x_token: str = Header(default="")):
+    """这个场次算出来的落点 + **覆盖率**。
+
+    覆盖率必须一起给:实测一段 33 拍的对练只解出 7 个落点(21%),
+    而且只有近端那次落台被检出来。不说清楚的话,用户会把这 7 个点
+    当成"我这一段所有的落点",据此得出的"我总往中路打"是假的。
+    """
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    con = _con()
+    vids = con.execute(
+        "SELECT id, orig_name, n_strokes FROM videos"
+        " WHERE session_key=? AND status='processed' ORDER BY id",
+        (session_key,)).fetchall()
+    pts, n_str, per = [], 0, []
+    for v in vids:
+        rows = [dict(r) for r in D.landings_of(con, v["id"])]
+        n_str += int(v["n_strokes"] or 0)
+        per.append({"video_id": v["id"], "name": v["orig_name"],
+                    "n_landings": len(rows), "n_strokes": v["n_strokes"]})
+        for r in rows:
+            pts.append({"video_id": v["id"], "t": r["t_sec"], "x": r["x_m"],
+                        "y": r["y_m"], "half": r["half"], "zone": r["zone"]})
+    sys.path.insert(0, _analysis_path())
+    import table_detect as TD
+    return {"landings": pts, "per_video": per, "n_strokes": n_str,
+            "table": {"L": TD.TABLE_L, "W": TD.TABLE_W}}
+
+
+@app.post("/api/table/compute")
+async def api_table_compute(req: Request, x_token: str = Header(default="")):
+    """给这个场次算落点。**脱离会话跑** —— 一个视频约 15 秒,别占着请求。"""
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    sk = (b.get("session_key") or "").strip()
+    if not sk:
+        return JSONResponse({"error": "要有场次"}, status_code=400)
+    c = D.get_calib(_con(), sk)
+    if not c or c["src"] != "human":
+        # 这一层不是多余的:landing_jobs 里也挡了一道,但用户是从这里点的,
+        # 错误要在他点的地方说,不能只写进后台日志。
+        return JSONResponse({"error": "这个场次还没有人工确认过的球台"},
+                            status_code=400)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import run_detached
+    try:
+        run_detached.start("landing", ["--session", sk, "--all"])
+    except Exception as e:
+        return JSONResponse({"error": "启动失败:" + str(e)[:80]},
+                            status_code=500)
+    return {"ok": True, "message": "已在后台开算,一个视频约 15 秒。"
+                                   "算完刷新这一页就能看到。"}
+
+@app.get("/table", response_class=HTMLResponse)
+def table_page():
+    """球台标定台。落点算不算得出来,全看这一步有没有人确认过。"""
+    with open(os.path.join(_W, "table_ui.html"), encoding="utf-8") as f:
+        return f.read()
+
 @app.get("/api/status")
 def api_status():
     con = _con()

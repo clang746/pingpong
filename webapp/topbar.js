@@ -72,6 +72,7 @@
     '<span class="bfull">乒乓动作分析</span><span class="bshort">首页</span></a>' +
     '<a href="/upload">上传</a><a href="/growth">我的记录</a>' +
     '<a href="/label">标注</a>' +
+    '<a href="/table">球台</a>' +
     '</div><div class="right" id="tbr"></div>';
   ready(function(){ document.body.insertBefore(bar, document.body.firstChild); });
 

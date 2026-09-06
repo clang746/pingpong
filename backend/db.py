@@ -201,6 +201,44 @@ CREATE TABLE IF NOT EXISTS growth_technique (
 );
 CREATE INDEX IF NOT EXISTS idx_gtech_user ON growth_technique(uploader_id, week);
 
+-- 球台标定:**按场次存,不按视频存**。
+--
+-- session_key 的定义就是"同一机位"(同一场次里换人不换机位),
+-- 而球台在画面里的位置只取决于机位 —— 所以标一次管一整批,
+-- 用户不必对着 18 个视频点 72 下。
+--
+-- **只有 src='human' 的标定才拿来算落点。** 自动检测实测靠不住:
+-- 落点组扫了 100 个视频,报"找到"69 个,从里面抽 6 个逐帧核对
+-- **6 个全错**,其中两个的置信分数还是满分。所以自动结果只当"提议",
+-- 必须人眼确认过才落库成 human。
+CREATE TABLE IF NOT EXISTS table_calib (
+    session_key  TEXT PRIMARY KEY,
+    corners      TEXT NOT NULL,     -- json [[x,y],...] 共 4 个,背景帧像素坐标
+    flip         INTEGER DEFAULT 0, -- 长边朝向,由中线判据算,不由人选
+    center_score REAL,              -- 中线得分,太低说明角点可能点偏了
+    src          TEXT,              -- 'human'(人工确认)/ 'auto'(仅提议)
+    ref_video_id INTEGER REFERENCES videos(id),   -- 在哪个视频的背景帧上标的
+    by_user      INTEGER REFERENCES users(id),
+    at           TEXT,
+    note         TEXT
+);
+
+-- 逐个落点。X/Y 是台面坐标(米),原点在球台一角。
+-- 一个视频可能一个落点都没有(轨迹太碎),那就没有行 —— **不要写零行占位**,
+-- 那会让"没测出来"和"落在原点"分不开。
+CREATE TABLE IF NOT EXISTS landings (
+    video_id    INTEGER NOT NULL REFERENCES videos(id),
+    frame       INTEGER NOT NULL,
+    t_sec       REAL,
+    x_m         REAL,
+    y_m         REAL,
+    half        TEXT,               -- 近端半区 / 远端半区
+    zone        TEXT,               -- 九宫格里的哪一格
+    computed_at TEXT,
+    PRIMARY KEY (video_id, frame)
+);
+CREATE INDEX IF NOT EXISTS idx_landing_video ON landings(video_id);
+
 CREATE INDEX IF NOT EXISTS idx_labels_video ON labels(video_id);
 CREATE INDEX IF NOT EXISTS idx_videos_status ON videos(status);
 CREATE INDEX IF NOT EXISTS idx_videos_session ON videos(session_key);
@@ -219,6 +257,7 @@ def connect():
     _ensure_label_batch(con)
     _ensure_quality_note(con)
     _ensure_growth_technique(con)
+    _ensure_landing(con)
     return con
 
 
@@ -709,6 +748,88 @@ def growth_tech_rows(con, uploader_id):
         " JOIN videos v ON v.id = t.video_id"
         " WHERE t.uploader_id = ? ORDER BY t.week, v.uploaded_at",
         (uploader_id,)).fetchall()
+
+
+def _ensure_landing(con):
+    """老库没有这两张表 —— SCHEMA 只在 init() 跑,已建好的库不会补。"""
+    con.execute("""CREATE TABLE IF NOT EXISTS table_calib (
+        session_key TEXT PRIMARY KEY, corners TEXT NOT NULL,
+        flip INTEGER DEFAULT 0, center_score REAL, src TEXT,
+        ref_video_id INTEGER, by_user INTEGER, at TEXT, note TEXT)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS landings (
+        video_id INTEGER NOT NULL, frame INTEGER NOT NULL, t_sec REAL,
+        x_m REAL, y_m REAL, half TEXT, zone TEXT, computed_at TEXT,
+        PRIMARY KEY (video_id, frame))""")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_landing_video"
+                " ON landings(video_id)")
+
+
+def save_calib(con, session_key, corners, flip, center_score, src,
+               ref_video_id, by_user, note=""):
+    """存/更新一个场次的球台标定。→ True
+
+    src 只有 'human' 会被 landing 计算采纳,'auto' 仅作提议留档。
+    """
+    import json as _json
+    import time
+    with con:
+        con.execute(
+            "INSERT OR REPLACE INTO table_calib"
+            " (session_key, corners, flip, center_score, src, ref_video_id,"
+            "  by_user, at, note) VALUES (?,?,?,?,?,?,?,?,?)",
+            (session_key, _json.dumps([[float(x), float(y)] for x, y in corners]),
+             1 if flip else 0,
+             None if center_score is None else float(center_score),
+             src, ref_video_id, by_user,
+             time.strftime("%Y-%m-%d %H:%M:%S"), note or ""))
+    return True
+
+
+def get_calib(con, session_key):
+    """→ dict 或 None。corners 已经解析成 [[x,y],...]。"""
+    import json as _json
+    r = con.execute("SELECT * FROM table_calib WHERE session_key=?",
+                    (session_key,)).fetchone()
+    if not r:
+        return None
+    d = dict(r)
+    try:
+        d["corners"] = _json.loads(d["corners"])
+    except Exception:
+        return None
+    return d
+
+
+def clear_calib(con, session_key):
+    """删掉一个场次的标定。点错了要能重来 —— 不能重来的话人不敢点。"""
+    with con:
+        con.execute("DELETE FROM table_calib WHERE session_key=?", (session_key,))
+    return True
+
+
+def save_landings(con, video_id, rows):
+    """存一个视频的全部落点(先删后插)。rows: [{frame,t,X,Y,half,zone}]
+
+    **算不出落点时不要调它写零行。** 没有行 = 没测出来;
+    写一行 (0,0) 会被当成"落在球台角上",而且事后分不出是哪种。
+    """
+    import time
+    now = time.strftime("%Y-%m-%d %H:%M:%S")
+    with con:
+        con.execute("DELETE FROM landings WHERE video_id=?", (video_id,))
+        for L in rows or []:
+            con.execute(
+                "INSERT OR REPLACE INTO landings"
+                " (video_id, frame, t_sec, x_m, y_m, half, zone, computed_at)"
+                " VALUES (?,?,?,?,?,?,?,?)",
+                (video_id, int(L["frame"]), float(L.get("t") or 0),
+                 float(L["X"]), float(L["Y"]), L.get("half"), L.get("zone"), now))
+    return len(rows or [])
+
+
+def landings_of(con, video_id):
+    return con.execute("SELECT * FROM landings WHERE video_id=? ORDER BY frame",
+                       (video_id,)).fetchall()
 
 
 def _ensure_growth_technique(con):
