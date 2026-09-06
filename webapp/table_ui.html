@@ -100,6 +100,8 @@ async function load(){
 }
 
 function pick(i){
+  stopLandings();          // 换场次时把上一场的动画掐掉,不然定时器还在往
+                           // 已经被 innerHTML 换掉的节点上写
   CUR = SS[i]; PTS = []; PROPOSAL = null;
   Array.prototype.forEach.call(document.querySelectorAll('.ss'), function(el){
     el.classList.toggle('on', parseInt(el.getAttribute('data-i'),10) === i);
@@ -164,7 +166,7 @@ function pick(i){
 function landSVG(pts, L, W){
   var pad = 0.12, s = 300 / L;                    // 每米多少像素
   var w = (L + pad * 2) * s, h = (W + pad * 2) * s, o = pad * s;
-  var g = '<svg width="' + Math.round(w) + '" height="' + Math.round(h) +
+  var g = '<svg id="landsvg" width="' + Math.round(w) + '" height="' + Math.round(h) +
           '" viewBox="0 0 ' + w + ' ' + h + '" style="max-width:100%;height:auto">';
   g += '<rect x="' + o + '" y="' + o + '" width="' + (L*s) + '" height="' + (W*s) +
        '" fill="#1b3a6b" stroke="#dfe7f5" stroke-width="2"/>';
@@ -173,11 +175,79 @@ function landSVG(pts, L, W){
        '" y2="' + (o + W*s) + '" stroke="#fff" stroke-width="3"/>';
   g += '<line x1="' + o + '" y1="' + (o + W*s/2) + '" x2="' + (o + L*s) +
        '" y2="' + (o + W*s/2) + '" stroke="#7f9dc9" stroke-width="1"/>';
-  pts.forEach(function(p){
-    g += '<circle cx="' + (o + p.x*s) + '" cy="' + (o + p.y*s) +
-         '" r="6" fill="rgba(255,210,63,.85)" stroke="#8a6a10" stroke-width="1"/>';
+  // 每个落点两个圈:外面那圈是砸下去扩散的波,里面那个是留在台上的印子。
+  // 一开始都是不可见的,由 playLandings() 按真实节奏一个一个放出来。
+  pts.forEach(function(p, i){
+    var cx = o + p.x * s, cy = o + p.y * s;
+    g += '<circle class="lw" data-i="' + i + '" cx="' + cx + '" cy="' + cy +
+         '" r="4" fill="none" stroke="#ffd23f" stroke-width="2" opacity="0"/>';
+    g += '<circle class="ld" data-i="' + i + '" cx="' + cx + '" cy="' + cy +
+         '" r="6" fill="rgba(255,210,63,.85)" stroke="#8a6a10" stroke-width="1"' +
+         ' opacity="0"/>';
   });
   return g + '</svg>';
+}
+
+// 按**真实时间顺序**一个一个砸出来。
+//
+// 用真实间隔而不是等间距:同一回合里连着几板,回合之间隔好几秒 ——
+// 等间距会把这个节奏抹平,看着就只是"点在冒出来"。
+// 但真实间隔直接用又太拖(实测两个回合之间隔 6 秒),所以按比例压缩再封顶。
+//
+// **动画结束后所有点都留在图上**,这张图首先得能看,其次才是好看。
+var LAND_TIMERS = [];
+function stopLandings(){
+  LAND_TIMERS.forEach(function(t){ clearTimeout(t); });
+  LAND_TIMERS = [];
+}
+
+function playLandings(pts){
+  stopLandings();
+  var svg = q('landsvg');
+  if (!svg) return;
+  var dots = svg.querySelectorAll('.ld'), waves = svg.querySelectorAll('.lw');
+  // 有人开了"减少动态效果"(前庭敏感),直接全部显示,不做动画
+  var still = window.matchMedia &&
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still){
+    Array.prototype.forEach.call(dots, function(d){ d.setAttribute('opacity','1'); });
+    return;
+  }
+  Array.prototype.forEach.call(dots, function(d){ d.setAttribute('opacity','0'); });
+  Array.prototype.forEach.call(waves, function(d){ d.setAttribute('opacity','0'); });
+
+  var acc = 260;                       // 开场稍等一下,别一进来就闪
+  for (var i = 0; i < pts.length; i++){
+    (function(i, at){
+      LAND_TIMERS.push(setTimeout(function(){ smack(dots[i], waves[i]); }, at));
+    })(i, acc);
+    if (i + 1 < pts.length){
+      var gap = Math.max(0, (pts[i+1].t || 0) - (pts[i].t || 0));
+      acc += Math.min(900, Math.max(140, gap * 350));   // 压缩到 0.35 倍并封顶
+    }
+  }
+}
+
+// 一次"砸"。用 rAF 自己算,不靠 CSS 动画 —— SVG 的 transform-origin
+// 各浏览器行为不一致,直接写 r 和 opacity 最稳。
+function smack(dot, wave){
+  if (!dot) return;
+  var t0 = 0, DUR = 420;
+  function step(ts){
+    if (!t0) t0 = ts;
+    var k = Math.min(1, (ts - t0) / DUR);
+    var e = 1 - Math.pow(1 - k, 3);            // 先快后慢,像砸下去
+    dot.setAttribute('r', (14 - 8 * e).toFixed(2));
+    dot.setAttribute('opacity', Math.min(1, k * 2.4).toFixed(2));
+    if (wave){
+      wave.setAttribute('r', (4 + 24 * e).toFixed(2));
+      wave.setAttribute('opacity', (0.85 * (1 - e)).toFixed(2));
+    }
+    if (k < 1) requestAnimationFrame(step);
+    else { dot.setAttribute('r', 6); dot.setAttribute('opacity', 1);
+           if (wave) wave.setAttribute('opacity', 0); }
+  }
+  requestAnimationFrame(step);
 }
 
 async function loadLandings(){
@@ -192,18 +262,28 @@ async function loadLandings(){
     q('landbox').innerHTML = h;
     return;
   }
+  // **按时间排序再放。** 后端是按 (video_id, frame) 出的,多个视频混在一起时
+  // 顺序不一定是时间序;不排的话"一个一个砸出来"就砸乱了。
+  pts = pts.slice().sort(function(a, b){
+    return (a.video_id - b.video_id) || ((a.t || 0) - (b.t || 0));
+  });
   h += landSVG(pts, d.table.L, d.table.W);
-  // **覆盖率必须显示。** 实测 33 拍只解出 7 个落点,只有近端那次落台被检出来;
+  h += '<div class="row" style="margin-top:6px">' +
+       '<button class="btn ghost" id="replay">重播</button></div>';
+  // **覆盖率必须显示。** 实测 69 拍只解出 7 个落点,只有近端那次落台被检出来;
   // 不说清楚,用户会把这几个点当成"我这一段所有的落点"。
   var cov = d.n_strokes ? Math.round(100 * pts.length / d.n_strokes) : null;
   h += '<div class="thin" style="margin-top:8px">' +
        '这个场次解出 <b>' + pts.length + '</b> 个落点' +
        (cov !== null ? ',而系统检出 ' + d.n_strokes + ' 次挥拍 —— 覆盖约 ' +
-        cov + '%' : '') + '。<br>' +
+        cov + '%' : '') + '。落点按<b>真实先后</b>放出来,' +
+       '连着砸的是同一个回合,停顿是回合之间。<br>' +
        '<b>这是抽样不是全量</b>:球被遮挡、飞得太快或离镜头太远时跟不住,' +
        '而且常常只有近端那一次落台被检出来。所以可以看"落在哪一带",' +
        '不能据此算"我有多少球落在某个区"。</div>';
   q('landbox').innerHTML = h;
+  q('replay').onclick = function(){ playLandings(pts); };
+  playLandings(pts);
 }
 
 async function compute(){
