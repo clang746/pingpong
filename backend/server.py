@@ -450,6 +450,9 @@ def api_videos(x_token: str = Header(default="")):
                     "title": (hints.get(r["id"], {}).get("title") or ""),
                     "want": (hints.get(r["id"], {}).get("why") or ""),
                     "score": (hints.get(r["id"], {}).get("score") or 0),
+                    # prio:该标红置顶。门槛在 title_hint.PRIO_MIN,
+                    # **别在前端再判一次分数**,两处的门槛早晚会对不上。
+                    "prio": bool(hints.get(r["id"], {}).get("prio")),
                     "quality": (hints.get(r["id"], {}).get("quality") or "")})
     return out
 

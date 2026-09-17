@@ -99,6 +99,17 @@
  /* 缺口提示(该先标这个)和质量提示(这段可能不是训练素材)。
     整行占满 —— 行内挤不下,而这两条正是决定"点不点开"的信息。 */
  #vlist .it .want{flex-basis:100%;color:#8fe0ab;font-size:12px;margin-top:2px}
+ /* 优先(缺口最大的那几个):**红色 + 置顶**。
+    以前缺口提示是绿色的一行小字,和"已开工"的视频混在一起排,
+    看着像建议而不像优先级,结果人还是顺手点第一个。
+    门槛在后端 title_hint.PRIO_MIN,实测只有 3 个视频会红 ——
+    红的必须足够少,满屏红等于没有优先级。 */
+ #vlist .it.prio{background:#2a1618;border-left:3px solid #e5484d}
+ #vlist .it.prio:hover{background:#341b1e}
+ #vlist .it.prio.cur{background:#3a1d21;border-left:3px solid #ff6a6f}
+ #vlist .it.prio .want{color:#ffb4b8}
+ #vlist .it .pbadge{background:#e5484d;color:#fff;padding:1px 7px;
+   border-radius:10px;font-size:11px;margin-right:6px;white-space:nowrap}
  #vlist .it .warn{flex-basis:100%;color:#e0b48f;font-size:12px;margin-top:2px}
 
  /* ---- 窄屏(手机)覆盖 ----
@@ -292,6 +303,16 @@ function fillList(){
                .sort(function(a, b){
                  // 比例封顶 1:有的视频标注数**超过**自动检出数
                  // (实测 27 条标注 / 只检出 5 拍),那是漏检不是标得多,
+                 // **优先的排在最前面,连"已开工"都让位。**
+                 // 它们是零样本或只来自一个机位的技术 —— 不先标,
+                 // 分类器对那几类永远学不出来;而半成品晚一天接着标没损失。
+                 // 只有 3 个视频会进这一档,不会把列表挤乱。
+                 if (!!a.prio !== !!b.prio) return a.prio ? -1 : 1;
+                 // 红档**内部按缺口大小排**,不按"已开工优先"。
+                 // 零样本(100 分)比"只来自一个机位"(60 分)急一档:
+                 // 前者是这个技术一条都没有,分类器连见都没见过。
+                 if (a.prio && (a.score||0) !== (b.score||0))
+                   return (b.score||0) - (a.score||0);
                  // 不封顶的话这种假高分会压过真正快标完的视频。
                  var pa = Math.min(1, a.strokes ? (a.labeled||0)/a.strokes : 0);
                  var pb = Math.min(1, b.strokes ? (b.labeled||0)/b.strokes : 0);
@@ -355,10 +376,11 @@ function renderList(todo, done){
   var cur = q('vid').value;
   box.innerHTML = arr.map(function(v){
     return '<div class="it' + (v.name === cur ? ' cur' : '') +
-      '" data-v="' + esc(v.name) + '">' +
+      (v.prio ? ' prio' : '') + '" data-v="' + esc(v.name) + '">' +
       // 有标题就显示标题 —— 文件名 ok_9hNxowBZMJc_cam2.mp4 看不出内容,
       // 而标题("The Perfect Forehand Loop")一眼能判断值不值得点开。
-      '<span class="nm">' + esc(v.title || v.orig || v.name) + '</span>' +
+      '<span class="nm">' + (v.prio ? '<span class="pbadge">优先</span>' : '') +
+      esc(v.title || v.orig || v.name) + '</span>' +
       '<span class="meta">' + esc(v.subset) +
       (v.labeled ? ' · ' + prog(v) : '') +
       (v.lstatus === 'done' ? ' · ✓标完' : '') +

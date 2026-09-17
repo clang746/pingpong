@@ -144,6 +144,18 @@ def backfill_titles(con):
     return n, len(rows)
 
 
+# 多少分算"优先"(界面上标红并置顶)。
+#
+# 对应 rank_videos 里的档位:100 = 这个技术一条标注都没有,
+# 60 = 只来自 1 个机位(学不出泛化)。30 分那档是"条数不够",
+# 不算紧急 —— 已经有样本了,慢慢补就行。
+#
+# **门槛要让红的足够少才有意义。** 实测 172 个已处理视频:
+#     100 分 1 个   60 分 2 个   10 分 28 个   0 分 136 个
+# 定在 60 只有 3 个视频变红。定到 10 就是 31 个,满屏红等于没有优先级。
+PRIO_MIN = 60
+
+
 def rank_videos(con, rows):
     """按"标注价值"给视频排序。→ [(row, 分数, 说明)]
 
@@ -209,6 +221,9 @@ def video_hints(con, video_rows):
             "title": r["title"] if "title" in r.keys() else None,
             "guess": guess(r["title"] if "title" in r.keys() else None),
             "score": sc, "why": why,
+            # 界面靠它决定标红置顶。**门槛写在这里,不写在前端** ——
+            # 分数怎么给和多少算"优先"是同一件事,分两处早晚对不上。
+            "prio": sc >= PRIO_MIN,
             "quality": q,
         }
     return out
