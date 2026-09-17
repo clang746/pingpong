@@ -247,6 +247,23 @@ def process_one(con, v, device="cpu", hand="right"):
         except Exception as e:
             # 成长记录是附加功能,算不出来不该影响视频本身的处理
             D.add_check(con, v["id"], "成长记录", True, f"未产出,放行:{e}")
+        # 落点:**只在这个场次已经人工标定过球台时才算**。
+        #
+        # 没标定就直接跳过,不去碰自动检测 —— 自动检测实测靠不住
+        # (扫 100 个视频,从报"找到"的里面抽 6 个核对,6 个全错,
+        #  其中两个置信分数满分),把它的结果写进库就再也分不出真假了。
+        # 判断哪些能算全在 landing_jobs.compute_one 里,这边不重复写一遍。
+        try:
+            import landing_jobs as LJ
+            n_land, why = LJ.compute_one(con, v)
+            if n_land:
+                summary["落点"] = "%d 个" % n_land
+            elif why and "还没人工标定" not in why:
+                # 标定了却算不出来,是有信息量的(轨迹太碎/球台对不上),
+                # 记进质检里;没标定则是常态,不用记。
+                D.add_check(con, v["id"], "落点", True, why)
+        except Exception as e:
+            D.add_check(con, v["id"], "落点", True, f"未产出,放行:{e}")
         D.set_status(con, v["id"], "processed")
         return True, summary
     except Exception as e:

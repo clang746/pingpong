@@ -59,6 +59,41 @@ def _sync_corners(video_path, calib):
     BL.save_corners(video_path, calib["corners"], bool(calib["flip"]))
 
 
+def compute_one(con, v, dry=False):
+    """算一个视频的落点并存库。→ (落点数, "") 或 (None, 不算的原因)
+
+    **批量任务和 worker 共用这一个函数。** 两边各写一遍的话,
+    "只认人工标定"这道闸早晚会在其中一边被漏掉 —— 而漏掉的后果不是报错,
+    是悄悄把自动检测的球台当成人工确认过的用(抽查 6 个全错的那种)。
+
+    `v` 是 videos 表的一行(要有 id / stored_path / session_key)。
+    """
+    import ball_landing as BL
+
+    path = v["stored_path"]
+    if not path or not os.path.exists(path):
+        return None, "文件不在"
+    calib = D.get_calib(con, v["session_key"])
+    if not calib or calib["src"] != "human":
+        return None, "这个场次还没人工标定球台"
+    _sync_corners(path, calib)
+    try:
+        res = BL.analyze(path, max_frames=MAX_FRAMES)
+    except Exception as e:
+        return None, "出错:" + str(e)[:60]
+    # **第二道确认。** table_for 找不到人工角点会静默回退到自动检测,
+    # 那正是要挡的东西 —— 回退发生在库里,只能在返回值上核对。
+    if res.get("table_src") != "人工标定":
+        return None, "跳过:球台来源是「%s」而不是人工标定" % res.get("table_src")
+    if not res.get("ok"):
+        # 算不出就**不写行**。写零行会让"没测出来"和"落在原点"分不开。
+        return None, "没落点:" + (res.get("why") or "")[:52]
+    n = len(res["landings"])
+    if not dry:
+        D.save_landings(con, v["id"], res["landings"])
+    return n, ""
+
+
 def run(session=None, redo=False, dry=False, verbose=True):
     try:
         import heartbeat
@@ -98,45 +133,17 @@ def run(session=None, redo=False, dry=False, verbose=True):
         name = (v["orig_name"] or "")[:34]
         if hb:
             hb.set(阶段="算落点", 进度="%d/%d" % (i + 1, len(todo)), 当前=name)
-        path = v["stored_path"]
-        if not path or not os.path.exists(path):
-            if verbose:
-                print("  #%-4s %-34s 文件不在" % (v["id"], name))
-            skip += 1
-            continue
-        calib = D.get_calib(con, v["session_key"])
-        if not calib or calib["src"] != "human":
-            skip += 1
-            continue
-        _sync_corners(path, calib)
         t0 = time.time()
-        try:
-            res = BL.analyze(path, max_frames=MAX_FRAMES)
-        except Exception as e:
-            if verbose:
-                print("  #%-4s %-34s 出错:%s" % (v["id"], name, str(e)[:60]))
+        got, why = compute_one(con, v, dry=dry)
+        if got is None:
             skip += 1
-            continue
-        # **第二道确认。** table_for 找不到人工角点会静默回退到自动检测,
-        # 那正是要挡的东西 —— 回退发生在库里,只能在返回值上核对。
-        if res.get("table_src") != "人工标定":
             if verbose:
-                print("  #%-4s %-34s 跳过:球台来源是「%s」而不是人工标定"
-                      % (v["id"], name, res.get("table_src")))
-            skip += 1
+                print("  #%-4s %-34s %s" % (v["id"], name, why))
             continue
-        if not res.get("ok"):
-            if verbose:
-                print("  #%-4s %-34s 没落点:%s"
-                      % (v["id"], name, (res.get("why") or "")[:52]))
-            # 算不出就**不写行**。写零行会让"没测出来"和"落在原点"分不开。
-            skip += 1
-            continue
-        n = 0 if dry else D.save_landings(con, v["id"], res["landings"])
         ok += 1
         if verbose:
             print("  #%-4s %-34s %d 个落点  (%.0fs)"
-                  % (v["id"], name, len(res["landings"]), time.time() - t0))
+                  % (v["id"], name, got, time.time() - t0))
     if verbose:
         print("\n算出 %d 个视频,跳过 %d 个" % (ok, skip))
     if hb:
