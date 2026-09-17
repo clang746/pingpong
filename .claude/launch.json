@@ -2,45 +2,14 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "webapp",
-      "runtimeExecutable": "C:\\Users\\23108\\Miniconda3\\envs\\Pose2Sim\\python.exe",
-      "runtimeArgs": [
-        "-m",
-        "streamlit",
-        "run",
-        "E:\\乒乓球动作识别\\webapp\\app.py",
-        "--server.headless",
-        "true",
-        "--server.port",
-        "8501"
-      ],
-      "port": 8501
-    },
-    {
-      "name": "webapp_2d",
-      "runtimeExecutable": "C:\\Users\\23108\\Miniconda3\\envs\\Pose2Sim\\python.exe",
-      "runtimeArgs": [
-        "-m",
-        "streamlit",
-        "run",
-        "E:\\乒乓球动作识别\\webapp\\app_2d.py",
-        "--server.headless",
-        "true",
-        "--server.port",
-        "8502"
-      ],
-      "port": 8502
-    },
-    {
-      "name": "api",
+      "name": "平台",
       "runtimeExecutable": "C:\\Users\\23108\\Miniconda3\\envs\\Pose2Sim\\python.exe",
       "runtimeArgs": [
         "E:\\乒乓球动作识别\\backend\\server.py"
       ],
-      "port": 8621,
+      "port": 8620,
       "env": {
-        "PINGPONG_PORT": "8621",
-        "PINGPONG_HOST": "127.0.0.1"
+        "PINGPONG_PORT": "8620"
       }
     }
   ]
