@@ -288,6 +288,43 @@ def _claim(con, vid):
     return cur.rowcount == 1
 
 
+# ---- 心跳 + 防休眠 ----
+#
+# **心跳**:2026-09-05 这个 worker 处理到第 1 个视频时电脑被重启,进程没了,
+# 48 个视频在 accepted 里躺了 **13 天**没人发现。landing、process_pending
+# 都在 heartbeat.py 的表里,唯独 worker 没有 —— 它死了,表上什么都不显示,
+# 和"没活干"看起来一模一样。
+#
+# **防休眠**:同一天的系统日志里,10:37~11:05 机器反复进出 Modern Standby,
+# 结果剪一个视频用了 28 分钟,大半时间在睡。有活的时候向系统申请"别睡",
+# 没活了立刻撤销。用的是 SetThreadExecutionState(视频播放器用的同一个接口):
+# **只在本进程活着时生效,不改任何电源设置**,进程一退出申请自动作废。
+_HB = [None]
+
+_ES_CONTINUOUS = 0x80000000
+_ES_SYSTEM_REQUIRED = 0x00000001
+
+
+def _awake(on):
+    """有活时不让系统睡,没活时撤销。失败了就算了 —— 不该影响处理本身。"""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        flags = _ES_CONTINUOUS | (_ES_SYSTEM_REQUIRED if on else 0)
+        ctypes.windll.kernel32.SetThreadExecutionState(flags)
+    except Exception:
+        pass
+
+
+def _beat(**kw):
+    if _HB[0] is not None:
+        try:
+            _HB[0].set(**kw)
+        except Exception:
+            pass
+
+
 def run_once(device="cpu"):
     con = D.init()
     todo = D.videos_by_status(con, "accepted")
@@ -295,21 +332,27 @@ def run_once(device="cpu"):
         return 0
     print(f"待处理 {len(todo)} 个视频")
     n_ok = 0
-    for i, v in enumerate(todo, 1):
-        if not _claim(con, v["id"]):
-            print(f"[{i}/{len(todo)}] #{v['id']} 已被其他 worker 领走,跳过", flush=True)
-            continue
-        print(f"[{i}/{len(todo)}] #{v['id']} {v['orig_name']}", flush=True)
-        # **持 GPU 锁再干活。** 16G 内存 + 一块笔记本独显,每个吃 GPU 的任务
-        # 要载一整套 ONNX 模型(约 1G),同时跑三个就 OOM。今天已经因此
-        # 废掉 2 个视频、崩掉 3 次回归、被系统直接杀掉一次进程。
-        # 用户还会同时开多个会话/fork,光靠人记着"别同时跑"靠不住。
-        with gpu_lock.hold("worker"):
-            ok, info = process_one(con, v, device)
-        n_ok += ok
-        print("    " + ("完成:" + str(info.get("挥拍次数", "")) + " 拍"
-                        + ("  跟踪" + info["跟踪"] if info.get("跟踪") else "")
-                        if ok else "失败:" + str(info.get("错误"))[:120]))
+    _awake(True)
+    try:
+        for i, v in enumerate(todo, 1):
+            if not _claim(con, v["id"]):
+                print(f"[{i}/{len(todo)}] #{v['id']} 已被其他 worker 领走,跳过", flush=True)
+                continue
+            print(f"[{i}/{len(todo)}] #{v['id']} {v['orig_name']}", flush=True)
+            _beat(阶段="处理中", 进度="%d/%d" % (i, len(todo)),
+                  当前="#%s %s" % (v["id"], (v["orig_name"] or "")[:40]))
+            # **持 GPU 锁再干活。** 16G 内存 + 一块笔记本独显,每个吃 GPU 的任务
+            # 要载一整套 ONNX 模型(约 1G),同时跑三个就 OOM。今天已经因此
+            # 废掉 2 个视频、崩掉 3 次回归、被系统直接杀掉一次进程。
+            # 用户还会同时开多个会话/fork,光靠人记着"别同时跑"靠不住。
+            with gpu_lock.hold("worker"):
+                ok, info = process_one(con, v, device)
+            n_ok += ok
+            print("    " + ("完成:" + str(info.get("挥拍次数", "")) + " 拍"
+                            + ("  跟踪" + info["跟踪"] if info.get("跟踪") else "")
+                            if ok else "失败:" + str(info.get("错误"))[:120]))
+    finally:
+        _awake(False)        # 没活了立刻撤销,别让笔记本一直不睡
     return n_ok
 
 
@@ -343,6 +386,11 @@ def main():
         print(f"本轮处理完成 {n} 个")
         return
     print(f"常驻模式,每 {args.interval} 秒扫一次队列。Ctrl+C 停止。")
+    try:
+        import heartbeat
+        _HB[0] = heartbeat.Beat("worker")
+    except Exception:
+        _HB[0] = None
     while True:
         try:
             n = run_once(args.device)
@@ -353,6 +401,11 @@ def main():
             return
         except Exception as e:
             print("本轮出错(不中断):", e)
+        # **空闲时也要跳。** 不跳的话空闲一小时,心跳表上就是一个
+        # 一小时前的时间戳,和"卡死"看起来一样。
+        left = D.videos_by_status(D.init(), "accepted")
+        _beat(阶段="空闲,等新视频" if not left else "等下一轮",
+              进度="队列里还有 %d 个" % len(left), 当前="")
         time.sleep(args.interval)
 
 
