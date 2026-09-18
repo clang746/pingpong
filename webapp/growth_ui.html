@@ -92,6 +92,30 @@
  .stab{margin-top:11px;padding-top:9px;border-top:1px solid #242424;
        font-size:13px;color:#bbb}
  .tech .note{color:#7a7a7a;font-size:12px;margin-top:9px;line-height:1.65}
+ /* ---- 我上传的视频 ----
+    每一行整条可点(手机上要够大,min-height 定死不靠 padding 凑)。
+    还没分析完的行不可点,但**状态和原因必须看得见** ——
+    刚上传的人最想知道的就是"到哪一步了"。 */
+ /* **两行**:标题独占第一行,日期/状态/警告放第二行。
+    一开始是单行,375px 下"骨架可能跟错人"+日期+状态把标题挤成了"Ho…" ——
+    偏偏是带警告、最需要用户认出来的那一行。 */
+ .mv{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:9px 4px;
+     min-height:48px;border-bottom:1px solid #242424;text-decoration:none;color:#ddd}
+ .mv:last-child{border-bottom:0}
+ a.mv:hover{background:#222}
+ .mv .nm{flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;
+         white-space:nowrap}
+ .mv .when{color:#777;font-size:12px;white-space:nowrap}
+ .mv .ms{flex:0 0 auto;padding:1px 9px;border-radius:20px;font-size:12px;
+         white-space:nowrap}
+ .ms.ok{background:#1d4a2c;color:#8fe0ab}
+ .ms.wait{background:#23324a;color:#9db4ea}
+ .ms.bad{background:#4a1d1f;color:#ffb4b8}
+ .mv .tw{flex:0 0 auto;font-size:11px;padding:1px 7px;border-radius:10px;
+         background:#4a1d1f;color:#ffb4b8;white-space:nowrap}
+ .mv .tw.soft{background:#3a2f12;color:#ffd88a}
+ .mv .why{flex-basis:100%;color:#e0a0a4;font-size:12px}
+ .mvwrap{display:flex;flex-wrap:wrap}
  @media(max-width:620px){
    .wrap{padding:18px 12px 44px}
    .radarbox{gap:12px;justify-content:center}
@@ -102,6 +126,9 @@
   <h1>我的成长记录</h1>
   <div class="sub">按周汇总你上传的训练视频,每一项都是从画面里直接量出来的。</div>
   <div id="box">读取中…</div>
+  <!-- 独立于成长数据加载:没有成长数据时(新用户、视频还在排队)
+       这一块照样要显示 —— 那正是用户最想知道"到哪一步了"的时候。 -->
+  <div id="mine"></div>
 </div>
 <script>
 function q(i){ return document.getElementById(i); }
@@ -351,5 +378,42 @@ async function load(){
 
   q('box').innerHTML = h;
 }
+// ---- 我上传的视频 ----
+// 和成长数据分开取、分开画:成长页 load() 在"还没有数据"时会提前返回,
+// 列表挂在它后面的话,视频还在排队的新用户就什么都看不到了。
+async function loadMine(){
+  var r = await fetch('/api/my/videos', {headers: {'X-Token': tok()}});
+  if (!r.ok) return;                 // 没登录时上面已经提示过了
+  var d = await r.json();
+  var vs = d.videos || [];
+  var h = '<div class="card"><h2>我上传的视频</h2>';
+  if (!vs.length){
+    h += '<div class="thin">还没有上传过。<a href="/upload" style="color:#8ab4f8">去上传</a></div>';
+    q('mine').innerHTML = h + '</div>';
+    return;
+  }
+  vs.forEach(function(v){
+    var cls = v.status === 'processed' ? 'ok' :
+              (v.status === 'rejected' || v.status === 'failed') ? 'bad' : 'wait';
+    var when = (v.uploaded_at || '').slice(0, 16).replace('T', ' ');
+    var tw = v.track === '严重' ? '<span class="tw">骨架可能跟错人</span>' :
+             v.track === '可疑' ? '<span class="tw soft">骨架可疑</span>' : '';
+    var inner = '<span class="nm">' + esc(v.name) + '</span>' + tw +
+                '<span class="when">' + esc(when) + '</span>' +
+                '<span class="ms ' + cls + '">' + esc(v.status_cn) + '</span>';
+    // 分析完的整行可点;没完的不可点,但不合格要把原因写出来 ——
+    // 光说"不合格"他不知道下次该怎么拍。
+    if (v.can_view)
+      h += '<a class="mv" href="/myvideo?v=' + v.id + '">' + inner + '</a>';
+    else
+      h += '<div class="mv mvwrap">' + inner +
+           (v.reason ? '<span class="why">' + esc(v.reason) + '</span>' : '') + '</div>';
+  });
+  h += '<div class="thin" style="margin-top:8px">点开分析完的视频,能看到系统画的骨架和检出的挥拍 —— ' +
+       '<b>请核对骨架是不是跟在你身上</b>,成长数据就是按它算的。</div>';
+  q('mine').innerHTML = h + '</div>';
+}
+
 load();
+loadMine();
 </script>

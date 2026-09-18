@@ -69,6 +69,35 @@ def _need(token, roles):
     return u
 
 
+def _viewable(u, vid):
+    """这个人能不能看这段视频。→ (视频行, 状态码)
+
+        200  能看(上传者本人,或工作人员)
+        401  没登录
+        403  不是他的,他也不是工作人员
+        404  视频不存在(**只对工作人员这么说**)
+
+    **只认登录态里的 id**,从不接受前端传 user_id —— 否则改个参数就能看
+    别人的训练视频。视频里是真人。
+
+    非工作人员请求一个**不存在**的 id,返回的是 403 不是 404:
+    回 404 等于告诉他"这个编号没人用",按编号一个个试就能摸清库里有多少视频。
+
+    **视频流、质检结果、骨架、上传者查看页这四处都走这一个函数。**
+    以前前两处各自内联写了一遍同样的判断,再给后两处各抄一遍就是四份,
+    早晚有一处漏改 —— 那一处就是能看别人视频的口子。
+    """
+    if not u:
+        return None, 401
+    con = _con()
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if u["role"] in ("annotator", "admin"):
+        return (v, 200) if v else (None, 404)
+    if not v or v["uploader_id"] != u["id"]:
+        return None, 403
+    return v, 200
+
+
 def _deny(msg="需要工作人员权限。请联系管理员授权后再操作。"):
     return JSONResponse({"error": msg}, status_code=403)
 
@@ -384,21 +413,107 @@ async def api_upload(file: UploadFile = File(...),
 @app.get("/api/upload_result/{vid}")
 def api_upload_result(vid: int, x_token: str = Header(default="")):
     """质检结果里有拍摄细节,只给上传者本人和工作人员看。"""
-    u = _who(x_token)
-    if not u:
-        return JSONResponse({"error": "请先登录"}, status_code=401)
+    v, code = _viewable(_who(x_token), vid)
+    if code != 200:
+        return JSONResponse({"error": {401: "请先登录", 403: "只能看自己上传的",
+                                       404: "没有这个视频"}[code]},
+                            status_code=code)
     con = _con()
-    own = con.execute("SELECT uploader_id FROM videos WHERE id=?", (vid,)).fetchone()
-    if u["role"] not in ("annotator", "admin") and (
-            not own or own["uploader_id"] != u["id"]):
-        return JSONResponse({"error": "只能看自己上传的"}, status_code=403)
-    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
-    if not v:
-        return JSONResponse({"error": "没有这个视频"}, status_code=404)
     ck = con.execute("SELECT name,passed,detail FROM intake_checks"
                      " WHERE video_id=?", (vid,)).fetchall()
     return {"status": v["status"], "reason": v["reject_reason"],
             "checks": [dict(c) for c in ck]}
+
+
+# ------------------------------------------------- 上传者看自己的视频 --
+#
+# 上传者以前只拿得到两样:质检过没过,和成长页上的聚合数字。
+# **他从来看不到自己的挥拍画上骨架、系统检出了哪几拍** ——
+# 而成长数据准不准,取决于骨架跟的是不是他本人。他得有机会亲眼核对。
+
+_STATUS_CN = {"accepted": "排队中", "processing": "分析中",
+              "processed": "完成", "rejected": "不合格", "failed": "分析失败"}
+
+
+def _track_level(con, vid):
+    """骨架跟踪的结论:'严重' / '可疑' / ''。取最新一条。"""
+    r = con.execute("SELECT detail FROM intake_checks WHERE video_id=?"
+                    " AND name='骨架跟踪' ORDER BY id DESC LIMIT 1",
+                    (vid,)).fetchone()
+    d = (r["detail"] or "") if r else ""
+    return "严重" if d.startswith("严重") else ("可疑" if d.startswith("可疑") else "")
+
+
+@app.get("/api/my/videos")
+def api_my_videos(x_token: str = Header(default="")):
+    """我上传的视频,新的在前。**只列登录者本人的**,工作人员也一样 ——
+    这是"我上传的",看全部视频是标注台的事。"""
+    u = _who(x_token)
+    if not u:
+        return JSONResponse({"error": "请先登录"}, status_code=401)
+    con = _con()
+    rows = con.execute(
+        "SELECT * FROM videos WHERE uploader_id=?"
+        " ORDER BY uploaded_at DESC, id DESC", (u["id"],)).fetchall()
+    out = []
+    for v in rows:
+        st = v["status"] or ""
+        out.append({
+            "id": v["id"],
+            "name": (v["title"] if "title" in v.keys() and v["title"]
+                     else v["orig_name"]) or ("视频 %d" % v["id"]),
+            "uploaded_at": v["uploaded_at"],
+            "status": st, "status_cn": _STATUS_CN.get(st, st),
+            # 不合格/失败时给原因。**原因要让上传者看得懂** —— 他得知道
+            # 下次该怎么拍,光说"不合格"等于没说。
+            "reason": (v["reject_reason"] or "") if st in ("rejected", "failed") else "",
+            "duration": v["duration"],
+            "n_strokes": v["n_strokes"] if "n_strokes" in v.keys() else None,
+            "track": _track_level(con, v["id"]) if st == "processed" else "",
+            "can_view": st == "processed",
+        })
+    return {"videos": out}
+
+
+@app.get("/api/my/video/{vid}")
+def api_my_video(vid: int, x_token: str = Header(default="")):
+    """单段查看页要的东西,**只有这些**:系统检出的挥拍时刻、没通过的质检项。
+
+    **故意不复用 /api/meta。** 那个接口返回人工标注和分类体系,是工作人员的产出、
+    而且可能有错 —— 上传者看到"正手攻球"会当成系统下的结论。
+    v1 只给系统检出的挥拍**位置**,不给任何技术名、规范与否。
+    """
+    v, code = _viewable(_who(x_token), vid)
+    if code != 200:
+        return JSONResponse({"error": {401: "请先登录", 403: "只能看自己上传的",
+                                       404: "没有这个视频"}[code]},
+                            status_code=code)
+    con = _con()
+    st = v["status"] or ""
+    warn = [{"name": c["name"], "detail": c["detail"] or "",
+             "level": ("严重" if (c["detail"] or "").startswith("严重") else
+                       "可疑" if (c["detail"] or "").startswith("可疑") else "")}
+            for c in con.execute("SELECT name, detail FROM intake_checks"
+                                 " WHERE video_id=? AND passed=0 ORDER BY id",
+                                 (vid,)).fetchall()]
+    return {
+        "id": v["id"],
+        "name": (v["title"] if "title" in v.keys() and v["title"]
+                 else v["orig_name"]) or ("视频 %d" % v["id"]),
+        "uploaded_at": v["uploaded_at"],
+        "status": st, "status_cn": _STATUS_CN.get(st, st),
+        "reason": (v["reject_reason"] or "") if st in ("rejected", "failed") else "",
+        "duration": v["duration"],
+        "strokes": _hints(v) if st == "processed" else [],
+        "warnings": warn,
+    }
+
+
+@app.get("/myvideo", response_class=HTMLResponse)
+def my_video_page():
+    """上传者看自己一段视频:骨架叠加 + 系统检出的挥拍。只读。"""
+    with open(os.path.join(_W, "my_video.html"), encoding="utf-8") as f:
+        return f.read()
 
 
 # ------------------------------------------------- 标注(需工作人员授权) --
@@ -688,12 +803,13 @@ async def api_video_status(req: Request, x_token: str = Header(default="")):
 
 @app.get("/api/keypoints/{vid}")
 def api_keypoints(vid: str, x_token: str = Header(default="")):
-    if not _need(x_token, ("annotator", "admin")):
-        return _deny()
-    con = _con()
-    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
-    if not v:
-        return JSONResponse({"error": "找不到"}, status_code=404)
+    # 以前只给工作人员。现在上传者本人也能看自己视频的骨架 ——
+    # 成长数据准不准取决于骨架跟的是不是他,他得有机会亲眼核对。
+    # 骨架坐标里没有标注、没有分类体系,给本人看不泄露工作人员的东西。
+    v, code = _viewable(_who(x_token), vid)
+    if code != 200:
+        return JSONResponse({"error": {401: "请先登录", 403: "只能看自己上传的",
+                                       404: "找不到"}[code]}, status_code=code)
     from skeleton_sequence import load_keypoints
     got = load_keypoints(_work_dir(v))
     if got is None:
@@ -783,17 +899,11 @@ def api_video(vid: str, request: Request, x_token: str = Header(default=""),
     <video src> 发不出自定义头,所以这里额外接受 ?t= 查询参数里的令牌。
     """
     import re
-    u = _who(x_token) or _who(t)
-    if not u:
-        return Response(status_code=401)
     # 上传者能看自己的;标注要看全部,那是工作人员的活
-    con = _con()
-    own = con.execute("SELECT uploader_id FROM videos WHERE id=?", (vid,)).fetchone()
-    if u["role"] not in ("annotator", "admin") and (
-            not own or own["uploader_id"] != u["id"]):
-        return Response(status_code=403)
-    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
-    if not v or not os.path.exists(v["stored_path"]):
+    v, code = _viewable(_who(x_token) or _who(t), vid)
+    if code != 200:
+        return Response(status_code=code)
+    if not v["stored_path"] or not os.path.exists(v["stored_path"]):
         return Response(status_code=404)
     path, size = v["stored_path"], os.path.getsize(v["stored_path"])
     rng = request.headers.get("range")
@@ -1079,6 +1189,14 @@ def api_status():
 def topbar_js():
     """全站共用顶栏。单独一个文件,免得五个页面各写一份再改不同步。"""
     with open(os.path.join(_W, "topbar.js"), encoding="utf-8") as f:
+        return Response(f.read(), media_type="application/javascript")
+
+
+@app.get("/skel.js")
+def skel_js():
+    """骨架叠加的插值和绘制。标注台那套修过卡顿(rAF + 二分 + 插值),
+    上传者查看页直接复用,不再写第二份。"""
+    with open(os.path.join(_W, "skel.js"), encoding="utf-8") as f:
         return Response(f.read(), media_type="application/javascript")
 
 

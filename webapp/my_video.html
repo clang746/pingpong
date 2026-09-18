@@ -1,0 +1,195 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>我的视频</title>
+<style>
+ body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
+      background:#141414;color:#eee}
+ .wrap{max-width:900px;margin:0 auto;padding:18px 16px 60px}
+ .back{color:#8ab4f8;text-decoration:none;font-size:14px;display:inline-flex;
+       align-items:center;min-height:40px}
+ h1{font-size:19px;margin:4px 0 2px;word-break:break-word}
+ .sub{color:#888;font-size:13px;margin-bottom:12px}
+ .card{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:12px;
+       padding:14px 16px;margin-bottom:12px}
+ .st{display:inline-block;padding:1px 9px;border-radius:20px;font-size:12px;
+     margin-left:6px;vertical-align:1px}
+ .st.ok{background:#1d4a2c;color:#8fe0ab}
+ .st.wait{background:#23324a;color:#9db4ea}
+ .st.bad{background:#4a1d1f;color:#ffb4b8}
+
+ /* 质检警告。**骨架跟踪"严重"要最显眼** —— 它直接决定这个人自己的
+    成长数据准不准:骨架跟错了人,那些数字量的就是别人。 */
+ .warn{border-radius:10px;padding:11px 13px;font-size:14px;line-height:1.7;
+       margin-bottom:10px}
+ .warn.hard{background:#3a1618;border:1px solid #6a2a2e;border-left:3px solid #e5484d;
+            color:#ffc9cc}
+ .warn.soft{background:#2a2113;border:1px solid #5a4520;border-left:3px solid #d9a441;
+            color:#e8c98a}
+ .warn b{color:#fff}
+
+ /* 视频和骨架层。canvas 的像素尺寸跟视频原始分辨率走,CSS 负责缩放,
+    关键点坐标直接用,不用换算。 */
+ .stage{position:relative;width:100%;background:#000;border-radius:8px;
+        overflow:hidden;line-height:0}
+ .stage video{width:100%;height:auto;display:block}
+ .stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;
+               pointer-events:none}
+ .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:9px;
+      font-size:13px;color:#999}
+ .row label{display:inline-flex;align-items:center;gap:6px;min-height:40px;cursor:pointer}
+
+ /* 时间轴:绿柱 = 系统检出的挥拍,黄线 = 当前位置。
+    柱子本身只有 3px 宽,手指点不中 —— 用 ::before 把可点范围撑到 22px。 */
+ .tl{position:relative;height:44px;background:#222;border-radius:6px;
+     margin-top:10px;cursor:pointer;overflow:hidden;touch-action:manipulation}
+ .tl i{position:absolute;top:8px;bottom:8px;width:3px;margin-left:-1px;
+       background:#3ba55d;border-radius:1px}
+ .tl i::before{content:'';position:absolute;left:-10px;right:-10px;top:-8px;bottom:-8px}
+ .tl u{position:absolute;top:0;bottom:0;width:2px;background:#ffd23f;pointer-events:none}
+ .thin{color:#6f6f6f;font-size:12px;line-height:1.7}
+ .msg{color:#bbb;font-size:14px}
+</style>
+<script src="/topbar.js"></script>
+<script src="/skel.js"></script>
+<div class="wrap">
+  <a class="back" href="/growth">← 我的记录</a>
+  <div id="box"><div class="msg">读取中…</div></div>
+</div>
+<script>
+function q(i){ return document.getElementById(i); }
+function tok(){ try { return localStorage.getItem('pp_token') || ''; } catch(e){ return ''; } }
+function esc(s){ return String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;'); }
+function api(u){ return fetch(u, {headers: {'X-Token': tok()}}); }
+
+var VID = parseInt(new URLSearchParams(location.search).get('v'), 10);
+var KP = null, D = null;
+
+// 骨架跟踪的警告要翻成人话 —— "跳变 4 次,最大 1.5 个躯干长"对用户没意义,
+// 他需要知道的是:这意味着什么、他能做什么。
+function warnHtml(w){
+  var hard = w.level === '严重';
+  var cls = hard ? 'hard' : 'soft';
+  if (w.name === '骨架跟踪'){
+    return '<div class="warn ' + cls + '"><b>' +
+      (hard ? '骨架很可能跟错了人' : '骨架可能在人之间跳过') + '</b><br>' +
+      '你的成长数据用的就是这副骨架。播放时看一眼<b>绿色骨架是不是一直画在你身上</b> —— ' +
+      '如果中途跳到了别人身上,这段视频算出来的数字量的有一部分是别人。' +
+      '<div class="thin" style="color:inherit;opacity:.75;margin-top:4px">系统记录:' +
+      esc(w.detail) + '</div></div>';
+  }
+  return '<div class="warn ' + cls + '"><b>' + esc(w.name) + '</b>:' + esc(w.detail) + '</div>';
+}
+
+async function load(){
+  if (!VID){ q('box').innerHTML = '<div class="msg">没有指定视频。</div>'; return; }
+  var r = await api('/api/my/video/' + VID);
+  if (r.status === 401){
+    q('box').innerHTML = '<div class="card msg">要先登录才能看。' +
+      '<a href="/account" style="color:#8ab4f8">去登录</a></div>';
+    return;
+  }
+  if (r.status === 403){
+    q('box').innerHTML = '<div class="card msg">只能看你自己上传的视频。</div>';
+    return;
+  }
+  if (!r.ok){
+    q('box').innerHTML = '<div class="card msg">这段视频读不出来(' + r.status + ')。</div>';
+    return;
+  }
+  D = await r.json();
+  var st = D.status === 'processed' ? 'ok' :
+           (D.status === 'rejected' || D.status === 'failed') ? 'bad' : 'wait';
+  var h = '<h1>' + esc(D.name) + '<span class="st ' + st + '">' + esc(D.status_cn) +
+          '</span></h1><div class="sub">上传于 ' + esc(D.uploaded_at || '—') +
+          (D.duration ? ' · ' + Math.round(D.duration) + ' 秒' : '') + '</div>';
+
+  // 还没分析完 / 不合格:说清楚状态和原因,不放播放器(没有骨架可看)
+  if (D.status !== 'processed'){
+    h += '<div class="card msg">' +
+      (st === 'bad'
+        ? '这段视频没能用上。' + (D.reason ? '原因:<b>' + esc(D.reason) + '</b>' : '')
+        : '还在' + esc(D.status_cn) + ',分析完了这里会出现骨架和检出的挥拍。') +
+      '</div>';
+    q('box').innerHTML = h;
+    return;
+  }
+
+  (D.warnings || []).forEach(function(w){ h += warnHtml(w); });
+  h += '<div class="card">' +
+       '<div class="stage"><video id="v" controls playsinline preload="metadata"></video>' +
+       '<canvas id="ov"></canvas></div>' +
+       '<div class="row"><label><input type="checkbox" id="showskel" checked> 显示骨架</label>' +
+       '<span id="skst"></span></div>' +
+       '<div class="tl" id="tl" title="绿色 = 系统检出的挥拍,点一下跳过去;黄色 = 当前位置"></div>' +
+       '<div class="thin" style="margin-top:8px">绿色竖线是<b>系统自动检出的挥拍位置</b>,' +
+       '共 ' + (D.strokes || []).length + ' 拍。点一下跳过去看;点空白处跳到那个时刻。<br>' +
+       '这只是"哪里挥了拍",不代表对技术或动作好坏的判断。</div></div>';
+  q('box').innerHTML = h;
+
+  var V = q('v');
+  // <video src> 发不出自定义请求头,令牌只能走查询参数
+  V.src = '/video/' + VID + '?t=' + encodeURIComponent(tok());
+  var redraw = function(){ SKEL.draw(q('ov'), V, KP, q('showskel').checked); };
+  SKEL.bind(V, redraw);
+  q('showskel').onchange = redraw;
+  V.addEventListener('timeupdate', moveCursor);
+  V.addEventListener('loadedmetadata', renderTl);
+  loadKp(redraw);
+}
+
+async function loadKp(redraw){
+  q('skst').textContent = '骨架加载中…';
+  try {
+    var r = await api('/api/keypoints/' + VID);
+    var d = await r.json();
+    if (d && d.has){
+      KP = d;
+      q('skst').textContent = '';
+    } else {
+      q('skst').textContent = '这段还没有骨架数据';
+    }
+  } catch(e){ q('skst').textContent = '骨架加载失败'; }
+  redraw();
+}
+
+function renderTl(){
+  var V = q('v'), Dur = V.duration;
+  if (!Dur || !isFinite(Dur)) return;
+  var h = '';
+  (D.strokes || []).forEach(function(t){
+    if (t < 0 || t > Dur) return;
+    h += '<i data-t="' + t + '" style="left:' + (t / Dur * 100) + '%"></i>';
+  });
+  h += '<u id="cursor" style="left:' + ((V.currentTime || 0) / Dur * 100) + '%"></u>';
+  q('tl').innerHTML = h;
+}
+
+function moveCursor(){
+  var V = q('v'), c = q('cursor');
+  if (c && V.duration && isFinite(V.duration))
+    c.style.left = (V.currentTime / V.duration * 100) + '%';
+}
+
+// 点柱子跳到那一拍,点空白跳到那个时刻 —— 和标注台一样的手感。
+// 绑在 #tl 上一次就够:renderTl 换的是它的 innerHTML,容器本身不换。
+document.addEventListener('click', function(ev){
+  var tl = q('tl');
+  if (!tl || !tl.contains(ev.target)) return;
+  var V = q('v'), Dur = V && V.duration;
+  if (!Dur || !isFinite(Dur)) return;
+  var t;
+  if (ev.target.tagName === 'I') t = parseFloat(ev.target.getAttribute('data-t'));
+  else {
+    var r = tl.getBoundingClientRect();
+    t = Math.max(0, Math.min(Dur, (ev.clientX - r.left) / r.width * Dur));
+  }
+  if (!isFinite(t)) return;
+  V.currentTime = t; V.pause();
+  moveCursor();
+});
+
+load();
+</script>
