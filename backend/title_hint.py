@@ -144,6 +144,65 @@ def backfill_titles(con):
     return n, len(rows)
 
 
+# 从网上爬来的视频文件名里抠 YouTube 编号。**只认这两种命名**:
+#     ok_<11位编号>_cam3.mp4      web_<11位编号>_cam1
+# 编号本身可能以 _ 或 - 开头(比如 ok__gimAIORQrE_cam1)。
+# **不能用宽松的 [A-Za-z0-9_-]{11}** —— 用户自己上传的
+# video_20260701_163741.mp4 里也能凑出 11 个字符,拿去问 YouTube 就是乱查。
+_YT_NAME = re.compile(r"^(?:ok|web)_([A-Za-z0-9_-]{11})_cam\d+")
+
+
+def fetch_missing_titles(con, timeout=8, pause=0.2, limit=None):
+    """给没有标题的网上视频联网补标题。→ (补上, 尝试的编号数, 失败)
+
+    ## 为什么要联网补
+
+    缺口排序全靠标题猜技术。2026-09-18 查:221 个已处理视频里 146 个没标题,
+    **只能拿 0 分,永远排不到前面**。本地的 backfill_titles 只对上 1 个 ——
+    这批视频的编号在试验库 candidates 里都在,但那边的标题字段就是空的,
+    seen 表里也没有;采集时根本没抓标题。
+
+    用 YouTube 的 oEmbed 接口按编号查,公开信息,不需要账号,实测 0.3 秒一个。
+    同一个编号的 cam1/cam2/… 只查一次。
+
+    **失败一律跳过,不抛异常**:网络不通、视频下架都很正常,
+    标题是提示不是必需品,补不上的继续按 0 分排就是了。
+    """
+    import json
+    import time
+    import urllib.request
+
+    rows = con.execute("SELECT id, orig_name FROM videos"
+                       " WHERE title IS NULL OR title=''").fetchall()
+    by_id = {}
+    for v in rows:
+        m = _YT_NAME.match(v["orig_name"] or "")
+        if m:
+            by_id.setdefault(m.group(1), []).append(v["id"])
+    ids = list(by_id)[:limit] if limit else list(by_id)
+    got = fail = 0
+    for yid in ids:
+        url = ("https://www.youtube.com/oembed?format=json&url="
+               "https://www.youtube.com/watch?v=" + yid)
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as r:
+                title = (json.loads(r.read().decode("utf-8")).get("title")
+                         or "").strip()
+        except Exception:
+            fail += 1
+            continue
+        if not title:
+            fail += 1
+            continue
+        with con:
+            for vid in by_id[yid]:
+                con.execute("UPDATE videos SET title=? WHERE id=?",
+                            (title[:200], vid))
+        got += len(by_id[yid])
+        time.sleep(pause)            # 别连珠炮似的打人家接口
+    return got, len(ids), fail
+
+
 # 多少分算"优先"(界面上标红并置顶)。
 #
 # 对应 rank_videos 里的档位:100 = 这个技术一条标注都没有,
@@ -205,6 +264,15 @@ def video_hints(con, video_rows):
                 "SELECT id, quality_note FROM videos WHERE id IN (%s)" % qs, ids):
             if x["quality_note"]:
                 qn[x["id"]] = x["quality_note"]
+    # 骨架跟踪结论(worker 写进 intake_checks,detail 形如"严重:跳变 4 次,…")。
+    # 一个视频可能有多条,取最新的那条。
+    trk = {}
+    if ids:
+        for x in con.execute(
+                "SELECT video_id, detail FROM intake_checks"
+                " WHERE name LIKE '%%跟踪%%' AND video_id IN (%s)"
+                " ORDER BY id" % qs, ids):
+            trk[x["video_id"]] = x["detail"] or ""
     out = {}
     for r, sc, why in ranked:
         q = qn.get(r["id"], "")
@@ -216,6 +284,15 @@ def video_hints(con, video_rows):
         # 清零会让它彻底沉底再也没人看。降到"排在所有干净素材之后"即可。
         if q and sc > 0:
             why = why + "(但有质量警告,已降序)"
+            sc = 1
+        # **骨架跟踪严重的同样不进前列。** 这条比质量警告更该拦:
+        # 骨架跟错了人,这段标的每一拍都是**错归属**的数据,而且事后极难发现
+        # (数据看着完整,只是标到了别人身上)—— 标注组批量标注时栽过。
+        # 实测 2026-09-18:红行里的 #130 就是"严重:跳变 4 次",优先级等于把
+        # 标注者**首先**引到最可能标错的视频上。
+        # 只拦"严重";"可疑"照常排,点开后标注页本来就会显示跟踪警告。
+        if sc > 0 and trk.get(r["id"], "").startswith("严重"):
+            why = why + "(但骨架跟踪严重,已降序)"
             sc = 1
         out[r["id"]] = {
             "title": r["title"] if "title" in r.keys() else None,

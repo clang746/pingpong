@@ -353,6 +353,19 @@ def run_once(device="cpu"):
                             if ok else "失败:" + str(info.get("错误"))[:120]))
     finally:
         _awake(False)        # 没活了立刻撤销,别让笔记本一直不睡
+    # 处理完了补标题。标注台的缺口排序全靠标题猜技术,**没标题 = 永远 0 分、
+    # 永远排不到前面**。2026-09-18 发现 146 个视频没标题,就是因为补标题的
+    # 函数只在有人手动跑 title_hint.py 时才执行,新视频进来从没人跑过。
+    # 先本地对(试验库),对不上再联网问;都是尽力而为,失败不影响处理结果。
+    if n_ok:
+        try:
+            import title_hint as TH
+            TH.backfill_titles(con)
+            got, _, _ = TH.fetch_missing_titles(con)
+            if got:
+                print(f"  补上 {got} 个视频的标题")
+        except Exception as e:
+            print("  补标题没成(不影响处理结果):", str(e)[:80])
     return n_ok
 
 
