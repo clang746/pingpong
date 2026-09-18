@@ -111,6 +111,56 @@ def python_exe(need=None):
     return cands[0], False
 
 
+# Windows 进程创建标志。subprocess 模块里 3.7+ 都有,这里写死数值是为了
+# 在旧版本上也能跑、而且一眼看得出用了哪几个。
+_CREATE_NEW_PROCESS_GROUP = 0x00000200
+_CREATE_NO_WINDOW = 0x08000000
+
+
+def _spawn(cmd, logf):
+    """在 Windows 上把一个长跑任务放出去,**而且不弹黑窗口**。→ Popen
+
+    ## 以前用 DETACHED_PROCESS,会让黑窗口反复间歇性地弹(2026-09-18 查实)
+
+    DETACHED_PROCESS 让子进程**完全没有控制台**。它再去调任何命令行程序
+    (ffmpeg、探测用的 python……),Windows 就给那个孙进程**新开一个可见的
+    控制台窗口**。worker 每处理一个视频要调好几次,于是黑窗口一阵一阵地弹。
+
+    改成 CREATE_NO_WINDOW:子进程有控制台但不显示,孙进程继承这个隐形控制台,
+    不会再各自开窗。探针对比过(默认参数起一个命令行孙进程):
+
+        DETACHED_PROCESS   孙进程 有控制台窗口 True,  可见 True
+        CREATE_NO_WINDOW   孙进程 有控制台窗口 False, 可见 False
+
+    子进程仍然有自己的(隐形)控制台,不挂在启动它的终端上,
+    关掉那个终端不会把它带走 —— "脱离"的目的照样达到。
+
+    ## 【已推翻,别照着走】"后台进程挂在 Claude 的作业里,导致 Claude 打不开"
+
+    用户同时还报了"Claude 闪退、提示有程序正在使用、不重启打不开"。
+    我一度认定是这里起的后端和 worker 挂在 Claude Desktop 的作业对象里,
+    加了 CREATE_BREAKAWAY_FROM_JOB。**这个判断是错的**,已经撤掉:
+
+      - `IsProcessInJob` 返回 True 根本不说明问题 —— 连从 WMI 起的、
+        父进程是 WmiPrvSE 的测试进程也是 True。Windows 11 上很多进程
+        都在某个作业里。
+      - 真正该查的是**应用包身份**(Claude 是商店版 MSIX,Windows 按包身份
+        判断应用是否还在运行)。`GetPackageFullName` 实测:Claude 主进程
+        有包身份,**后端和 worker 都没有** —— 它们不在 Claude 的包里,
+        不是它们让 Claude 打不开的。
+      - 应用日志近 14 天没有一条 Claude 的崩溃记录(1000/1002);
+        系统日志倒是有 11 次内存耗尽告警,大头是 MATLAB/Julia/Edge/Trae/Gephi。
+
+    教训:**"在作业里"是个没有区分度的判据**,和"在不在 Claude 的包里"是两回事。
+    """
+    kw = dict(stdout=logf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+              cwd=os.path.join(HERE, ".."), close_fds=True)
+    if not sys.platform.startswith("win"):
+        return subprocess.Popen(cmd, start_new_session=True, **kw)
+    return subprocess.Popen(
+        cmd, creationflags=_CREATE_NEW_PROCESS_GROUP | _CREATE_NO_WINDOW, **kw)
+
+
 def start(name, extra):
     if name not in JOBS:
         print("不认识的任务:%s。可选:%s" % (name, "、".join(JOBS)))
@@ -126,13 +176,7 @@ def start(name, extra):
     # **必须重定向到文件,不能继承父进程的管道。**
     # 父进程退出后管道关闭,子进程往 stdout 写就会崩 —— 那样"脱离"也是白脱离。
     f = open(logp, "a", encoding="utf-8", errors="replace")
-    flags = 0
-    if sys.platform.startswith("win"):
-        flags = (getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
-                 | getattr(subprocess, "DETACHED_PROCESS", 0))
-    p = subprocess.Popen(cmd, stdout=f, stderr=subprocess.STDOUT,
-                         stdin=subprocess.DEVNULL, creationflags=flags,
-                         cwd=os.path.join(HERE, ".."), close_fds=True)
+    p = _spawn(cmd, f)
     print("已脱离启动 %s (PID %d)" % (name, p.pid))
     print("  解释器: %s" % os.path.basename(os.path.dirname(exe)))
     print("  日志: %s" % logp)
