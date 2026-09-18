@@ -64,15 +64,34 @@
     else document.addEventListener('DOMContentLoaded', fn);
   }
 
+  // ---- 按角色显示的链接 ----
+  //
+  // **这只是"不给用不了的人看见入口",不是权限控制。**
+  // 真正的门在服务端各接口的 _need —— 前端藏起来的链接谁都绕得过
+  // (直接敲地址就行),所以别以为"链接藏了就安全了"。服务端的判断一个都不能省。
+  //
+  // 以前对所有人都显示"标注""球台",普通用户点进去就是 403。
+  //
+  // 角色是**照着服务端接口实际要求的角色填的**(2026-09-19 逐个查过),
+  // 新加页面照这张表登记,别凭印象:
+  //   标注   /api/videos /api/meta /api/label*   -> _need(annotator, admin)
+  //   球台   /api/table/*(bg 是 _who + 内联判角色,因为要接 ?t=)-> annotator, admin
+  //   管理台 /api/admin/*                        -> _need(admin)   (在右侧,见下)
+  //   上传、我的记录:登录即可;没登录点进去页面会提示登录,所以对所有人显示
+  var ROLE_LINKS = [
+    {href: '/label', text: '标注', roles: ['annotator', 'admin']},
+    {href: '/table', text: '球台', roles: ['annotator', 'admin']}
+  ];
+
   var bar = document.createElement('div');
   bar.id = 'tb';
+  // 一开始只放所有人都能用的。按角色的那几个等 /api/me 回来再补 ——
+  // 反过来(先全显示、再删)的话,普通用户每次开页面都会看到链接闪一下又消失。
   bar.innerHTML =
-    '<div class="left">' +
+    '<div class="left" id="tbl">' +
     '<a class="brand" href="/">' +
     '<span class="bfull">乒乓动作分析</span><span class="bshort">首页</span></a>' +
     '<a href="/upload">上传</a><a href="/growth">我的记录</a>' +
-    '<a href="/label">标注</a>' +
-    '<a href="/table">球台</a>' +
     '</div><div class="right" id="tbr"></div>';
   ready(function(){ document.body.insertBefore(bar, document.body.firstChild); });
 
@@ -81,6 +100,12 @@
     .then(function(m){
       var r = bar.querySelector('#tbr');
       if (m.logged_in){
+        var l = bar.querySelector('#tbl');
+        ROLE_LINKS.forEach(function(k){
+          if (k.roles.indexOf(m.role) >= 0)
+            l.insertAdjacentHTML('beforeend',
+              '<a href="' + k.href + '">' + esc(k.text) + '</a>');
+        });
         r.innerHTML =
           (m.role === 'admin'
              ? '<a href="/admin">管理台' +
