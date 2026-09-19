@@ -112,6 +112,34 @@
    border-radius:10px;font-size:11px;margin-right:6px;white-space:nowrap}
  #vlist .it .warn{flex-basis:100%;color:#e0b48f;font-size:12px;margin-top:2px}
 
+ /* ---- 操作反馈浮层 ----
+    **位置相对视口,不相对页面内容。** 这类坑出过两次,都是"提示写在页面里某个
+    元素旁边,那个元素跟着内容和视口高度跑":
+      0ed09fd 之前  批量成功提示写在保存按钮旁,离确认按钮 1331px,完全在视口外
+      之后          挪进批量框原地,900px 高的视口下落在 878~894px,离底边 6px,
+                    换 768px 的笔记本屏就掉出去
+    再挪一次坐标还会再掉。position:fixed 贴视口底边,页面多高、滚到哪都不影响。
+
+    **pointer-events:none —— 浮层永远不拦截点击。** 标注是高频操作,提示停留
+    期间下一个按钮必须照样点得动;就算浮层盖在某个按钮上,点击也会穿过去落到按钮上。
+
+    **失败比成功更醒目**:红底、粗边、停留更久。失败时恰恰是用户最需要知道的时候 ——
+    以前出过"服务端拒绝了,前端照样当成存上了"。 */
+ #toast{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom, 0px));
+   transform:translateX(-50%);z-index:1000;pointer-events:none;
+   max-width:min(560px, calc(100vw - 24px));box-sizing:border-box;
+   padding:9px 16px;border-radius:10px;font-size:14px;line-height:1.5;
+   text-align:center;box-shadow:0 6px 22px rgba(0,0,0,.45);
+   opacity:0;transition:opacity .15s}
+ #toast.on{opacity:1}
+ /* 贴顶的备用位置。**实测**:375x667 手机上滚到页面底部时,"记录这一拍"
+    按钮正好在视口底边,和贴底的浮层撞在一起 —— 能点(浮层不拦截),但最常按的
+    按钮被盖住 2~6 秒。placeToast() 在贴底 / 抬高 / 贴顶里挑最不挡事的,
+    抬高用的是行内 style.bottom,见那个函数的说明。 */
+ #toast.top{top:calc(10px + env(safe-area-inset-top, 0px));bottom:auto}
+ #toast.ok{background:#16341f;border:1px solid #2e6b41;color:#b6f0c8}
+ #toast.bad{background:#4a1418;border:2px solid #e5484d;color:#ffd6d9;font-weight:600}
+
  /* ---- 窄屏(手机)覆盖 ----
     **必须放在样式表最后。** 第一版插在 .vbtn{display:flex} 之前,
     同优先级下后面的规则赢,整块媒体查询等于没写 ——
@@ -260,6 +288,9 @@
     <div id="savemsg" style="text-align:center;font-size:13px;min-height:20px;margin-top:6px"></div>
   </div>
 </div>
+<!-- 操作反馈浮层。固定贴视口底边,见样式表里 #toast 的说明。
+     放在 .main 外面:它不属于任何一栏,不该跟着哪一栏的布局走。 -->
+<div id="toast" role="status" aria-live="polite"></div>
 <script>
 // 所有请求统一带上登录令牌:本地工具会忽略它,平台后端靠它鉴权。
 // 令牌存在浏览器本地,不随代码走。
@@ -587,7 +618,7 @@ function render(){
       Array.prototype.forEach.call(q('tl').querySelectorAll('b'), function(x){
         x.classList.remove('on');
       });
-      flash('跳到 ' + t.toFixed(1) + 's(系统检测的挥拍,还没标注)', true);
+      flash('跳到 ' + t.toFixed(1) + 's(系统检测的挥拍,还没标注)', true, true);
     };
   });
   q('stat').textContent = '系统检测 ' + hints.length + ' 拍 / 你已标 ' + labels.length + ' 条';
@@ -669,6 +700,9 @@ async function savePersons(){
   q('pmsg').innerHTML = d.ok
     ? '<span style="color:#8fe0ab">已保存,选中 ' + d.chosen + ' 人</span>'
     : '<span style="color:#f0a8ae">保存失败</span>';
+  // 浮层再报一份:人员面板在左栏下方,手机上可能已经滚出屏幕
+  toast(d.ok ? '已保存这段视频要分析的人:选中 ' + d.chosen + ' 人'
+             : '选人没保存上' + (d.error ? ':' + d.error : ''), !!d.ok);
 }
 
 // ---- 骨架绘制:全部交给 /skel.js ----
@@ -786,11 +820,15 @@ function bindBatchHandles(){
 
 async function batchApply(){
   if (!BATCH) return;
+  // 失败提示原地写一份,**浮层再报一份** —— 原地那份跟着批量框走,
+  // 浮层那份保证无论页面滚到哪都看得见。失败不能比成功更难看见。
   if (!cur.tech){ q('batchmsg').innerHTML =
-      '<span style="color:#f0a8ae">先在右边选一个技术</span>'; return; }
+      '<span style="color:#f0a8ae">先在右边选一个技术</span>';
+      toast('批量没提交:先在右边选一个技术', false); return; }
   var n = batchCount();
   if (!n){ q('batchmsg').innerHTML =
-      '<span style="color:#f0a8ae">这段里系统没检出挥拍</span>'; return; }
+      '<span style="color:#f0a8ae">这段里系统没检出挥拍</span>';
+      toast('批量没提交:这段里系统没检出挥拍', false); return; }
   // 选得很长时多提醒一句。**不加硬限制** —— 100 拍如果真是一整段多球,
   // 标注就是对的;"这段是不是同一个动作"本来就是人的判断,程序不该越权。
   // 后端的 120 条上限只防手滑选中整片,不是质量判据。
@@ -829,6 +867,7 @@ async function batchApply(){
   if (!r.ok || d.error){
     q('batchmsg').innerHTML = '<span style="color:#f0a8ae">' +
         esc(d.error || ('失败 HTTP ' + r.status)) + '</span>';
+    toast('批量没存上:' + (d.error || ('HTTP ' + r.status)), false);
     return;
   }
   (d.times || []).forEach(function(t){
@@ -876,19 +915,90 @@ async function save(){
         (body.tech || '') + ' ' + (body.ok || ''), true);
 }
 
-// 保存反馈。标注是"按一下就过"的高频操作,没有反馈就不知道成没成 ——
-// 用 alert 会打断节奏,所以用就地提示 + 按钮闪一下。
-var _flashTimer = null;
-function flash(msg, ok){
-  var e = q('savemsg');
-  if (e){
-    e.innerHTML = '<span style="color:' + (ok ? '#8fe0ab' : '#f0a8ae') + '">' +
-                  (ok ? '✓ ' : '✗ ') + esc(msg) + '</span>';
-    clearTimeout(_flashTimer);
-    _flashTimer = setTimeout(function(){ e.innerHTML = ''; }, ok ? 2200 : 5000);
+// ---- 操作反馈 ----
+// 标注是"按一下就过"的高频操作,没有反馈就不知道成没成 ——
+// 用 alert 会打断节奏,所以用固定在视口底边的浮层(#toast)+ 按钮闪一下。
+//
+// **以前写进 #savemsg(保存按钮旁边)**,位置跟着页面内容跑:别的按钮点完,
+// 提示可能出现在 1331px 以外;视口一矮,贴底的提示就掉出去。现在浮层固定在
+// 视口里,页面多高、滚到哪都看得见。#savemsg 这个元素留着(不再写字),
+// 免得它消失引起右栏跳动。
+//
+// info=true 表示"导航顺带的提示"(跳到某一拍、时间定到哪)。
+// **它不许盖掉还在显示的失败提示** —— 失败是用户最需要看见的,
+// 不能被一句"跳到 3.2s"冲掉。操作结果(保存/删除/恢复)照常替换。
+var _toastTimer = null, _failUntil = 0;
+function toast(msg, ok, info){
+  var e = q('toast');
+  if (!e) return;
+  if (info && Date.now() < _failUntil) return;
+  e.textContent = (ok ? '✓ ' : '✗ ') + msg;
+  e.className = (ok ? 'ok' : 'bad') + ' on';
+  // 失败用 assertive:读屏软件会打断当前朗读、立刻播报
+  e.setAttribute('aria-live', ok ? 'polite' : 'assertive');
+  var stay = ok ? 2200 : 6000;           // 失败停留更久
+  _failUntil = ok ? 0 : Date.now() + stay;
+  placeToast(e);
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function(){ e.className = e.className.replace(' on', ''); }, stay);
+}
+
+// 浮层放哪:**永远在视口内**(三个候选都是相对视口的固定位置),
+// 只是在其中挑一个**最不挡事**的。
+//
+// 候选:贴底(默认)、抬到"贴底时被盖住的那个控件"上方、贴顶。
+// 打分:盖住主操作按钮(记录这一拍、批量确认)记 100,盖住别的控件各记 1,
+// 挑分最低的,同分按上面的顺序优先。
+//
+// 为什么要打分而不是"哪边空放哪边":375x667 手机上滚到页面最底,
+// 实测**没有谁都不盖的位置** —— 贴底盖住保存按钮,贴顶盖住顶栏 3 个链接
+// + 6 个技术按钮。只能选代价小的:抬到保存按钮上方会盖住备注框,
+// 而备注是保存**之前**填的、保存后会清空,下一步用不到它;
+// 保存按钮则是紧接着最可能再按的那个。
+//
+// 不管放哪,浮层都 pointer-events:none,盖住的控件照样点得动 ——
+// 挑位置只是为了别让人看不见按钮上的字。
+var TOAST_PRIMARY = 'button[onclick="save()"], #btn-batch-ok';
+function _toastScore(e){
+  var t = e.getBoundingClientRect(), s = 0, lowest = Infinity;
+  if (t.top < 0 || t.bottom > innerHeight) return {s: 1e9, lowest: lowest};
+  document.querySelectorAll('button, #techs .t, select, input, textarea, #tl, a[href]')
+    .forEach(function(el){
+      if (e.contains(el)) return;
+      var r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      if (r.right < t.left || r.left > t.right || r.bottom < t.top || r.top > t.bottom) return;
+      s += el.matches(TOAST_PRIMARY) ? 100 : 1;
+      if (r.top < lowest) lowest = r.top;
+    });
+  return {s: s, lowest: lowest};
+}
+function placeToast(e){
+  e.classList.remove('top'); e.style.bottom = '';
+  var base = _toastScore(e);
+  if (!base.s) return;                                   // 贴底谁都不盖:就放这
+  var best = {s: base.s, mode: 'bottom', lift: 0};
+  if (isFinite(base.lowest)){                            // 抬到被盖控件的上方
+    var lift = Math.round(innerHeight - base.lowest + 8);
+    e.style.bottom = lift + 'px';
+    var b = _toastScore(e);
+    if (b.s < best.s) best = {s: b.s, mode: 'lift', lift: lift};
+    e.style.bottom = '';
   }
+  e.classList.add('top');                                // 贴顶
+  var c = _toastScore(e);
+  if (c.s < best.s) best = {s: c.s, mode: 'top'};
+  e.classList.remove('top');
+  if (best.mode === 'lift') e.style.bottom = best.lift + 'px';
+  else if (best.mode === 'top') e.classList.add('top');
+}
+
+function flash(msg, ok, info){
+  toast(msg, ok, info);
+  // 保存按钮闪一下只给真正的操作结果 —— 以前"跳到某一拍"也会让它闪,
+  // 看着像是记录了什么。
   var btn = document.querySelector('button[onclick="save()"]');
-  if (btn && ok){
+  if (btn && ok && !info){
     btn.style.background = '#1d4a2c';
     setTimeout(function(){ btn.style.background = ''; }, 260);
   }
@@ -901,12 +1011,21 @@ async function del(t){
   var desc = row ? ((row['动作类型'] || '') + ' ' + (row['身体动作是否规范'] || '')) : '';
   if (!confirm('删除 ' + (+t).toFixed(1) + 's 这条标注?\n' + desc +
                '\n\n可以在下面的「回收站」里恢复。')) return;
-  await api('/api/delete', {method: 'POST',
+  var resp = await api('/api/delete', {method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({video: q('vid').value, t: t})});
+  var dd = await resp.json().catch(function(){ return {}; });
   labels = labels.filter(function(r){ return Math.abs(r['时间点秒'] - t) > 0.01; });
   render();
   bumpLabeled(q('vid').value, -1);
+  // 以前删完**没有任何提示**。返回值只用来决定提示怎么说 ——
+  // 列表怎么变原样没动(那是删除逻辑,不在这次改动范围)。
+  // removed=0 表示库里其实没删掉东西,要照实说,不能报"已删除"。
+  if (resp.ok && !dd.error && dd.removed)
+    toast('已删除 ' + (+t).toFixed(1) + 's 这条标注 —— 下面的回收站里能恢复', true);
+  else
+    toast('删除没成功(' + (dd.error || (resp.ok ? '库里没找到这一条' : 'HTTP ' + resp.status)) +
+          ')。列表里已经去掉了,刷新页面后如果它还在,就是没删掉', false);
 }
 
 async function showTrash(){
@@ -926,17 +1045,23 @@ async function showTrash(){
       return '<div class="it"><span>' + (+r.t).toFixed(1) + 's &nbsp; ' +
         esc(r.tech || '(未填技术)') + ' &nbsp;<span style="color:#888">删于 ' +
         esc(r.at || '') + '</span></span>' +
-        '<button data-rid="' + r.id + '">恢复</button></div>';
+        '<button data-rid="' + r.id + '" data-t="' + (+r.t).toFixed(1) +
+        '">恢复</button></div>';
     }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('button[data-rid]'), function(b){
       b.onclick = async function(){
         b.disabled = true; b.textContent = '恢复中';
-        await api('/api/restore', {method:'POST',
+        var rr = await api('/api/restore', {method:'POST',
           headers:{'Content-Type':'application/json'},
           body: JSON.stringify({id: +b.getAttribute('data-rid')})});
+        var rd = await rr.json().catch(function(){ return {}; });
         await pick(q('vid').value);     // 重新拉 meta,时间轴和列表跟着更新
         box.style.display = 'none';
         showTrash();                    // 重开,列表里少一条
+        // 以前恢复完没有提示,只能靠"回收站里少了一条"自己看出来。
+        if (rr.ok && !rd.error)
+          toast('已恢复 ' + b.getAttribute('data-t') + 's 这条标注', true);
+        else toast('恢复没成功:' + (rd.error || ('HTTP ' + rr.status)), false);
       };
     });
   } catch(e){ box.innerHTML = '读取失败'; }
@@ -1033,7 +1158,7 @@ q('tl').addEventListener('click', function(ev){
   Array.prototype.forEach.call(q('tl').querySelectorAll('b'), function(x){
     x.classList.remove('on');
   });
-  flash('时间定到 ' + t.toFixed(2) + 's —— 选好技术就能标这一拍', true);
+  flash('时间定到 ' + t.toFixed(2) + 's —— 选好技术就能标这一拍', true, true);
 });
 
 q('btn-batch').onclick = function(){ BATCH ? batchStop() : batchStart(); };
