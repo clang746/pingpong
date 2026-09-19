@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""上传者在自己的视频里标"这是我",并且**真的生效**(任务 6,2026-09-19)。
+
+## 为什么不能直接用多人骨架算
+
+画面里每个人的多人轨迹(`*_persons.npz`)是**每 4 帧采一次**的,
+成长指标用的单人骨架是**逐帧**的。拿同一个人只换采样率实测(5 个视频):
+腕速中位 -27%~-67%、p90 -45%~-74%、每分钟拍数最多 -43%,而且每段偏得
+不一样,没法校正。用它算"我",上传者一点"这是我"曲线就凭空掉一截,
+以为自己退步了 —— 比不生效还糟。
+
+所以做法是:**按"我"那条轨迹引导,逐帧重跑一遍单人骨架**(GPU,worker 里跑)。
+
+## 几条规矩
+
+- 重跑结果放 `work_dir/me/<轨迹号>/`,**不覆盖原来的单人骨架** ——
+  标注、时间轴灰柱、n_strokes 都锚在原骨架上,覆盖了已有标注就错位。
+  放子目录还因为各处都用 `glob("*_angles.csv")[0]` 找角度表,
+  和原文件放同一层会被错拿
+- 选的轨迹和系统自动挑的单人骨架重合 >= SAME_FRAC,就是同一个人,不重跑
+- 同一 (视频, 轨迹) 只重跑一次,来回切换直接用缓存
+- 成长数据:当前的"我"重跑完了就用 me 目录算,否则用原目录
+"""
+import glob
+import os
+import sys
+
+import numpy as np
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "analysis"))
+import db as D
+
+SAME_FRAC = 0.9          # 重合到这个比例就算同一个人,不重跑
+MATCH_TORSO = 0.3        # 两副骨架关键点中位距离 < 这么多个躯干长,算"是同一个人"
+MAX_GUIDE_GAP = 12       # 轨迹两次采样相隔超过这么多帧就不插值(那段人丢了)
+LSH, RSH, LHIP, RHIP = 5, 6, 11, 12
+
+
+def work_dir(v):
+    try:
+        if v["work_dir"]:
+            return v["work_dir"]
+    except (KeyError, IndexError):
+        pass
+    return os.path.join(D.UPLOAD_DIR, "..", "processed", str(v["id"]))
+
+
+def me_dir(wd, track_id):
+    return os.path.join(wd, "me", str(int(track_id)))
+
+
+def has_me_result(wd, track_id):
+    return bool(glob.glob(os.path.join(me_dir(wd, track_id), "*_angles.csv")))
+
+
+def _tracks(wd):
+    import multi_person as MP
+    hit = glob.glob(os.path.join(wd, "*_persons.npz"))
+    if not hit:
+        return None, None
+    return MP.load(hit[0])
+
+
+def track_ids(wd):
+    tr, _ = _tracks(wd)
+    return [t["tid"] for t in tr] if tr else []
+
+
+def _torso(kp, sc):
+    ok = (sc[:, LSH] > .3) & (sc[:, RSH] > .3) & (sc[:, LHIP] > .3) & (sc[:, RHIP] > .3)
+    if ok.sum() < 5:
+        return None
+    sh = (kp[ok, LSH] + kp[ok, RSH]) / 2
+    hp = (kp[ok, LHIP] + kp[ok, RHIP]) / 2
+    return float(np.median(np.linalg.norm(sh - hp, axis=1)))
+
+
+def auto_overlap(wd):
+    """系统自动挑的单人骨架,落在各条多人轨迹上的比例。→ {track_id: 比例}
+
+    逐个多人采样帧,看单人骨架离哪条轨迹最近(关键点中位距离 < MATCH_TORSO
+    个躯干长才算对上)。任务 6 调查时用的同一套比法。
+    """
+    from skeleton_sequence import load_keypoints
+    tr, _ = _tracks(wd)
+    got = load_keypoints(wd)
+    if not tr or got is None:
+        return {}
+    kp, sc, fr, _fps = got
+    tl = _torso(kp, sc) or 100.0
+    idx = {int(f): i for i, f in enumerate(fr)}
+    votes, n = {}, 0
+    for f in sorted({int(x) for t in tr for x in t["frames"]}):
+        if f not in idx:
+            continue
+        a, asc = kp[idx[f]], sc[idx[f]]
+        best = None
+        for t in tr:
+            w = np.where(t["frames"] == f)[0]
+            if not len(w):
+                continue
+            ok = (asc > .3) & (t["sc"][w[0]] > .3)
+            if ok.sum() < 5:
+                continue
+            d = float(np.median(np.linalg.norm(a[ok] - t["kp"][w[0]][ok], axis=1))) / tl
+            if best is None or d < best[1]:
+                best = (t["tid"], d)
+        n += 1
+        if best and best[1] < MATCH_TORSO:
+            votes[best[0]] = votes.get(best[0], 0) + 1
+    return {k: v / n for k, v in votes.items()} if n else {}
+
+
+def auto_track(wd):
+    """系统自动挑的是哪条轨迹。→ (track_id, 比例) 或 (None, 0)"""
+    ov = auto_overlap(wd)
+    if not ov:
+        return None, 0.0
+    k = max(ov, key=ov.get)
+    return k, ov[k]
+
+
+def guide_for(wd, track_id):
+    """→ frame_idx -> 中心点 或 None。多人轨迹每 4 帧一个点,中间线性插值;
+    两点相隔太远(人丢了)或在轨迹覆盖范围外,返回 None —— 那几帧宁可空着。
+    中心点的算法和多人轨迹、pick_person 一致:置信够的关键点取平均。"""
+    tr, _ = _tracks(wd)
+    t = next((x for x in (tr or []) if x["tid"] == int(track_id)), None)
+    if t is None:
+        raise ValueError("这段视频里没有 %s 号轨迹" % track_id)
+    fs, cs = [], []
+    for f, k, s in zip(t["frames"], t["kp"], t["sc"]):
+        v = k[s >= 0.3]
+        if len(v) >= 6:
+            fs.append(int(f))
+            cs.append(v.mean(axis=0))
+    fs = np.asarray(fs)
+    cs = np.asarray(cs, dtype=float)
+
+    def g(fi):
+        if not len(fs) or fi < fs[0] or fi > fs[-1]:
+            return None
+        j = int(np.searchsorted(fs, fi))
+        if fs[j] == fi:
+            return cs[j]
+        a, b = j - 1, j
+        if fs[b] - fs[a] > MAX_GUIDE_GAP:
+            return None
+        w = (fi - fs[a]) / (fs[b] - fs[a])
+        return cs[a] + (cs[b] - cs[a]) * w
+    return g
+
+
+# ------------------------------------------------------------ 状态与生效 ----
+def state(con, v):
+    """这段视频"我"的现状,给 /myvideo、成长页、标注台用。
+
+    → {track, status, overlap, note}。status:
+        None        没选过"我"
+        same        选的就是系统原来分析的人,数据不变
+        queued/running  正在按你选的人重新分析
+        done        已按你选的人重新分析,数据有变化
+        failed      重新分析失败(数据还是原来的)
+    """
+    tid = D.current_self_pick(con, v["id"])
+    if tid is None:
+        return {"track": None, "status": None, "note": ""}
+    r = con.execute("SELECT overlap FROM self_pick_log WHERE video_id=?"
+                    " ORDER BY id DESC LIMIT 1", (v["id"],)).fetchone()
+    ov = r["overlap"] if r else None
+    if ov is not None and ov >= SAME_FRAC:
+        return {"track": tid, "status": "same", "overlap": ov,
+                "note": "你选的就是系统原来分析的那个人,数据不变"}
+    wd = work_dir(v)
+    j = D.me_job(con, v["id"], tid)
+    st = j["status"] if j else "queued"
+    if st == "done" and has_me_result(wd, tid):
+        if not con.execute("SELECT 1 FROM growth_metrics WHERE video_id=?",
+                           (v["id"],)).fetchone():
+            return {"track": tid, "status": "done", "overlap": ov,
+                    "note": "已按你选的人重新分析,但这段里你的挥拍太少或太短,"
+                            "算不出指标,这段暂不计入成长记录"}
+        return {"track": tid, "status": "done", "overlap": ov,
+                "note": "这段视频已按你选的人重新分析,数据有变化"}
+    if st == "failed":
+        return {"track": tid, "status": "failed", "overlap": ov,
+                "note": "按你选的人重新分析没成功,现在显示的还是原来那个人的数据"}
+    return {"track": tid, "status": st, "overlap": ov,
+            "note": "正在按你选的人重新分析,完成前显示的还是原来那个人的数据"}
+
+
+def growth_source(con, v):
+    """成长数据该用哪份单人骨架算。→ 目录"""
+    s = state(con, v)
+    wd = work_dir(v)
+    if s["status"] == "done":
+        return me_dir(wd, s["track"])
+    return wd
+
+
+def save_growth(con, v):
+    """按当前该用的骨架重算这段视频的成长记录。→ True 算出来了 / False 算不出
+
+    和 worker.process_one 里那段同一套算法(人工标注优先、按上传周归档)。
+    """
+    if not v["uploader_id"]:
+        return False
+    import growth_metrics as GM
+    human = [(r["t_sec"], r["technique"]) for r in con.execute(
+        "SELECT t_sec, technique FROM labels WHERE video_id=? AND deleted_at IS NULL",
+        (v["id"],))]
+    src = growth_source(con, v)
+    rep = GM.video_report(src, human=human, view=v["view_hint"] or None)
+    wk = GM.week_key(v["uploaded_at"])
+    if not rep or not wk:
+        if src != work_dir(v):
+            # 按"我"算不出(他在这段里挥拍太少/太短)。**不能留着原来那个人的数据**
+            # 冒充他的 —— 这段就不计入,界面照实说(见 state)
+            D.clear_growth(con, v["id"])
+        return False
+    D.save_growth(con, v["id"], v["uploader_id"], wk, rep["metrics"])
+    D.save_growth_tech(con, v["id"], v["uploader_id"], wk, rep["techniques"])
+    return True
+
+
+def choose(con, v, track_id, user_id):
+    """记下"我是哪一个"并让它生效。→ {state, forced, queued}
+
+    同一个人(重合 >= SAME_FRAC)不重跑;这条轨迹重跑过就直接用缓存;
+    都不是才排 GPU 任务,由 worker 去跑。能立刻生效的,成长记录当场重算。
+    """
+    wd = work_dir(v)
+    ov = None
+    if track_id is not None:
+        if int(track_id) not in track_ids(wd):
+            raise ValueError("这段视频里没有 %s 号" % track_id)
+        ov = round(float(auto_overlap(wd).get(int(track_id), 0.0)), 3)
+    forced = D.add_self_pick(con, v["id"], track_id, user_id, overlap=ov)
+    queued = False
+    if track_id is not None and (ov or 0) < SAME_FRAC:
+        j = D.me_job(con, v["id"], track_id)
+        if not (j and j["status"] == "done" and has_me_result(wd, track_id)):
+            if j and j["status"] == "done":          # 记着跑完了,文件却没了:重排
+                with con:
+                    con.execute("UPDATE me_jobs SET status='failed', note='结果文件不见了'"
+                                " WHERE id=?", (j["id"],))
+            D.queue_me_job(con, v["id"], track_id)
+            queued = D.me_job(con, v["id"], track_id)["status"] in ("queued", "running")
+    s = state(con, v)
+    if s["status"] in (None, "same", "done"):
+        save_growth(con, v)        # 立刻生效:改回原来的人,或用缓存的重跑结果
+    return {"state": s, "forced": forced, "queued": queued}
+
+
+def run_job(con, job, model):
+    """worker 调:按引导轨迹逐帧重跑单人骨架,存进 me 目录;跑完若它仍是当前的"我",
+    重算成长记录。→ (ok, 说明)。调用方负责持 gpu_lock。"""
+    import types
+    import batch_reference as br
+    v = con.execute("SELECT * FROM videos WHERE id=?", (job["video_id"],)).fetchone()
+    if not v:
+        return False, "视频不存在"
+    wd = work_dir(v)
+    out = me_dir(wd, job["track_id"])
+    os.makedirs(out, exist_ok=True)
+    name = os.path.basename(glob.glob(os.path.join(wd, "*_angles.csv"))[0])[:-len("_angles.csv")]
+    args = types.SimpleNamespace(hand="right", stride=1, top_peaks=3)
+    br.analyze_one(model, v["stored_path"], out, name, args,
+                   guide=guide_for(wd, job["track_id"]))
+    # 先标 done 再算成长:growth_source 看的是任务状态
+    D.finish_me_job(con, job["id"], True, "重跑完成")
+    if D.current_self_pick(con, v["id"]) == int(job["track_id"]):
+        ok = save_growth(con, v)
+        return True, "重跑完成" + ("" if ok else ",但成长记录算不出(数据不全/太短)")
+    return True, "重跑完成(上传者已改选别人,结果先存着,改回来直接用)"

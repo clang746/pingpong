@@ -68,13 +68,21 @@ def trunk_lean(l_sh, r_sh, l_hip, r_hip):
     return float(np.degrees(np.arccos(cosang)))
 
 
-def pick_person(keypoints, scores, prev_center=None):
+def pick_person(keypoints, scores, prev_center=None, guide=None):
     """多人时选主角。
 
     策略: 首帧选骨架包围盒面积最大的人(主角通常离镜头最近、画面占比最大);
     之后每帧选中心点离上一帧最近的人(跟踪,防止身份跳到路人身上)。
     返回 (kpts[26,2], score[26], center) 或 (None, None, prev_center)。
+
+    guide:这一帧"该跟的那个人"的中心点(上传者在 /myvideo 点了"这是我",
+    由 backend/self_pick.py 从多人轨迹插值出来)。给了就**只认离它最近、
+    且离得不远的那个人**;离得远(那个人这一帧没检出)就宁可这帧空着,
+    也不去抓别人。**不给(None)时和原来一模一样** —— 所有普通上传都走这条路,
+    行为不能变(2026-09-19 用新旧代码逐项对比验证过)。
     """
+    if guide is not None:
+        return _pick_guided(keypoints, scores, guide, prev_center)
     if keypoints is None or len(keypoints) == 0:
         return None, None, prev_center
     cands = []
@@ -92,6 +100,32 @@ def pick_person(keypoints, scores, prev_center=None):
     else:
         k, s, center, _ = max(cands, key=lambda c: c[3])
     return k, s, center
+
+
+# 引导模式下,候选人中心离引导点超过"他自己身高"的这个比例,就算这一帧
+# 没检出要跟的人。引导点是每 4 帧一个的多人轨迹插值出来的,4 帧里人最多
+# 挪小半个身位;而旁边的人通常离开大半个身位以上。
+GUIDE_MAX_FRAC = 0.5
+
+
+def _pick_guided(keypoints, scores, guide, prev_center):
+    """按引导点选人。→ 同 pick_person。离引导点都太远时返回 (None, None, prev_center)。"""
+    if keypoints is None or len(keypoints) == 0:
+        return None, None, prev_center
+    g = np.asarray(guide, dtype=float)
+    best = None
+    for k, s in zip(keypoints, scores):
+        valid = k[s >= MIN_SCORE]
+        if len(valid) < 5:
+            continue
+        center = valid.mean(axis=0)
+        d = float(np.linalg.norm(center - g))
+        h = float(np.ptp(valid[:, 1])) or 1.0
+        if d <= GUIDE_MAX_FRAC * h and (best is None or d < best[3]):
+            best = (k, s, center, d)
+    if best is None:
+        return None, None, prev_center
+    return best[0], best[1], best[2]
 
 
 def get(kpts, kscores, name):

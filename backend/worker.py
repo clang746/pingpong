@@ -369,6 +369,38 @@ def run_once(device="cpu"):
     return n_ok
 
 
+def run_me_jobs(device="cpu"):
+    """上传者在 /myvideo 点了"这是我",而那个人不是系统原来分析的 ——
+    按他选的轨迹逐帧重跑单人骨架(见 backend/self_pick.py)。→ 跑了几个
+
+    **和普通处理分开**:process_one 一行没动,普通上传的结果和以前逐项一致
+    (2026-09-19 新旧代码对比过)。重跑同样持 GPU 锁。
+    """
+    import self_pick as SP
+    con = D.init()
+    n = 0
+    while True:
+        j = D.claim_me_job(con)
+        if not j:
+            return n
+        print("按上传者选的人重跑:视频 #%s 轨迹 %s" % (j["video_id"], j["track_id"]),
+              flush=True)
+        _beat(阶段="按上传者选的人重跑", 当前="#%s 轨迹 %s" % (j["video_id"], j["track_id"]))
+        _awake(True)
+        try:
+            with gpu_lock.hold("worker-重跑我"):
+                ok, why = SP.run_job(con, j, _pose_model(device))
+            if not ok:
+                D.finish_me_job(con, j["id"], False, why)
+        except Exception as e:
+            ok, why = False, str(e)
+            D.finish_me_job(con, j["id"], False, why)
+        finally:
+            _awake(False)
+        print("    " + ("完成:" if ok else "失败:") + why[:120], flush=True)
+        n += 1
+
+
 def _recover_stuck(con):
     """把上次崩溃/被杀留下的 processing 放回队列。
 
@@ -388,6 +420,9 @@ def main():
     except Exception:
         pass
     _recover_stuck(D.init())
+    n_back = D.recover_me_jobs(D.init())
+    if n_back:
+        print("把 %d 个上次没跑完的重跑任务放回队列" % n_back, flush=True)
     ap = argparse.ArgumentParser(description="骨架处理队列")
     ap.add_argument("--watch", action="store_true", help="常驻轮询")
     ap.add_argument("--interval", type=int, default=30)
@@ -396,7 +431,8 @@ def main():
     os.makedirs(PROCESSED_DIR, exist_ok=True)
     if not args.watch:
         n = run_once(args.device)
-        print(f"本轮处理完成 {n} 个")
+        m = run_me_jobs(args.device)
+        print(f"本轮处理完成 {n} 个,按上传者选的人重跑 {m} 个")
         return
     print(f"常驻模式,每 {args.interval} 秒扫一次队列。Ctrl+C 停止。")
     try:
@@ -409,6 +445,9 @@ def main():
             n = run_once(args.device)
             if n:
                 print(f"  处理了 {n} 个,继续等待...")
+            m = run_me_jobs(args.device)
+            if m:
+                print(f"  按上传者选的人重跑了 {m} 个")
         except KeyboardInterrupt:
             print("已停止")
             return

@@ -322,6 +322,18 @@ async function load(){
   var keys = Object.keys(d.metric_names);
   var h = '';
 
+  // ---- 按"这是我"重新分析过的视频(任务 6) ----
+  // **曲线不能无声无息地跳。** 选了"这是我"后,那段视频的数据改用本人的骨架算,
+  // 数字会变 —— 要在看数字之前就告诉他为什么变,免得以为自己退步了。
+  if (d.me_notes && d.me_notes.length){
+    h += '<div class="card cav"><h2>有视频按你选的人重新分析了</h2><ul>';
+    d.me_notes.forEach(function(n){
+      h += '<li><a href="/myvideo?v=' + n.id + '" style="color:#8ab4f8">' + esc(n.name) +
+           '</a>:' + esc(n.note) + '</li>';
+    });
+    h += '</ul></div>';
+  }
+
   // ---- 主角:雷达图 + 一句话 ----
   h += '<div class="card"><h2>' + esc(cur) + ' 的动作画像</h2>';
   h += '<div class="lead">' + leadText(axes, prev) + '</div>';

@@ -162,8 +162,12 @@ def main():
         print("⚠️ 有失败条目,检查 _index.csv 的'错误'列——不要只看退出码!")
 
 
-def analyze_one(model, video, out_dir, name, args):
-    """精简版单视频分析(复用 arv 的函数),返回摘要 dict。"""
+def analyze_one(model, video, out_dir, name, args, guide=None):
+    """精简版单视频分析(复用 arv 的函数),返回摘要 dict。
+
+    guide:可选,frame_idx -> 这一帧要跟的人的中心点(或 None = 这帧不跟任何人)。
+    上传者点了"这是我"时由 backend/self_pick.py 给;**不给时行为和原来一模一样**。
+    """
     cap = open_video(video)
     fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
     H = "r_" if args.hand == "right" else "l_"
@@ -181,7 +185,15 @@ def analyze_one(model, video, out_dir, name, args):
             break
         if fi % args.stride:
             continue
-        kpts, kscores, prev_center = arv.pick_person(*model(frame), prev_center)
+        if guide is None:
+            kpts, kscores, prev_center = arv.pick_person(*model(frame), prev_center)
+        else:
+            # 引导模式:这一帧要跟的人不在轨迹覆盖范围内(g 为 None)就空着,
+            # 不退回"跟最近的人" —— 那样又会跟到别人身上
+            g = guide(fi)
+            kpts, kscores, prev_center = (
+                arv.pick_person(*model(frame), prev_center, guide=g)
+                if g is not None else (None, None, prev_center))
         t = fi / fps
         if kpts is None:
             rows.append({"frame": fi, "time_s": t})

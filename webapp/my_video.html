@@ -49,6 +49,24 @@
  .tl u{position:absolute;top:0;bottom:0;width:2px;background:#ffd23f;pointer-events:none}
  .thin{color:#6f6f6f;font-size:12px;line-height:1.7}
  .msg{color:#bbb;font-size:14px}
+
+ /* "哪个是你":颜色块和画面上的骨架是同一个色表、同一个下标(PCOL[pi]) */
+ .me-row{display:flex;align-items:center;gap:10px;padding:7px 0;
+         border-bottom:1px solid #262626;font-size:14px;flex-wrap:wrap}
+ .me-row:last-child{border-bottom:0}
+ .chip{width:14px;height:14px;border-radius:3px;flex:0 0 auto}
+ .me-row .who{flex:1 1 auto;min-width:8em}
+ .me-row .sub2{color:#888;font-size:12px;margin-left:6px}
+ .me-row button{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #3a3a3a;
+                background:#262626;color:#ddd;font-size:14px;cursor:pointer}
+ .me-row button.on{background:#1d4a2c;border-color:#2e6b41;color:#b6f0c8;cursor:default}
+ .tag2{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;
+       background:#23324a;color:#9db4ea;margin-left:6px}
+ /* 重新分析的说明。**曲线不能无声无息地跳**:选了"这是我"数据会变,要照实说 */
+ .menote{border-radius:10px;padding:10px 13px;font-size:14px;line-height:1.7;margin-bottom:10px;
+         background:#1f2a36;border:1px solid #2d4057;color:#b9cde3}
+ .menote.done{background:#16301f;border-color:#2e6b41;color:#b6f0c8}
+ .menote.bad{background:#3a1618;border-color:#6a2a2e;color:#ffc9cc}
 </style>
 <script src="/topbar.js"></script>
 <script src="/skel.js"></script>
@@ -66,6 +84,16 @@ function api(u){ return fetch(u, {headers: {'X-Token': tok()}}); }
 
 var VID = parseInt(new URLSearchParams(location.search).get('v'), 10);
 var KP = null, D = null;
+// 多人骨架 + "哪个是你"(任务 6)。色表和标注台同一份,按人的下标取色,
+// 列表色块和画面骨架颜色一一对应。
+var PERS = null;
+var PCOL = ['#ffd23f','#4fc3f7','#81c784','#ff8a65','#ba68c8','#f06292',
+            '#a1887f','#90a4ae'];
+// 画面上加粗的那个人:选了"我"就是"我";没选过就是系统现在分析的那个
+function focusTrack(){
+  if (!PERS) return null;
+  return (PERS.me && PERS.me.track != null) ? PERS.me.track : PERS.auto_track;
+}
 
 // 骨架跟踪的警告要翻成人话 —— "跳变 4 次,最大 1.5 个躯干长"对用户没意义,
 // 他需要知道的是:这意味着什么、他能做什么。
@@ -117,6 +145,7 @@ async function load(){
     return;
   }
 
+  h += '<div id="menote"></div>';
   (D.warnings || []).forEach(function(w){ h += warnHtml(w); });
   h += '<div class="card">' +
        '<div class="stage"><video id="v" controls playsinline preload="metadata"></video>' +
@@ -126,18 +155,141 @@ async function load(){
        '<div class="tl" id="tl" title="绿色 = 系统检出的挥拍,点一下跳过去;黄色 = 当前位置"></div>' +
        '<div class="thin" style="margin-top:8px">绿色竖线是<b>系统自动检出的挥拍位置</b>,' +
        '共 ' + (D.strokes || []).length + ' 拍。点一下跳过去看;点空白处跳到那个时刻。<br>' +
-       '这只是"哪里挥了拍",不代表对技术或动作好坏的判断。</div></div>';
+       '这只是"哪里挥了拍",不代表对技术或动作好坏的判断。</div></div>' +
+       '<div class="card" id="mebox" style="display:none"></div>';
   q('box').innerHTML = h;
+  showMeNote(D.me);
 
   var V = q('v');
   // <video src> 发不出自定义请求头,令牌只能走查询参数
   V.src = '/video/' + VID + '?t=' + encodeURIComponent(tok());
-  var redraw = function(){ SKEL.draw(q('ov'), V, KP, q('showskel').checked); };
+  // 有多人骨架就画多人(选"哪个是你"要看得见每个人);没有就退回单人
+  var redraw = function(){
+    if (PERS) SKEL.drawMulti(q('ov'), V, PERS,
+                             function(t){ return t === focusTrack(); }, PCOL,
+                             q('showskel').checked);
+    else SKEL.draw(q('ov'), V, KP, q('showskel').checked);
+  };
   SKEL.bind(V, redraw);
   q('showskel').onchange = redraw;
   V.addEventListener('timeupdate', moveCursor);
   V.addEventListener('loadedmetadata', renderTl);
   loadKp(redraw);
+  loadPersons(redraw);
+}
+
+// "正在按你选的人重新分析" / "已按你选的人重新分析,数据有变化" —— 服务端给的原话照登
+function showMeNote(me){
+  var e = q('menote');
+  if (!e) return;
+  if (!me || !me.status){ e.innerHTML = ''; return; }
+  var cls = me.status === 'done' ? 'done' : me.status === 'failed' ? 'bad' : '';
+  e.innerHTML = '<div class="menote ' + cls + '">' + esc(me.note) + '</div>';
+}
+
+async function loadPersons(redraw){
+  try {
+    var r = await api('/api/my/persons/' + VID);
+    var d = await r.json();
+    if (!r.ok || !d.has || !d.persons || !d.persons.length) return;
+    PERS = d;
+    renderMe();
+    redraw();
+  } catch(e){}
+}
+
+function renderMe(){
+  var box = q('mebox');
+  if (!box || !PERS) return;
+  var me = PERS.me && PERS.me.track;
+  var h = '<div style="font-weight:600;margin-bottom:4px">画面里哪个是你?</div>' +
+    '<div class="thin" style="margin-bottom:6px">系统检出了 ' + PERS.persons.length +
+    ' 个人,颜色和画面上的骨架对应(加粗实线的是现在用来算你数据的那个)。' +
+    (PERS.can_pick ? '如果系统分析的不是你,点你自己那一行的「这是我」,' +
+      '之后你的成长数据就按你本人的动作算。' : '这段视频不是用户上传的,没有"本人"可选。') +
+    '</div>';
+  // 按人在画面里的大小排,大的在前 —— 拍自己的人通常离镜头近。检出二十几个人
+  // (背景里的观众)时手机上翻不完,默认只列前 SHOW_N 个,其余收起;
+  // 当前的"我"和系统正在分析的那个人不管排第几都列出来。
+  // **编号和颜色仍按原下标 pi** —— 和画面上的骨架、标注台的"N号"对得上。
+  var SHOW_N = 6;
+  var order = PERS.persons.map(function(p, pi){ return {p: p, pi: pi}; })
+    .sort(function(a, b){ return ((b.p.info || {})['人高占画面'] || 0) -
+                                 ((a.p.info || {})['人高占画面'] || 0); });
+  var hidden = 0;
+  order.forEach(function(o, rank){
+    var p = o.p, pi = o.pi;
+    var f = p.info || {};
+    var isMe = me === p.track_id;
+    var isAuto = PERS.auto_track === p.track_id;
+    var fold = rank >= SHOW_N && !isMe && !isAuto;
+    if (fold) hidden++;
+    h += '<div class="me-row' + (fold ? ' fold' : '') + '"' + (fold ? ' style="display:none"' : '') +
+      '><span class="chip" style="background:' + PCOL[pi % PCOL.length] +
+      '"></span><span class="who"><b>' + (pi + 1) + ' 号</b>' +
+      '<span class="sub2">高' + Math.round((f['人高占画面'] || 0) * 100) + '%</span>' +
+      (isAuto && me == null ? '<span class="tag2">系统现在分析的是这个人</span>' : '') +
+      '</span>' +
+      (PERS.can_pick
+        ? '<button data-tid="' + p.track_id + '" class="' + (isMe ? 'on' : '') + '">' +
+          (isMe ? '✓ 这是你' : '这是我') + '</button>'
+        : '') +
+      '</div>';
+  });
+  if (hidden)
+    h += '<a href="#" id="me-more" class="thin" style="display:inline-flex;align-items:center;' +
+         'min-height:40px;color:#8ab4f8">还有 ' + hidden + ' 个人(画面里较小的),展开</a>';
+  if (PERS.can_pick && me != null)
+    h += '<div class="thin" style="margin-top:6px">选错了?点对的那一行就行;' +
+         '<a href="#" id="me-undo" style="color:#8ab4f8">撤销,改回系统自动挑的</a></div>';
+  h += '<div id="me-msg" class="thin" style="margin-top:4px"></div>';
+  box.innerHTML = h;
+  box.style.display = '';
+  Array.prototype.forEach.call(box.querySelectorAll('button[data-tid]'), function(b){
+    b.onclick = function(){
+      var tid = +b.getAttribute('data-tid');
+      if (tid !== me) setMe(tid);
+    };
+  });
+  var u = q('me-undo');
+  if (u) u.onclick = function(ev){ ev.preventDefault(); setMe(null); };
+  var more = q('me-more');
+  if (more) more.onclick = function(ev){
+    ev.preventDefault();
+    Array.prototype.forEach.call(box.querySelectorAll('.me-row.fold'),
+                                 function(r){ r.style.display = ''; });
+    more.style.display = 'none';
+  };
+}
+
+// 服务端确认了才改界面(和标注台同一条规矩):失败就原样不动,照实说
+async function setMe(tid){
+  var m = q('me-msg');
+  if (m) m.textContent = '保存中…';
+  try {
+    var r = await fetch('/api/my/me/' + VID, {method: 'POST',
+      headers: {'X-Token': tok(), 'Content-Type': 'application/json'},
+      body: JSON.stringify({track_id: tid})});
+    var d = await r.json().catch(function(){ return {}; });
+    if (!r.ok || !d.ok){
+      if (m) m.innerHTML = '<span style="color:#ffb4b8">没保存上:' +
+        esc(d.error || ('HTTP ' + r.status)) + '</span>';
+      return;
+    }
+    PERS.me = d.me;
+    renderMe();
+    showMeNote(d.me);
+    if (q('ov')) SKEL.drawMulti(q('ov'), q('v'), PERS,
+                                function(t){ return t === focusTrack(); }, PCOL,
+                                q('showskel').checked);
+    var m2 = q('me-msg');
+    if (m2) m2.innerHTML = '<span style="color:#8fe0ab">已保存。' + esc(d.me.note || '已改回系统自动挑的人') + '</span>';
+    // 灰柱跟着换(立刻生效时用"我"的骨架检出的挥拍);只重画时间轴,视频不重载
+    var r2 = await api('/api/my/video/' + VID);
+    if (r2.ok){ D = await r2.json(); renderTl(); }
+  } catch(e){
+    if (m) m.innerHTML = '<span style="color:#ffb4b8">没保存上:连不上服务器</span>';
+  }
 }
 
 async function loadKp(redraw){

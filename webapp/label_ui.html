@@ -269,6 +269,9 @@
       <div id="plist"></div>
       <button id="psave" style="width:100%;margin-top:8px">保存选择</button>
       <div id="pmsg" style="font-size:12px;margin-top:6px"></div>
+      <div id="pme" style="font-size:12px;margin-top:6px;color:#9db4ea"></div>
+      <a href="#" id="plog-btn" style="font-size:12px;color:#8ab4f8">选人历史(可恢复以前的选择)</a>
+      <div id="plog" style="display:none;font-size:12px;margin-top:6px"></div>
     </div>
     <div class="box">
       <h3>1. 这一拍是什么技术</h3>
@@ -773,6 +776,10 @@ async function loadPersons(name){
       '<span style="display:inline-block;width:10px;height:10px;background:' + col +
       ';border-radius:2px;margin:0 6px"></span>' +
       '<b>' + (i + 1) + '号</b> ' +
+      // 上传者本人在"我的视频"里说"这是我"的那一个(任务 6)
+      (d.me && d.me.track === p.track_id
+        ? '<span style="background:#23324a;color:#9db4ea;border-radius:10px;' +
+          'padding:0 7px;font-size:12px;margin-right:4px">上传者本人</span>' : '') +
       '<span style="color:#888;font-size:12px">高' +
       Math.round(f['人高占画面'] * 100) + '% · 腕动' + f['手腕活动量'] +
       (f['持拍手'] ? ' · ' + (f['持拍手'] === 'right' ? '右手' : '左手') : '') +
@@ -780,6 +787,14 @@ async function loadPersons(name){
   });
   q('plist').innerHTML = h;
   q('pbox').style.display = '';
+  // 冲突规则要让工作人员看得见,不然他排除了人、保存后又被改回来,会以为出了 bug
+  var mi = d.me && d.me.track != null
+    ? d.persons.map(function(p){ return p.track_id; }).indexOf(d.me.track) : -1;
+  q('pme').textContent = mi >= 0
+    ? (mi + 1) + '号是上传者本人(本人在"我的视频"里选的)。他一定会被分析:' +
+      '这里排除他,保存时会按"以本人为准"改回要分析;你勾的其他人不受影响。'
+    : '';
+  q('plog').style.display = 'none';
   Array.prototype.forEach.call(q('plist').querySelectorAll('input'), function(cb){
     cb.onchange = function(){
       PSEL[cb.getAttribute('data-tid')] = cb.checked;
@@ -806,7 +821,58 @@ async function savePersons(){
   // 浮层再报一份:人员面板在左栏下方,手机上可能已经滚出屏幕
   toast(res.ok ? '已保存这段视频要分析的人:选中 ' + res.d.chosen + ' 人'
                : '选人没保存上:' + res.why, res.ok);
+  // 排除了上传者本人:服务端按"以本人为准"把他改回了要分析。照实说,
+  // 并重读一遍 —— 勾选框要和库里一致,不能还显示"没勾"
+  if (res.ok && res.d.forced != null){
+    var fi = PERSONS.persons.map(function(p){ return p.track_id; }).indexOf(res.d.forced);
+    toast('已保存。' + (fi + 1) + '号是上传者本人,按"以本人为准"保留为要分析;你勾的其他人照你的选择存了',
+          true, false, true);
+    await loadPersons(q('vid').value);
+  }
 }
+
+// 选人历史:工作人员每次保存的整份选择 + 上传者每次说"我是哪一个"。
+// 以前保存一次就把上一份删掉,想改回去找不到(任务 6 改成只增不删)。
+q('plog-btn').onclick = async function(ev){
+  ev.preventDefault();
+  var box = q('plog');
+  if (box.style.display === 'block'){ box.style.display = 'none'; return; }
+  box.style.display = 'block'; box.textContent = '读取中…';
+  var vid = q('vid').value;
+  var num = function(tid){
+    var i = PERSONS ? PERSONS.persons.map(function(p){ return p.track_id; }).indexOf(tid) : -1;
+    return i >= 0 ? (i + 1) + '号' : ('轨迹' + tid);
+  };
+  try {
+    var r = await api('/api/persons/' + encodeURIComponent(vid) + '/log');
+    var d = await r.json();
+    var h = '';
+    (d.self || []).forEach(function(s){
+      h += '<div style="padding:3px 0;color:#9db4ea">' + esc(s.at) + ' 上传者 ' +
+           esc(s.username || '') + ':' + (s.track_id == null ? '撤销了"这是我"'
+             : '"我是 ' + num(s.track_id) + '"') + '</div>';
+    });
+    (d.staff || []).forEach(function(s, k){
+      var on = s.picks.filter(function(p){ return p.chosen; }).map(function(p){ return num(p.track_id); });
+      h += '<div style="padding:4px 0;border-top:1px solid #2a2a2a">' + esc(s.at) + ' ' +
+           esc(s.username || '') + ':选中 ' + (on.length ? on.join('、') : '(没人)') +
+           (s.note ? ' <span style="color:#888">(' + esc(s.note) + ')</span>' : '') +
+           (k === 0 ? ' <span style="color:#8fe0ab">← 当前</span>'
+             : ' <button data-log="' + s.id + '" style="padding:1px 8px;font-size:12px">恢复这次</button>') +
+           '</div>';
+    });
+    box.innerHTML = h || '还没有任何选人记录。';
+    Array.prototype.forEach.call(box.querySelectorAll('button[data-log]'), function(b){
+      b.onclick = async function(){
+        var res = await post('/api/persons/' + encodeURIComponent(vid) + '/restore',
+                             {log_id: +b.getAttribute('data-log')});
+        if (!res.ok){ toast('没恢复成:' + res.why, false); return; }
+        toast('已恢复那一次的选择(选中 ' + res.d.chosen + ' 人);恢复本身也记了一笔', true);
+        await loadPersons(vid);
+      };
+    });
+  } catch(e){ box.textContent = '读取失败'; }
+};
 
 // ---- 骨架绘制:全部交给 /skel.js ----
 //

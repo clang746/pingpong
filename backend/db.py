@@ -771,6 +771,14 @@ TECH_COLS = ("wrist_speed_med", "elbow_rom", "recover_s",
              "contact_spread", "repeat_sim", "rhythm_cv")
 
 
+def clear_growth(con, video_id):
+    """这段视频不计入成长记录(按上传者选的人算不出指标时用,见 self_pick.save_growth)。
+    成长记录是从骨架算出来的,随时能重算,删掉不丢任何人的成果。"""
+    with con:
+        con.execute("DELETE FROM growth_metrics WHERE video_id=?", (video_id,))
+        con.execute("DELETE FROM growth_technique WHERE video_id=?", (video_id,))
+
+
 def save_growth_tech(con, video_id, uploader_id, week, techs):
     """存一个视频的分技术评价。techs 是 growth_metrics.by_technique 的返回。
 
@@ -972,6 +980,24 @@ _GUARDS = {
                        ORDER BY id DESC LIMIT 1), '') <> 'done'
         BEGIN SELECT RAISE(ABORT,
           '「标完了」要先记进 label_done_log:用 db.set_label_status'); END""",
+    # 选人的两份记录也只增不删:"工作人员之前的选择能恢复"、"上传者每次选
+    # '这是我'都留记录"(任务 6),删了改了就恢复不了、也追溯不了。
+    "guard_subject_log_no_update": """
+        CREATE TRIGGER IF NOT EXISTS guard_subject_log_no_update
+        BEFORE UPDATE ON subject_log
+        BEGIN SELECT RAISE(ABORT, '选人记录只增不改'); END""",
+    "guard_subject_log_no_delete": """
+        CREATE TRIGGER IF NOT EXISTS guard_subject_log_no_delete
+        BEFORE DELETE ON subject_log
+        BEGIN SELECT RAISE(ABORT, '选人记录只增不删'); END""",
+    "guard_self_pick_no_update": """
+        CREATE TRIGGER IF NOT EXISTS guard_self_pick_no_update
+        BEFORE UPDATE ON self_pick_log
+        BEGIN SELECT RAISE(ABORT, '「这是我」记录只增不改'); END""",
+    "guard_self_pick_no_delete": """
+        CREATE TRIGGER IF NOT EXISTS guard_self_pick_no_delete
+        BEFORE DELETE ON self_pick_log
+        BEGIN SELECT RAISE(ABORT, '「这是我」记录只增不删'); END""",
     "guard_done_leave": """
         CREATE TRIGGER IF NOT EXISTS guard_done_leave
         BEFORE UPDATE OF label_status ON videos
@@ -998,8 +1024,9 @@ def _ensure_label_guard(con):
     have = {r["name"] for r in con.execute(
         "SELECT name FROM sqlite_master WHERE type='trigger'")}
     cols = [r["name"] for r in con.execute("PRAGMA table_info(labels)")]
-    if ("label_done_log" in tabs and "superseded_by" in cols
-            and "deleted_reason" in cols and set(_GUARDS) <= have):
+    if ({"label_done_log", "subject_log", "self_pick_log", "me_jobs"} <= tabs
+            and "superseded_by" in cols and "deleted_reason" in cols
+            and set(_GUARDS) <= have):
         return
     with con:
         if "superseded_by" not in cols:
@@ -1022,6 +1049,43 @@ def _ensure_label_guard(con):
             note      TEXT)""")
         con.execute("CREATE INDEX IF NOT EXISTS idx_done_log_video"
                     " ON label_done_log(video_id, id)")
+        # 工作人员"分析哪几个人"的每一次提交(整份快照,json)。subjects 表
+        # 只是"当前这份";以前改一次就 DELETE 掉上一份,之前的选择找不回来。
+        con.execute("""CREATE TABLE IF NOT EXISTS subject_log (
+            id        INTEGER PRIMARY KEY,
+            video_id  INTEGER NOT NULL REFERENCES videos(id),
+            picks     TEXT NOT NULL,
+            user_id   INTEGER REFERENCES users(id),
+            at        TEXT NOT NULL,
+            note      TEXT)""")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_subject_log_video"
+                    " ON subject_log(video_id, id)")
+        # 上传者回答"我是哪一个"。和工作人员的选人**分开存**:工作人员在对打
+        # 视频里可能两个人都勾,上传者只回答自己是哪个。当前的"我" = 最后一行,
+        # track_id 为空表示撤销了。overlap = 这条轨迹和系统自动挑的单人骨架
+        # 重合的比例(>=0.9 就是同一个人,不用重跑)。
+        con.execute("""CREATE TABLE IF NOT EXISTS self_pick_log (
+            id        INTEGER PRIMARY KEY,
+            video_id  INTEGER NOT NULL REFERENCES videos(id),
+            track_id  INTEGER,
+            user_id   INTEGER NOT NULL REFERENCES users(id),
+            at        TEXT NOT NULL,
+            overlap   REAL,
+            note      TEXT)""")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_self_pick_video"
+                    " ON self_pick_log(video_id, id)")
+        # 按"我"那条轨迹逐帧重跑单人骨架的任务。一条 (视频, 轨迹) 只跑一次:
+        # 结果存在 work_dir/me/<轨迹>/,来回切换直接用,不再占 GPU。
+        con.execute("""CREATE TABLE IF NOT EXISTS me_jobs (
+            id          INTEGER PRIMARY KEY,
+            video_id    INTEGER NOT NULL REFERENCES videos(id),
+            track_id    INTEGER NOT NULL,
+            status      TEXT NOT NULL,        -- queued / running / done / failed
+            created_at  TEXT NOT NULL,
+            started_at  TEXT,
+            finished_at TEXT,
+            note        TEXT)""")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_me_jobs_status ON me_jobs(status)")
         for name, sql in _GUARDS.items():
             if name not in have:
                 con.execute(sql)
@@ -1108,12 +1172,40 @@ def restore_label(con, label_id, user_id=None):
 
 
 def set_subjects(con, video_id, picks, user_id=None):
-    """记录这个视频里该分析哪些人。picks = [{track_id, chosen, racket_hand, facing, note}]
+    """记录这个视频里该分析哪些人。→ 选中人数。详见 set_subjects_logged。"""
+    return set_subjects_logged(con, video_id, picks, user_id)[0]
 
-    整体替换而不是增量更新 —— 标注者改主意时,取消勾选的人也要真的变成
-    "明确排除",而不是留在库里继续被当成要分析的。
+
+def set_subjects_logged(con, video_id, picks, user_id=None, note=""):
+    """记录该分析哪些人,并把这一次整份记进 subject_log。
+    → (选中人数, 被改回"要分析"的上传者本人轨迹 或 None)
+
+    picks = [{track_id, chosen, racket_hand, facing, note}]
+
+    subjects 表仍是整体替换(标注者取消勾选的人要真的变成"明确排除"),
+    但**替换前这一份先进 subject_log**(只增不删)—— 以前 DELETE 了就找不回来,
+    和"不丢组员成果"的规矩冲突(任务 6)。恢复见 restore_subjects。
+
+    **冲突以上传者本人为准**(任务 6,用户批准):上传者说了"我是 N 号",
+    工作人员又把 N 号排除(chosen=0),那 N 号改回要分析。
+    只改这一个人,工作人员勾的其他人一个都不动 —— 那是他们的成果。
     """
+    import json
+    picks = [dict(p) for p in picks]
+    me = current_self_pick(con, video_id)
+    forced = None
+    for p in picks:
+        if me is not None and int(p["track_id"]) == me and not p.get("chosen", True):
+            p["chosen"] = True
+            forced = me
+    if forced is not None:
+        note = ((note + ";") if note else "") + (
+            "%d 号是上传者本人,冲突时以本人为准,保留为要分析" % forced)
     with con:
+        con.execute("INSERT INTO subject_log(video_id, picks, user_id, at, note)"
+                    " VALUES(?,?,?,?,?)",
+                    (video_id, json.dumps(picks, ensure_ascii=False), user_id,
+                     now(), note or ""))
         con.execute("DELETE FROM subjects WHERE video_id=?", (video_id,))
         for p in picks:
             con.execute(
@@ -1122,13 +1214,111 @@ def set_subjects(con, video_id, picks, user_id=None):
                 (video_id, int(p["track_id"]), 1 if p.get("chosen", True) else 0,
                  p.get("racket_hand"), p.get("facing"), p.get("note", ""),
                  user_id, now()))
-    return con.execute("SELECT COUNT(*) c FROM subjects WHERE video_id=? AND chosen=1",
-                       (video_id,)).fetchone()["c"]
+    n = con.execute("SELECT COUNT(*) c FROM subjects WHERE video_id=? AND chosen=1",
+                    (video_id,)).fetchone()["c"]
+    return n, forced
 
 
 def get_subjects(con, video_id):
     return [dict(r) for r in con.execute(
         "SELECT * FROM subjects WHERE video_id=? ORDER BY track_id", (video_id,))]
+
+
+def subject_history(con, video_id):
+    """工作人员选人的历次提交,新的在前。→ [{id, picks(list), username, at, note}]"""
+    import json
+    return [dict(r, picks=json.loads(r["picks"])) for r in con.execute(
+        "SELECT l.id, l.picks, l.at, l.note, u.username FROM subject_log l"
+        " LEFT JOIN users u ON u.id=l.user_id WHERE l.video_id=? ORDER BY l.id DESC",
+        (video_id,))]
+
+
+def restore_subjects(con, video_id, log_id, user_id=None):
+    """把某一次提交的选人整份恢复成当前的。恢复本身也记一笔(不是改旧记录)。
+    → (选中人数, 被改回的上传者本人轨迹 或 None);记录不存在返回 None。"""
+    import json
+    r = con.execute("SELECT picks FROM subject_log WHERE id=? AND video_id=?",
+                    (log_id, video_id)).fetchone()
+    if not r:
+        return None
+    return set_subjects_logged(con, video_id, json.loads(r["picks"]), user_id,
+                               note="恢复第 %d 次记录的选择" % log_id)
+
+
+# ---------------------------------------------------- 「这是我」(任务 6) -----
+def current_self_pick(con, video_id):
+    """上传者现在说"我"是哪条轨迹。→ track_id 或 None(没选过/撤销了)"""
+    r = con.execute("SELECT track_id FROM self_pick_log WHERE video_id=?"
+                    " ORDER BY id DESC LIMIT 1", (video_id,)).fetchone()
+    return None if (r is None or r["track_id"] is None) else int(r["track_id"])
+
+
+def self_pick_history(con, video_id):
+    return [dict(r) for r in con.execute(
+        "SELECT l.id, l.track_id, l.overlap, l.at, l.note, u.username FROM self_pick_log l"
+        " LEFT JOIN users u ON u.id=l.user_id WHERE l.video_id=? ORDER BY l.id DESC",
+        (video_id,))]
+
+
+def add_self_pick(con, video_id, track_id, user_id, overlap=None, note=""):
+    """记一次"我是哪一个"(只增不删)。→ 被改回"要分析"的轨迹 或 None
+
+    冲突处理见 set_subjects_logged:工作人员已经把这条轨迹排除了的,
+    以本人为准改回要分析,并把这次改动记进 subject_log。
+    """
+    with con:
+        con.execute("INSERT INTO self_pick_log(video_id, track_id, user_id, at, overlap, note)"
+                    " VALUES(?,?,?,?,?,?)",
+                    (video_id, track_id, user_id, now(), overlap, note or ""))
+    if track_id is None:
+        return None
+    cur = get_subjects(con, video_id)
+    if any(int(p["track_id"]) == int(track_id) and not p["chosen"] for p in cur):
+        picks = [{k: p[k] for k in ("track_id", "chosen", "racket_hand", "facing", "note")}
+                 for p in cur]
+        return set_subjects_logged(con, video_id, picks, user_id,
+                                   note="上传者本人选了 %d 号" % track_id)[1]
+    return None
+
+
+def me_job(con, video_id, track_id):
+    """这条轨迹最近一次重跑任务。→ 行 或 None"""
+    return con.execute("SELECT * FROM me_jobs WHERE video_id=? AND track_id=?"
+                       " ORDER BY id DESC LIMIT 1", (video_id, track_id)).fetchone()
+
+
+def queue_me_job(con, video_id, track_id):
+    """排一个重跑任务。同一 (视频, 轨迹) 已经排着、在跑或跑完的不重复排。→ 任务行"""
+    j = me_job(con, video_id, track_id)
+    if j and j["status"] in ("queued", "running", "done"):
+        return j
+    with con:
+        con.execute("INSERT INTO me_jobs(video_id, track_id, status, created_at)"
+                    " VALUES(?,?,'queued',?)", (video_id, track_id, now()))
+    return me_job(con, video_id, track_id)
+
+
+def claim_me_job(con):
+    """worker 领一个排着的任务(领不到返回 None)。两个 worker 不会领到同一个。"""
+    for j in con.execute("SELECT * FROM me_jobs WHERE status='queued' ORDER BY id").fetchall():
+        with con:
+            cur = con.execute("UPDATE me_jobs SET status='running', started_at=?"
+                              " WHERE id=? AND status='queued'", (now(), j["id"]))
+        if cur.rowcount:
+            return con.execute("SELECT * FROM me_jobs WHERE id=?", (j["id"],)).fetchone()
+    return None
+
+
+def finish_me_job(con, job_id, ok, note=""):
+    with con:
+        con.execute("UPDATE me_jobs SET status=?, finished_at=?, note=? WHERE id=?",
+                    ("done" if ok else "failed", now(), note[:400], job_id))
+
+
+def recover_me_jobs(con):
+    """worker 上次被杀时在跑的任务放回队列。→ 放回几个"""
+    with con:
+        return con.execute("UPDATE me_jobs SET status='queued' WHERE status='running'").rowcount
 
 
 def coverage(con):

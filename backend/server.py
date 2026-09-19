@@ -257,7 +257,18 @@ def api_growth(x_token: str = Header(default="")):
     # 数据是测出来的,总结是生成的。混在一起用户会把幻觉当诊断。
     summary, note = (L.summarize(u["username"], weeks, techs) if weeks
                      else (None, "还没有数据"))
-    return {"weeks": weeks, "n_videos": len(rows),
+    # 哪些视频按本人选的人重新分析过/正在分析(任务 6)。**曲线不能无声无息地跳** ——
+    # 选了"这是我"之后数据会变,要照实告诉他为什么变了,免得以为是自己退步。
+    import self_pick as SP
+    me_notes = []
+    for v in con.execute("SELECT * FROM videos WHERE uploader_id=? AND status='processed'"
+                         " ORDER BY id", (u["id"],)).fetchall():
+        s = SP.state(con, v)
+        if s["status"] in ("queued", "running", "done", "failed"):
+            me_notes.append({"id": v["id"], "status": s["status"], "note": s["note"],
+                             "name": (v["title"] if "title" in v.keys() and v["title"]
+                                      else v["orig_name"]) or ("视频 %d" % v["id"])})
+    return {"weeks": weeks, "n_videos": len(rows), "me_notes": me_notes,
             "metric_names": {k: v[0] for k, v in G.METRIC_CN.items()},
             "metric_units": {k: v[1] for k, v in G.METRIC_CN.items()},
             # **提醒由代码算,不经过模型。** 模型漏说过"样本少"(n=1 那次
@@ -489,6 +500,7 @@ def api_my_video(vid: int, x_token: str = Header(default="")):
                                        404: "没有这个视频"}[code]},
                             status_code=code)
     con = _con()
+    import self_pick as SP
     st = v["status"] or ""
     warn = [{"name": c["name"], "detail": c["detail"] or "",
              "level": ("严重" if (c["detail"] or "").startswith("严重") else
@@ -504,9 +516,68 @@ def api_my_video(vid: int, x_token: str = Header(default="")):
         "status": st, "status_cn": _STATUS_CN.get(st, st),
         "reason": (v["reject_reason"] or "") if st in ("rejected", "failed") else "",
         "duration": v["duration"],
-        "strokes": _hints(v) if st == "processed" else [],
+        # 灰柱:上传者选了"我"并且重跑完了,就用"我"那副骨架检出的挥拍
+        # (标注台仍用原骨架 —— 标注锚在那上面)
+        "strokes": (_hints(v, SP.growth_source(con, v)) if st == "processed" else []),
         "warnings": warn,
+        # "我"的现状和要给上传者看的那句话(正在重新分析 / 已重新分析,数据有变化)
+        "me": SP.state(con, v) if (st == "processed" and v["uploader_id"]) else None,
     }
+
+
+def _my_video_or_error(u, vid):
+    """上传者页面的写/读门:上传者本人或工作人员。→ (视频行, None) 或 (None, 错误响应)"""
+    v, code = _viewable(u, vid)
+    if code != 200:
+        return None, JSONResponse({"error": {401: "请先登录", 403: "只能看自己上传的",
+                                             404: "没有这个视频"}[code]}, status_code=code)
+    return v, None
+
+
+@app.get("/api/my/persons/{vid}")
+def api_my_persons(vid: int, x_token: str = Header(default="")):
+    """上传者看自己视频里检出的每个人,好点"这是我"(任务 6)。
+    auto_track = 系统现在分析的是哪一个(自动挑的单人骨架落在哪条轨迹上)。"""
+    v, err = _my_video_or_error(_who(x_token), vid)
+    if err:
+        return err
+    con = _con()
+    d = _persons_payload(con, v, staff=False)
+    if d.get("has"):
+        import self_pick as SP
+        tid, frac = SP.auto_track(_work_dir(v))
+        d["auto_track"] = tid
+        d["auto_frac"] = round(frac, 3)
+        d["me"] = SP.state(con, v)
+        d["can_pick"] = bool(v["uploader_id"])
+    return d
+
+
+@app.post("/api/my/me/{vid}")
+async def api_my_me(vid: int, req: Request, x_token: str = Header(default="")):
+    """上传者说"这是我"(track_id 为空 = 撤销)。**只有上传者本人和工作人员能设**。
+
+    选的就是系统原来分析的人:只记录,数据不变;不是:按他选的轨迹逐帧重跑
+    (worker,GPU),重跑完成长数据改用他本人的骨架。见 backend/self_pick.py。
+    """
+    u = _who(x_token)
+    v, err = _my_video_or_error(u, vid)
+    if err:
+        return err
+    if not v["uploader_id"]:
+        return JSONResponse({"error": "这段视频不是用户上传的,没有'本人'可选"},
+                            status_code=400)
+    if v["status"] != "processed":
+        return JSONResponse({"error": "这段视频还没分析完,分析完才能选"}, status_code=400)
+    b = await req.json()
+    tid = b.get("track_id")
+    import self_pick as SP
+    con = _con()
+    try:
+        r = SP.choose(con, v, None if tid is None else int(tid), u["id"])
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return {"ok": True, "me": r["state"], "forced": r["forced"], "queued": r["queued"]}
 
 
 @app.get("/myvideo", response_class=HTMLResponse)
@@ -621,13 +692,14 @@ def _work_dir(v):
 MAX_BATCH = 120
 
 
-def _hints(v):
-    """系统检测到的挥拍时刻(只作提示,标注者可无视)。"""
+def _hints(v, wd=None):
+    """系统检测到的挥拍时刻(只作提示,标注者可无视)。
+    wd:用哪份单人骨架,默认原来那份(标注台永远用原来那份)。"""
     import glob
     try:
         from compare_to_reference import (read_angle_csv, find_contacts,
                                           infer_fps)
-        ac = glob.glob(os.path.join(_work_dir(v), "*_angles.csv"))
+        ac = glob.glob(os.path.join(wd or _work_dir(v), "*_angles.csv"))
         if not ac:
             return []
         cols = read_angle_csv(ac[0])
@@ -854,6 +926,17 @@ def api_persons(vid: str, x_token: str = Header(default="")):
     v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
     if not v:
         return JSONResponse({"error": "找不到"}, status_code=404)
+    d = _persons_payload(con, v, staff=True)
+    if d.get("has"):
+        # 上传者本人说了"我是哪一个"的话,标注台上要标出来(任务 6)
+        import self_pick as SP
+        d["me"] = SP.state(con, v) if v["uploader_id"] else {"track": None}
+    return d
+
+
+def _persons_payload(con, v, staff):
+    """一段视频里所有人的骨架 + 摘要。staff=False(给上传者)时**不带工作人员的
+    勾选** —— 那是工作人员的产出,上传者看到会当成系统结论(同 /api/my/video)。"""
     import glob
     wd = _work_dir(v)
     hit = glob.glob(os.path.join(wd, "*_persons.npz"))
@@ -866,7 +949,7 @@ def api_persons(vid: str, x_token: str = Header(default="")):
     H = v["height"] or 1080
     keep = sorted({i for pair in arv.SKELETON for i in pair})
     idx = {j: k for k, j in enumerate(keep)}
-    chosen = {r["track_id"]: r for r in D.get_subjects(con, v["id"])}
+    chosen = {r["track_id"]: r for r in D.get_subjects(con, v["id"])} if staff else {}
     out = []
     for t in tracks:
         kp, sc, fr = t["kp"], t["sc"], t["frames"]
@@ -898,8 +981,32 @@ async def api_set_persons(vid: str, req: Request,
     b = await req.json()
     picks = b.get("picks") or []
     con = _con()
-    n = D.set_subjects(con, int(vid), picks, user_id=u["id"])
-    return {"ok": True, "chosen": n}
+    # 每次保存整份记进 subject_log(只增不删,能恢复);上传者本人说了"我是 N 号"
+    # 而这里把 N 号排除了的,以本人为准改回要分析 —— forced 告诉前端是哪个
+    n, forced = D.set_subjects_logged(con, int(vid), picks, user_id=u["id"])
+    return {"ok": True, "chosen": n, "forced": forced}
+
+
+@app.get("/api/persons/{vid}/log")
+def api_persons_log(vid: int, x_token: str = Header(default="")):
+    """选人的历次记录:工作人员每次保存的整份选择 + 上传者每次说"我是哪一个"。"""
+    if not _need(x_token, ("annotator", "admin")):
+        return _deny()
+    con = _con()
+    return {"staff": D.subject_history(con, vid), "self": D.self_pick_history(con, vid)}
+
+
+@app.post("/api/persons/{vid}/restore")
+async def api_persons_restore(vid: int, req: Request, x_token: str = Header(default="")):
+    """把工作人员之前某一次的选择整份恢复成当前的(恢复本身也记一笔)。"""
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    r = D.restore_subjects(_con(), vid, int(b.get("log_id", 0)), user_id=u["id"])
+    if r is None:
+        return JSONResponse({"error": "没有这条记录"}, status_code=404)
+    return {"ok": True, "chosen": r[0], "forced": r[1]}
 
 
 @app.get("/video/{vid}")

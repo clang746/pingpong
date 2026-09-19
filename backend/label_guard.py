@@ -127,6 +127,32 @@ def check_vs_backup(con, say, users, base=None):
     print("      生效标注:备份时 %d 条,现在 %d 条" % (n_old, n_now))
 
 
+def check_logs(con, say, base):
+    """只增不删的记录表:备份里的每一行现在都还在、内容一样。
+    (「标完了」、工作人员选人、上传者"这是我" —— 任务 6 起选人也留历史)"""
+    d = D.BACKUP_DIR
+    if not base:
+        files = sorted((os.path.getmtime(os.path.join(d, f)), f)
+                       for f in os.listdir(d) if f.endswith(".db")) if os.path.isdir(d) else []
+        if not files:
+            return
+        base = os.path.join(d, files[-1][1])
+    bk = _raw(base, ro=True)
+    btabs = {r["name"] for r in bk.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    for tab, cn in (("label_done_log", "「标完了」记录"), ("subject_log", "工作人员选人记录"),
+                    ("self_pick_log", "「这是我」记录")):
+        if tab not in btabs:
+            print("      %s:备份里还没有这张表(之后新建的),跳过" % cn)
+            continue
+        old = {r["id"]: tuple(r) for r in bk.execute("SELECT * FROM %s" % tab)}
+        now = {r["id"]: tuple(r) for r in con.execute("SELECT * FROM %s" % tab)}
+        lost = [i for i in old if i not in now or now[i] != old[i]]
+        if lost:
+            say(BAD, "%s 有 %d 行被删或被改:%s" % (cn, len(lost), lost[:20]))
+        else:
+            say(OK, "%s:备份里的 %d 行都在,现在 %d 行" % (cn, len(old), len(now)))
+
+
 def check_done(con, say):
     tabs = {r["name"] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     if "label_done_log" not in tabs:
@@ -178,6 +204,7 @@ def main():
     print("\n2. 和备份比")
     check_vs_backup(con, say, users, sys.argv[1] if len(sys.argv) > 1 else None)
     print("\n3. 「标完了」记录");      check_done(con, say)
+    print("\n3.5 只增不删的记录表");   check_logs(con, say, sys.argv[1] if len(sys.argv) > 1 else None)
     print("\n4. 重复标注");            check_dups(con, say)
     print()
     print("有 %d 项 ✗,先别收工。" % n_bad[0] if n_bad[0] else "全部通过。")
