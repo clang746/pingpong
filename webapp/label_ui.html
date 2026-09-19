@@ -302,6 +302,58 @@ async function api(path, opt){
   if (r.status === 403){ alert('没有标注权限。请到账号页申请成为工作人员,管理员通过后即可标注。'); }
   return r;
 }
+
+// ---- 写操作:界面只认服务端的结果 ----
+//
+// **服务端明确说成功了,界面才动;否则界面原样不动,只出失败提示。**
+// 不做"先改界面、再看结果"(乐观更新)—— 标注是产数据的操作,界面和库
+// 对不上的代价(标注者以为存上了/删掉了)远大于等一次请求返回的那点延迟。
+// 这个毛病本页出过两次:早期 save() 不看返回值,服务端拒了照样进列表;
+// del() 先从列表拿掉、进度减一,再看服务端删没删。
+//
+// "成功"只认一种:HTTP 2xx **且**返回里 ok 为真。网络断了、服务端崩了
+// 回一页 HTML、返回里没有 ok —— 一律算失败。不能拿"没有 error 字段"
+// 当成功:那样一个解析不出来的 200 也会被当成存上了。
+// 不会抛异常:以前网络一断,写操作直接抛出去,界面上什么提示都没有,
+// 恢复按钮还会一直卡在"恢复中"。
+// 第二个参数**就是请求体**(对象,这里转 JSON)。别和 api() 搞混:
+// api() 的第二个参数是 fetch 选项,直接把对象传给 api() 什么都发不出去。
+async function post(path, body){
+  try {
+    var r = await api(path, {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    var d = await r.json().catch(function(){ return {}; });
+    if (r.ok && d.ok && !d.error) return {ok: true, d: d};
+    return {ok: false, d: d,
+            why: d.error || (r.ok ? '服务端没有确认' : 'HTTP ' + r.status)};
+  } catch(e){
+    return {ok: false, d: {}, why: '连不上服务器'};
+  }
+}
+
+// 写成功之后,从库里重读这段视频的标注,列表和进度都换成库里的样子。
+// 用在**前端自己算不准**的写操作之后:
+//  - 批量:服务端只回"写了几拍、跳过几拍",不说跳过的是哪几拍。前端照着
+//    自己手里的列表去猜,列表一旦和库不一致(比如别人刚在这段上标过)就猜错;
+//  - 删除:服务端按时间点删**一条**,不说删的是哪条。库里真有同一时间点
+//    的重复标注(2026-09-19 查到 5 处、多出 43 条,有一处两条技术还不一样),
+//    以前前端把这个时间点的全拿掉,库里其实还剩好几条;
+//  - 恢复:以前调 pick() 整个重载 —— 视频回到开头、选好的技术被清掉、
+//    没保存的选人被重置,而且**进度数不加回来**(删时减了,恢复不加)。
+// 只换标注列表和进度数,播放位置、选中的技术、选人一概不碰。
+// 进度数和列表同一口径:都是这段视频没被删掉的标注条数(见 /api/videos)。
+// 返回 false = 没读到,调用方要照实告诉用户"写成功了,但列表没刷新"。
+async function reloadLabels(vid){
+  try {
+    var r = await api('/api/meta/' + encodeURIComponent(vid));
+    var m = await r.json();
+    if (!r.ok || !m || m.error || !m.labels) return false;
+    setLabeled(vid, m.labels.length);
+    // 请求在路上时切走了:库里的数记上,但别把别的视频的标注画到当前这段上
+    if (q('vid').value === vid){ labels = m.labels; render(); }
+    return true;
+  } catch(e){ return false; }
+}
 var V = document.getElementById('v'), meta = null, hints = [], labels = [];
 var cur = {tech: '', ok: ''};
 function q(s){ return document.getElementById(s); }
@@ -368,7 +420,17 @@ function fillList(){
   // **重建 innerHTML 会把选中值重置成第一项** —— 实测因此把标注存到了
   // 别的视频上(选了 4 号,存进了 1 号)。所以重建前后必须保住当前值。
   var keep = q('vid').value;
-  q('vid').innerHTML = vs.map(function(v){
+  // **当前这段被筛掉了也要留在 select 里。** 作废的视频不进 vs,
+  // "只看有骨架"也会筛掉没骨架的 —— 以前当前视频一被筛掉,select 就
+  // 落到第一项,**却不触发 pick**:画面和标注还是原来那段,写操作用的
+  // 视频已经换成了别的。2026-09-19 测试库实测:把 #1 作废后接着在 #1 的
+  // 2.5s 点保存,提示"已记录",标注写进了 #3;「取消作废」也点不回来。
+  // select 是藏起来的状态载体,多留一项看不见;左边可见的列表照旧不含作废的。
+  var opts = vs;
+  if (keep && !vs.some(function(v){ return v.name === keep; })){
+    opts = vs.concat(ALL.filter(function(v){ return v.name === keep; }));
+  }
+  q('vid').innerHTML = opts.map(function(v){
     return '<option value="' + esc(v.name) + '">' + esc(v.name) + '</option>';
   }).join('');
   if (keep && q('vid').querySelector('option[value="' + CSS.escape(keep) + '"]')){
@@ -542,16 +604,21 @@ async function setVideoStatus(st){
   } else if (st === 'done'){
     if (!confirm('把这个视频标记为「标完了」?\n\n它会从待标列表里移走,需要时还能改回来。')) return;
   }
-  var r = await api('/api/video_status', {method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({video: vid, status: st, note: note})});
-  var d = await r.json().catch(function(){ return {}; });
-  if (!d.ok){ alert('保存失败'); return; }
+  var res = await post('/api/video_status', {video: vid, status: st, note: note});
+  // 服务端确认了才改列表里的状态。以前失败只弹一句"保存失败",不说为什么;
+  // 网络一断直接抛异常,什么提示都没有。
+  if (!res.ok){
+    toast((st === 'done' ? '「标完了」' : st === 'void' ? '作废' : '改回待标') +
+          '没改成:' + res.why, false);
+    return;
+  }
   for (var i = 0; i < ALL.length; i++){
     if (ALL[i].name === vid){ ALL[i].lstatus = st; ALL[i].lnote = note; break; }
   }
   fillList();
   showVideoTag();
+  toast(st === 'done' ? '已标记为「标完了」,移出待标列表'
+      : st === 'void' ? '已作废,移出待标列表(数据没删)' : '已改回待标', true);
 }
 
 function showVideoTag(){
@@ -563,8 +630,11 @@ function showVideoTag(){
   if (!v) return;
   var tag = v.lstatus === 'done' ? '<span class="vtag done">已标完</span>'
           : v.lstatus === 'void' ? '<span class="vtag void">已作废</span>' : '';
+  // 进度用 prog() —— 和左边列表同一个口径("已标 x/y 拍")。
+  // 以前这里写"已标 N 条",标完一条后 setLabeled 又改写成"x/y 拍"并把
+  // 「已标完」「已作废」标签整个冲掉:同一个标题两种说法,还丢状态。
   var base = (v.orig || v.name) +
-      (v.labeled ? '  (已标 ' + v.labeled + ' 条)' : '  (未标注)');
+      (v.labeled ? '  (' + prog(v) + ')' : '  (未标注)');
   q('curname').innerHTML = esc(base) + (tag ? ' ' + tag : '');
   q('btn-done').textContent = (v && v.lstatus === 'done') ? '↺ 取消「标完了」' : '✓ 这个视频标完了';
   q('btn-void').textContent = (v && v.lstatus === 'void') ? '↺ 取消作废' : '✕ 这个视频作废';
@@ -690,19 +760,17 @@ async function savePersons(){
     return {track_id: p.track_id, chosen: !!PSEL[p.track_id],
             racket_hand: p.info['持拍手'], facing: p.info['朝向']};
   });
-  // api() 的第二个参数是 fetch 选项,不是 body —— 直接传对象不会发出去
-  var r = await api('/api/persons/' + encodeURIComponent(q('vid').value), {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({picks: picks})
-  });
-  var d = await r.json().catch(function(){ return {}; });
-  q('pmsg').innerHTML = d.ok
-    ? '<span style="color:#8fe0ab">已保存,选中 ' + d.chosen + ' 人</span>'
-    : '<span style="color:#f0a8ae">保存失败</span>';
+  var res = await post('/api/persons/' + encodeURIComponent(q('vid').value),
+                       {picks: picks});
+  // "选中几人"用服务端从库里数出来的 chosen,不用前端自己数的勾选数。
+  // 失败时勾选**保持原样** —— 那是标注者还没存上的选择,和保存失败时
+  // 备注框里的字不清空是一个道理;清掉就得重勾一遍。
+  q('pmsg').innerHTML = res.ok
+    ? '<span style="color:#8fe0ab">已保存,选中 ' + res.d.chosen + ' 人</span>'
+    : '<span style="color:#f0a8ae">没保存上:' + esc(res.why) + '(勾选还在,可以再点保存)</span>';
   // 浮层再报一份:人员面板在左栏下方,手机上可能已经滚出屏幕
-  toast(d.ok ? '已保存这段视频要分析的人:选中 ' + d.chosen + ' 人'
-             : '选人没保存上' + (d.error ? ':' + d.error : ''), !!d.ok);
+  toast(res.ok ? '已保存这段视频要分析的人:选中 ' + res.d.chosen + ' 人'
+               : '选人没保存上:' + res.why, res.ok);
 }
 
 // ---- 骨架绘制:全部交给 /skel.js ----
@@ -732,10 +800,18 @@ function drawSkel(){
 
 // 标完一条就更新计数,让这段视频立刻从"未标注"挪进"已标注"。
 // 只改本地缓存不重新拉列表:重拉会打断标注者的节奏(下拉重置、列表跳动)。
+//
+// bumpLabeled 只在**服务端确认之后**调,delta 是服务端确认的条数。
+// 能从库里重读的场合(批量/删除/恢复)走 reloadLabels -> setLabeled,
+// 直接用库里的数,不靠加减。
 function bumpLabeled(name, delta){
+  var v = ALL.filter(function(x){ return x.name === name; })[0];
+  setLabeled(name, ((v && v.labeled) || 0) + delta);
+}
+function setLabeled(name, n){
   for (var i = 0; i < ALL.length; i++){
     if (ALL[i].name === name){
-      ALL[i].labeled = Math.max(0, (ALL[i].labeled || 0) + delta);
+      ALL[i].labeled = Math.max(0, n);
       break;
     }
   }
@@ -745,8 +821,9 @@ function bumpLabeled(name, delta){
   q('n-done').textContent = ALL.filter(function(v){
     return v.lstatus === 'done'; }).length;
   var v = ALL.filter(function(x){ return x.name === name; })[0];
-  if (v) q('curname').textContent = (v.orig || v.name) +
-      (v.labeled ? '  (' + prog(v) + ')' : '  (未标注)');
+  // 只在还停在这段视频时改顶部标题 —— 请求在路上时切走了的话,
+  // 顶部显示的是新那段,不能被旧那段的名字覆盖
+  if (v && name === q('vid').value) showVideoTag();
   if (VMODE) fillList();      // 列表开着就跟着更新
 }
 
@@ -857,28 +934,26 @@ async function batchApply(){
   if (!confirm('把 ' + lo.toFixed(1) + '~' + hi.toFixed(1) + 's 这段里的 ' +
                n + ' 拍全部标成「' + cur.tech + '」?\n\n' +
                '只对多球这种同一动作重复的素材成立。' + warn)) return;
-  var r = await api('/api/label_batch', {method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({video: q('vid').value, t0: lo, t1: hi,
+  var vid = q('vid').value;
+  var res = await post('/api/label_batch', {video: vid, t0: lo, t1: hi,
                           tech: cur.tech, ok: cur.ok,
                           defect: cur.ok === '不规范' ? q('defect').value : '',
-                          nonpose: q('nonpose').value, note: q('note').value})});
-  var d = await r.json().catch(function(){ return {}; });
-  if (!r.ok || d.error){
-    q('batchmsg').innerHTML = '<span style="color:#f0a8ae">' +
-        esc(d.error || ('失败 HTTP ' + r.status)) + '</span>';
-    toast('批量没存上:' + (d.error || ('HTTP ' + r.status)), false);
+                          nonpose: q('nonpose').value, note: q('note').value});
+  if (!res.ok){
+    q('batchmsg').innerHTML = '<span style="color:#f0a8ae">' + esc(res.why) + '</span>';
+    toast('批量没存上:' + res.why, false);
     return;
   }
-  (d.times || []).forEach(function(t){
-    if (labels.some(function(x){ return Math.abs(x['时间点秒'] - t) < 0.25; })) return;
-    labels.push({'视频文件名': q('vid').value, '时间点秒': +(+t).toFixed(2),
-      '动作类型': cur.tech, '身体动作是否规范': cur.ok,
-      '主要姿态缺陷': '', '非姿态问题': '', '备注': ''});
-  });
-  bumpLabeled(q('vid').value, d.added);
+  var d = res.d;
+  // **不在前端拼列表。** 以前照着 d.times 和自己手里的列表猜"哪几拍写了、
+  // 哪几拍因为已有标注跳过了",拼出来的条目缺陷/非姿态/备注全是空的
+  // (库里其实存了),技术取的是请求返回**那一刻**选中的,不一定是发出去的。
+  // 服务端没告诉是哪几拍,那就别猜 —— 写完直接从库里重读。
+  var fresh = await reloadLabels(vid);
+  if (!fresh) bumpLabeled(vid, d.added);   // 读不到:进度至少按服务端确认的条数走
   var msg = '整段已记录 ' + d.added + ' 拍' +
-            (d.skipped ? '(跳过 ' + d.skipped + ' 拍已标过的)' : '');
+            (d.skipped ? '(跳过 ' + d.skipped + ' 拍已标过的)' : '') +
+            (fresh ? '' : '。列表没刷新出来,刷新页面能看到');
   // **提示必须留在原地。** 原来只调 flash(),而 flash 写的是 #savemsg ——
   // 那是右边单拍记录按钮旁边的位置,实测离这个确认按钮 **1331 像素**,
   // 完全在视口外。用户点完确认,批量框一关,屏幕上什么都没变,
@@ -897,19 +972,23 @@ async function save(){
   var body = {video: q('vid').value, t: V.currentTime, tech: cur.tech, ok: cur.ok,
               defect: cur.ok === '不规范' ? q('defect').value : '',
               nonpose: q('nonpose').value, note: q('note').value};
-  var r = await api('/api/label', {method: 'POST',
-    headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-  var d = await r.json().catch(function(){ return {}; });
+  var res = await post('/api/label', body);
   // **必须看返回**。之前不看,服务端拒绝(比如时间戳超出时长)时前端照样
   // 把这条塞进列表,标注者以为存上了,其实库里没有。
-  if (!r.ok || d.error){
-    flash(d.error || ('保存失败(HTTP ' + r.status + ')'), false);
+  if (!res.ok){
+    flash(res.d.error || ('保存失败(' + res.why + ')'), false);
     return;
   }
-  labels.push({'视频文件名': body.video, '时间点秒': +body.t.toFixed(2),
-    '动作类型': body.tech, '身体动作是否规范': body.ok,
-    '主要姿态缺陷': body.defect, '非姿态问题': body.nonpose, '备注': body.note});
-  q('note').value = ''; render();
+  // 这里在本地追加、不重读库:保存是高频操作,而追加的正是刚发出去、
+  // 服务端确认存下的那几个值(时间也按服务端一样取两位小数),不需要猜。
+  // 请求在路上时切走了视频的话,这条存在原来那段上,别塞进当前这段的列表。
+  if (q('vid').value === body.video){
+    labels.push({'视频文件名': body.video, '时间点秒': +body.t.toFixed(2),
+      '动作类型': body.tech, '身体动作是否规范': body.ok,
+      '主要姿态缺陷': body.defect, '非姿态问题': body.nonpose, '备注': body.note});
+    render();
+  }
+  q('note').value = '';
   bumpLabeled(body.video, +1);
   flash('已记录 ' + (+body.t).toFixed(1) + 's  ' +
         (body.tech || '') + ' ' + (body.ok || ''), true);
@@ -1011,21 +1090,35 @@ async function del(t){
   var desc = row ? ((row['动作类型'] || '') + ' ' + (row['身体动作是否规范'] || '')) : '';
   if (!confirm('删除 ' + (+t).toFixed(1) + 's 这条标注?\n' + desc +
                '\n\n可以在下面的「回收站」里恢复。')) return;
-  var resp = await api('/api/delete', {method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({video: q('vid').value, t: t})});
-  var dd = await resp.json().catch(function(){ return {}; });
-  labels = labels.filter(function(r){ return Math.abs(r['时间点秒'] - t) > 0.01; });
-  render();
-  bumpLabeled(q('vid').value, -1);
-  // 以前删完**没有任何提示**。返回值只用来决定提示怎么说 ——
-  // 列表怎么变原样没动(那是删除逻辑,不在这次改动范围)。
-  // removed=0 表示库里其实没删掉东西,要照实说,不能报"已删除"。
-  if (resp.ok && !dd.error && dd.removed)
-    toast('已删除 ' + (+t).toFixed(1) + 's 这条标注 —— 下面的回收站里能恢复', true);
-  else
-    toast('删除没成功(' + (dd.error || (resp.ok ? '库里没找到这一条' : 'HTTP ' + resp.status)) +
-          ')。列表里已经去掉了,刷新页面后如果它还在,就是没删掉', false);
+  var vid = q('vid').value;
+  var res = await post('/api/delete', {video: vid, t: t});
+  // **服务端确认删掉了一条,界面才动。** 以前是先从列表拿掉、进度减一,
+  // 再看服务端删没删 —— 删失败时提示说"失败",列表里却已经没了,
+  // 进度也减了,刷新后又冒回来。
+  // removed=0 是库里没找到这一条(比如别的窗口已经删过):照实说,列表不动。
+  if (!res.ok || !(res.d.removed > 0)){
+    toast('删除没成功(' + (res.ok ? '库里没找到这一条,可能已经在别处删掉了,刷新页面看最新'
+                                  : res.why) + ')。列表和进度都没动', false);
+    return;
+  }
+  // 删掉的是哪一条,服务端没说(按时间点删一条)。同一时间点有重复标注时,
+  // 前端猜不准 —— 从库里重读。读不到才退回"本地去掉一条、进度减一",
+  // 和服务端"删了一条"对齐,至少条数不会错。
+  var fresh = await reloadLabels(vid);
+  if (!fresh){
+    bumpLabeled(vid, -1);
+    if (q('vid').value === vid){
+      for (var i = 0; i < labels.length; i++){
+        if (Math.abs(labels[i]['时间点秒'] - t) < 0.01){ labels.splice(i, 1); break; }
+      }
+      render();
+    }
+  }
+  // 详情框跟着换:这个时间点还有(重复的)标注就摊开剩下那条,没有就收起。
+  // 以前删完详情框还一直摆着那条已经删掉的。
+  if (q('vid').value === vid) showNode(t);
+  toast('已删除 ' + (+t).toFixed(1) + 's 这条标注 —— 下面的回收站里能恢复' +
+        (fresh ? '' : '(列表没从库里刷新出来,刷新页面看最新)'), true);
 }
 
 async function showTrash(){
@@ -1051,17 +1144,24 @@ async function showTrash(){
     Array.prototype.forEach.call(box.querySelectorAll('button[data-rid]'), function(b){
       b.onclick = async function(){
         b.disabled = true; b.textContent = '恢复中';
-        var rr = await api('/api/restore', {method:'POST',
-          headers:{'Content-Type':'application/json'},
-          body: JSON.stringify({id: +b.getAttribute('data-rid')})});
-        var rd = await rr.json().catch(function(){ return {}; });
-        await pick(q('vid').value);     // 重新拉 meta,时间轴和列表跟着更新
+        var res = await post('/api/restore', {id: +b.getAttribute('data-rid')});
+        // 失败:回收站和标注列表都原样不动,按钮还原,能再点。
+        // 以前网络一断就抛异常,按钮永远卡在"恢复中"。
+        if (!res.ok){
+          b.disabled = false; b.textContent = '恢复';
+          toast('恢复没成功:' + res.why, false);
+          return;
+        }
+        // 成功:从库里重读标注和进度(vid 是打开回收站时那段视频)。
+        // 以前这里调 pick() 整个重载:视频回到开头、选好的技术被清掉、
+        // 没保存的选人被重置 —— 而且进度数没加回来,删一条再恢复,进度就少 1。
+        var fresh = await reloadLabels(vid);
+        if (!fresh) bumpLabeled(vid, +1);
         box.style.display = 'none';
-        showTrash();                    // 重开,列表里少一条
+        showTrash();                    // 重开,回收站里少一条(也是从库里读)
         // 以前恢复完没有提示,只能靠"回收站里少了一条"自己看出来。
-        if (rr.ok && !rd.error)
-          toast('已恢复 ' + b.getAttribute('data-t') + 's 这条标注', true);
-        else toast('恢复没成功:' + (rd.error || ('HTTP ' + rr.status)), false);
+        toast('已恢复 ' + b.getAttribute('data-t') + 's 这条标注' +
+              (fresh ? '' : '(列表没刷新出来,刷新页面能看到)'), true);
       };
     });
   } catch(e){ box.innerHTML = '读取失败'; }
