@@ -159,6 +159,8 @@ def main():
     n_ok = n_all = 0
     for b in sorted(glob.glob(os.path.join(P.DATA_ROOT, "**", "*_ball.csv"),
                               recursive=True)):
+        if P.is_derived(b):
+            continue      # 同一段视频的衍生骨架子目录,不是新素材(见 paths.is_derived)
         d = os.path.dirname(b)
         ac = glob.glob(os.path.join(d, "*_angles.csv"))
         if not ac:

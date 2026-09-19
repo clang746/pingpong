@@ -31,6 +31,40 @@ def under(*parts):
     return os.path.join(DATA_ROOT, *parts)
 
 
+# ---- 同一段视频的"衍生骨架"子目录 ----
+#
+# 一段视频的分析目录里,除了系统自动挑人跑出来的主骨架,还可能有按某个人
+# 重跑的衍生骨架,放在子目录里:
+#     <分析目录>/me/<轨迹号>/      上传者说"这是我",按那个人逐帧重跑(backend/self_pick.py)
+#     <分析目录>/staff/<轨迹号>/   工作人员选的人重跑(预留,还没启用)
+# 它们**不是新视频**,是同一段视频里某个人的另一副骨架。
+#
+# **递归扫 `**/*_angles.csv` 之类的脚本必须跳过它们**,否则同一段视频会被多算
+# 一段(2026-09-20 查出:build_growth_reference 建成长刻度时会把别人的数据当成
+# 一段额外的素材)。判断只写在这里一份,各脚本调 is_derived(),别各写一遍。
+ME_SUBDIR = "me"
+DERIVED_SUBDIRS = (ME_SUBDIR, "staff")
+
+
+def is_derived(path):
+    """这个文件或目录在不在某段视频的衍生骨架子目录里(<分析目录>/<衍生子目录>/<轨迹号>/ 之下)。
+
+    三个条件都要满足,才算衍生:子目录名是 me/staff、后面紧跟纯数字的轨迹号、
+    **上一层本身是一段视频的分析目录**(里面有主骨架的 *_angles.csv)。
+    只看名字的话,哪天有个素材子集叫 staff、底下的视频目录又是数字编号,
+    就会被整个漏掉。只有名字对上的少数路径才去查文件系统,扫描不会变慢。
+    """
+    import glob
+    parts = os.path.normpath(os.path.abspath(path)).split(os.sep)
+    for i, p in enumerate(parts):
+        if (p in DERIVED_SUBDIRS and 0 < i and i + 1 < len(parts)
+                and parts[i + 1].isdigit()):
+            parent = os.sep.join(parts[:i])
+            if glob.glob(os.path.join(parent + os.sep, "*_angles.csv")):
+                return True
+    return False
+
+
 # 各脚本用到的固定子目录,集中在这里,免得又散回去。
 REFERENCE_ANALYSIS = under("reference_analysis")
 DATASET = under("dataset")

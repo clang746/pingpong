@@ -52,7 +52,10 @@ def work_dir(v):
 
 
 def me_dir(wd, track_id):
-    return os.path.join(wd, "me", str(int(track_id)))
+    # 子目录名从 paths 取:递归扫描的脚本靠 paths.is_derived 跳过同一个名字,
+    # 两边必须是同一个常量,不然改了这边那边就把衍生骨架当成新视频
+    import paths as P
+    return os.path.join(wd, P.ME_SUBDIR, str(int(track_id)))
 
 
 def has_me_result(wd, track_id):

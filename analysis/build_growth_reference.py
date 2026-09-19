@@ -50,8 +50,11 @@ def main():
     ap.add_argument("--dry", action="store_true")
     args = ap.parse_args()
 
+    # 跳过衍生骨架子目录(<分析目录>/me/<轨迹号>/ 等):那是同一段视频里某个人
+    # 重跑的另一副骨架,不是新素材;算进来刻度就多了一段别人的数据(见 paths.is_derived)
     dirs = sorted({os.path.dirname(p) for p in glob.glob(
-        os.path.join(P.DATA_ROOT, "**", "*_angles.csv"), recursive=True)})
+        os.path.join(P.DATA_ROOT, "**", "*_angles.csv"), recursive=True)
+        if not P.is_derived(p)})
     print("扫描 %d 个已分析目录" % len(dirs))
 
     vals = {k: [] for k in KEYS}
