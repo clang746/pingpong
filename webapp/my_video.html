@@ -67,6 +67,8 @@
          background:#1f2a36;border:1px solid #2d4057;color:#b9cde3}
  .menote.done{background:#16301f;border-color:#2e6b41;color:#b6f0c8}
  .menote.bad{background:#3a1618;border-color:#6a2a2e;color:#ffc9cc}
+ /* 工作人员核对后不按你选的人算 / 这段不计入(以工作人员为准) */
+ .menote.amber{background:#2a2113;border-color:#5a4520;color:#e8c98a}
 </style>
 <script src="/topbar.js"></script>
 <script src="/skel.js"></script>
@@ -183,7 +185,8 @@ function showMeNote(me){
   var e = q('menote');
   if (!e) return;
   if (!me || !me.status){ e.innerHTML = ''; return; }
-  var cls = me.status === 'done' ? 'done' : me.status === 'failed' ? 'bad' : '';
+  var cls = me.status === 'done' ? 'done' : me.status === 'failed' ? 'bad' :
+            (me.status === 'blocked' || me.status === 'uncounted') ? 'amber' : '';
   e.innerHTML = '<div class="menote ' + cls + '">' + esc(me.note) + '</div>';
 }
 
@@ -228,7 +231,11 @@ function renderMe(){
       '><span class="chip" style="background:' + PCOL[pi % PCOL.length] +
       '"></span><span class="who"><b>' + (pi + 1) + ' 号</b>' +
       '<span class="sub2">高' + Math.round((f['人高占画面'] || 0) * 100) + '%</span>' +
-      (isAuto && me == null ? '<span class="tag2">系统现在分析的是这个人</span>' : '') +
+      (isAuto && me == null
+        ? '<span class="tag2">' + (PERS.me && PERS.me.status === 'uncounted'
+            ? '系统原来分析的是这个人(工作人员标为不分析)' : '系统现在分析的是这个人') + '</span>'
+        : '') +
+      (isMe && PERS.me.status === 'blocked' ? '<span class="tag2">工作人员标为不分析</span>' : '') +
       '</span>' +
       (PERS.can_pick
         ? '<button data-tid="' + p.track_id + '" class="' + (isMe ? 'on' : '') + '">' +

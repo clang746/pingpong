@@ -787,13 +787,21 @@ async function loadPersons(name){
   });
   q('plist').innerHTML = h;
   q('pbox').style.display = '';
-  // 冲突规则要让工作人员看得见,不然他排除了人、保存后又被改回来,会以为出了 bug
-  var mi = d.me && d.me.track != null
-    ? d.persons.map(function(p){ return p.track_id; }).indexOf(d.me.track) : -1;
-  q('pme').textContent = mi >= 0
-    ? (mi + 1) + '号是上传者本人(本人在"我的视频"里选的)。他一定会被分析:' +
-      '这里排除他,保存时会按"以本人为准"改回要分析;你勾的其他人不受影响。'
-    : '';
+  // 冲突规则要让工作人员看得见:**以工作人员的选择为准**(用户 2026-09-19 定)。
+  // 他排除谁,上传者的"我"、系统自动挑的人就跟着不算 —— 要让他知道后果。
+  var pnum = function(tid){
+    var i = d.persons.map(function(p){ return p.track_id; }).indexOf(tid);
+    return i >= 0 ? (i + 1) + '号' : ('轨迹' + tid);
+  };
+  var pm = [];
+  if (d.me && d.me.track != null)
+    pm.push(pnum(d.me.track) + '是上传者本人说的"这是我"(他在"我的视频"里选的)。以你的选择为准:' +
+            (d.me.status === 'blocked' ? '你现在把他排除了,他的成长数据不按这个人算。'
+                                       : '你排除他,他的成长数据就不按这个人算。'));
+  if (d.auto_track != null)
+    pm.push('系统自动分析的是 ' + pnum(d.auto_track) + ';你排除他的话,这段不计入上传者的成长记录' +
+            '(除非上传者选的"我"生效)。');
+  q('pme').textContent = pm.join(' ');
   q('plog').style.display = 'none';
   Array.prototype.forEach.call(q('plist').querySelectorAll('input'), function(cb){
     cb.onchange = function(){
@@ -821,12 +829,12 @@ async function savePersons(){
   // 浮层再报一份:人员面板在左栏下方,手机上可能已经滚出屏幕
   toast(res.ok ? '已保存这段视频要分析的人:选中 ' + res.d.chosen + ' 人'
                : '选人没保存上:' + res.why, res.ok);
-  // 排除了上传者本人:服务端按"以本人为准"把他改回了要分析。照实说,
-  // 并重读一遍 —— 勾选框要和库里一致,不能还显示"没勾"
-  if (res.ok && res.d.forced != null){
-    var fi = PERSONS.persons.map(function(p){ return p.track_id; }).indexOf(res.d.forced);
-    toast('已保存。' + (fi + 1) + '号是上传者本人,按"以本人为准"保留为要分析;你勾的其他人照你的选择存了',
-          true, false, true);
+  // 排除了上传者本人说的"我":以工作人员为准,照存;但要让他知道后果 ——
+  // 上传者的成长数据因此不按这个人算,上传者那边也会看到说明。重读一遍刷新说明
+  if (res.ok && res.d.me_excluded != null){
+    var fi = PERSONS.persons.map(function(p){ return p.track_id; }).indexOf(res.d.me_excluded);
+    toast('已保存。你排除的 ' + (fi + 1) + '号是上传者本人说的"这是我" —— 以你的选择为准,' +
+          '他的成长数据不按这个人算;他那边会看到说明', true, false, true);
     await loadPersons(q('vid').value);
   }
 }

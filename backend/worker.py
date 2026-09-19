@@ -224,26 +224,19 @@ def process_one(con, v, device="cpu", hand="right"):
         #
         # 算不出来就**不写**(不是写 0):写一行空值进去,聚合时 n 被撑大
         # 而均值不变,那一周的可信度就被高估了。
+        #
+        # **算成长只调 growth_store.save —— 全平台只有那一份**(任务 7)。
+        # 以前这里自己写了一遍 video_report + save_growth,而且只认自动骨架:
+        # 上传者选过"这是我"的视频被重新处理时,成长记录会被自动骨架悄悄覆盖回去。
+        # 现在用哪副骨架由 self_pick.growth_source 定("我"生效就用"我"的)。
+        # out_dir 传进去当"自动骨架在哪":刚上传的视频,v 这一行还没有 work_dir。
         try:
-            if v["uploader_id"]:
-                import growth_metrics as GM
-                # 人工标注优先:标注台里标过的拍是真值,模型只补没标过的。
-                # (刚上传的视频通常一条都没有,那就全靠模型 —— 也没关系,
-                #  模型没把握的拍不会进统计,见 stroke_technique。)
-                human = [(r["t_sec"], r["technique"]) for r in con.execute(
-                    "SELECT t_sec, technique FROM labels"
-                    " WHERE video_id=? AND deleted_at IS NULL", (v["id"],))]
-                rep = GM.video_report(out_dir, human=human,
-                                      view=v["view_hint"] or None)
-                wk = GM.week_key(v["uploaded_at"])
-                if rep and wk:
-                    D.save_growth(con, v["id"], v["uploader_id"], wk,
-                                  rep["metrics"])
-                    n_t = D.save_growth_tech(con, v["id"], v["uploader_id"], wk,
-                                             rep["techniques"])
-                    summary["成长记录"] = wk
-                    if n_t:
-                        summary["分技术"] = "%d 个技术" % n_t
+            import growth_store as GS
+            rep, wk, n_t = GS.save(con, v, auto_dir=out_dir)
+            if rep:
+                summary["成长记录"] = wk
+                if n_t:
+                    summary["分技术"] = "%d 个技术" % n_t
         except Exception as e:
             # 成长记录是附加功能,算不出来不该影响视频本身的处理
             D.add_check(con, v["id"], "成长记录", True, f"未产出,放行:{e}")

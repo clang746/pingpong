@@ -20,7 +20,10 @@
   和原文件放同一层会被错拿
 - 选的轨迹和系统自动挑的单人骨架重合 >= SAME_FRAC,就是同一个人,不重跑
 - 同一 (视频, 轨迹) 只重跑一次,来回切换直接用缓存
-- 成长数据:当前的"我"重跑完了就用 me 目录算,否则用原目录
+- 成长数据:当前的"我"重跑完了就用 me 目录算,否则用原目录。
+  算成长只有 growth_store 一份,它问这里的 growth_source
+- **和工作人员冲突时以工作人员为准**(用户 2026-09-19 定;任务 6 原来是以本人为准,
+  已推翻):工作人员把这个人标成不分析,"我"就不生效
 """
 import glob
 import os
@@ -164,13 +167,29 @@ def state(con, v):
         queued/running  正在按你选的人重新分析
         done        已按你选的人重新分析,数据有变化
         failed      重新分析失败(数据还是原来的)
+        blocked     工作人员把这个人标成了不分析,以工作人员为准,不生效
     """
     tid = D.current_self_pick(con, v["id"])
+    # 系统自动挑的那个人被工作人员排除了:退回自动骨架也不行(以工作人员为准)
+    ax = auto_excluded(con, v)
     if tid is None:
+        if ax:
+            return {"track": None, "status": "uncounted", "note":
+                    "工作人员核对后,系统分析的那个人不是要分析的人,这段暂不计入成长记录。"
+                    "如果画面里有你,在下面点你那一行的「这是我」"}
         return {"track": None, "status": None, "note": ""}
     r = con.execute("SELECT overlap FROM self_pick_log WHERE video_id=?"
                     " ORDER BY id DESC LIMIT 1", (v["id"],)).fetchone()
     ov = r["overlap"] if r else None
+    # **冲突以工作人员为准**(用户 2026-09-19 定,推翻任务 6 原来的"以本人为准"):
+    # 工作人员核对过、把这个人标成不分析,上传者再说"这是我"也不生效 ——
+    # 不重跑、成长数据不按他算。记录照留(可能是工作人员看错了,标注台上看得见)。
+    if staff_excluded(con, v["id"], tid):
+        return {"track": tid, "status": "blocked", "overlap": ov,
+                "note": "工作人员核对过这段视频,把你选的这个人标成了不分析,所以没按他重新分析,"
+                        + ("系统原来分析的那个人也被排除了,这段暂不计入成长记录。" if ax
+                           else "数据还是原来的。")
+                        + "如果这确实是你,请联系工作人员"}
     if ov is not None and ov >= SAME_FRAC:
         return {"track": tid, "status": "same", "overlap": ov,
                 "note": "你选的就是系统原来分析的那个人,数据不变"}
@@ -187,50 +206,90 @@ def state(con, v):
                 "note": "这段视频已按你选的人重新分析,数据有变化"}
     if st == "failed":
         return {"track": tid, "status": "failed", "overlap": ov,
-                "note": "按你选的人重新分析没成功,现在显示的还是原来那个人的数据"}
+                "note": "按你选的人重新分析没成功," + ("这段暂不计入成长记录" if ax
+                                                      else "现在显示的还是原来那个人的数据")}
     return {"track": tid, "status": st, "overlap": ov,
-            "note": "正在按你选的人重新分析,完成前显示的还是原来那个人的数据"}
+            "note": "正在按你选的人重新分析," + ("完成前这段暂不计入成长记录" if ax
+                                               else "完成前显示的还是原来那个人的数据")}
 
 
-def growth_source(con, v):
-    """成长数据该用哪份单人骨架算。→ 目录"""
+def staff_excluded(con, video_id, track_id):
+    """工作人员有没有把这条轨迹明确标成不分析(chosen=0)。没选过人不算排除。"""
+    r = con.execute("SELECT chosen FROM subjects WHERE video_id=? AND track_id=?",
+                    (video_id, int(track_id))).fetchone()
+    return bool(r) and not r["chosen"]
+
+
+_AUTO_CACHE = {}
+
+
+def _auto_track_cached(wd):
+    """auto_track 要读两个 npz、逐帧比对,零点几秒;成长页每段视频都要问一次。
+    按两个文件的修改时间缓存 —— 骨架重跑过就自动失效。"""
+    fs = glob.glob(os.path.join(wd, "*_keypoints.npz")) + glob.glob(os.path.join(wd, "*_persons.npz"))
+    key = (os.path.abspath(wd), tuple(sorted((f, os.path.getmtime(f)) for f in fs)))
+    if key not in _AUTO_CACHE:
+        _AUTO_CACHE[key] = auto_track(wd)
+    return _AUTO_CACHE[key]
+
+
+def auto_excluded(con, v, auto_dir=None):
+    """系统自动挑的那个人,是不是工作人员标成了不分析的。
+
+    **以工作人员为准**:是的话,这段视频不能用自动骨架算成长 —— 那是工作人员
+    明确排除的人(#1 就是这样:自动骨架 100% 落在 1 号,工作人员排除的正是 1 号)。
+    工作人员没排除过任何人时直接返回 False,不去读骨架文件。
+    """
+    ex = {r["track_id"] for r in con.execute(
+        "SELECT track_id FROM subjects WHERE video_id=? AND chosen=0", (v["id"],))}
+    if not ex:
+        return False
+    tid, _frac = _auto_track_cached(auto_dir or work_dir(v))
+    return tid in ex
+
+
+def growth_source(con, v, auto_dir=None):
+    """成长数据该用哪副单人骨架算。→ (目录 或 None, 是不是"我"的骨架)
+
+    **"我"生效没生效只在这里判断**(state 的 done)。成长计算的唯一一份
+    (growth_store)、worker 重新处理、backfill 都经过这里,不另写一套。
+    auto_dir:系统自动挑的那副在哪,不给就按 v 的 work_dir。
+
+    目录为 None = 这段不该计入:"我"没生效,而自动挑的那个人又是工作人员
+    排除的 —— 以工作人员为准,不拿一个被排除的人的数据冒充上传者的。
+    """
     s = state(con, v)
-    wd = work_dir(v)
     if s["status"] == "done":
-        return me_dir(wd, s["track"])
-    return wd
+        return me_dir(work_dir(v), s["track"]), True
+    if auto_excluded(con, v, auto_dir):
+        return None, False
+    return auto_dir or work_dir(v), False
 
 
 def save_growth(con, v):
     """按当前该用的骨架重算这段视频的成长记录。→ True 算出来了 / False 算不出
+    (实现在 growth_store.save —— 全平台只有那一份)"""
+    import growth_store as GS
+    return GS.save(con, v)[0] is not None
 
-    和 worker.process_one 里那段同一套算法(人工标注优先、按上传周归档)。
-    """
+
+def refresh(con, v):
+    """工作人员改了选人之后调:"我"可能因此失效(被排除)或恢复(又勾回来),
+    自动挑的那个人也可能刚被排除或勾回 —— 成长记录要跟上。"""
     if not v["uploader_id"]:
-        return False
-    import growth_metrics as GM
-    human = [(r["t_sec"], r["technique"]) for r in con.execute(
-        "SELECT t_sec, technique FROM labels WHERE video_id=? AND deleted_at IS NULL",
-        (v["id"],))]
-    src = growth_source(con, v)
-    rep = GM.video_report(src, human=human, view=v["view_hint"] or None)
-    wk = GM.week_key(v["uploaded_at"])
-    if not rep or not wk:
-        if src != work_dir(v):
-            # 按"我"算不出(他在这段里挥拍太少/太短)。**不能留着原来那个人的数据**
-            # 冒充他的 —— 这段就不计入,界面照实说(见 state)
-            D.clear_growth(con, v["id"])
-        return False
-    D.save_growth(con, v["id"], v["uploader_id"], wk, rep["metrics"])
-    D.save_growth_tech(con, v["id"], v["uploader_id"], wk, rep["techniques"])
-    return True
+        return
+    s = state(con, v)
+    if s["status"] == "queued" and not D.me_job(con, v["id"], s["track"]):
+        D.queue_me_job(con, v["id"], s["track"])
+    save_growth(con, v)       # 生效的骨架可能变了(或变成不计入),照当前状态重算
 
 
 def choose(con, v, track_id, user_id):
-    """记下"我是哪一个"并让它生效。→ {state, forced, queued}
+    """记下"我是哪一个"并让它生效。→ {state, queued}
 
     同一个人(重合 >= SAME_FRAC)不重跑;这条轨迹重跑过就直接用缓存;
     都不是才排 GPU 任务,由 worker 去跑。能立刻生效的,成长记录当场重算。
+    工作人员已经把这个人标成不分析的:只记录,不生效、不重跑(以工作人员为准)。
     """
     wd = work_dir(v)
     ov = None
@@ -238,9 +297,10 @@ def choose(con, v, track_id, user_id):
         if int(track_id) not in track_ids(wd):
             raise ValueError("这段视频里没有 %s 号" % track_id)
         ov = round(float(auto_overlap(wd).get(int(track_id), 0.0)), 3)
-    forced = D.add_self_pick(con, v["id"], track_id, user_id, overlap=ov)
+    D.add_self_pick(con, v["id"], track_id, user_id, overlap=ov)
     queued = False
-    if track_id is not None and (ov or 0) < SAME_FRAC:
+    if (track_id is not None and (ov or 0) < SAME_FRAC
+            and not staff_excluded(con, v["id"], track_id)):
         j = D.me_job(con, v["id"], track_id)
         if not (j and j["status"] == "done" and has_me_result(wd, track_id)):
             if j and j["status"] == "done":          # 记着跑完了,文件却没了:重排
@@ -250,9 +310,10 @@ def choose(con, v, track_id, user_id):
             D.queue_me_job(con, v["id"], track_id)
             queued = D.me_job(con, v["id"], track_id)["status"] in ("queued", "running")
     s = state(con, v)
-    if s["status"] in (None, "same", "done"):
-        save_growth(con, v)        # 立刻生效:改回原来的人,或用缓存的重跑结果
-    return {"state": s, "forced": forced, "queued": queued}
+    # 按当前状态重算(只读角度表,便宜):改回原来的人、用缓存的重跑结果、
+    # 或者自动挑的人被工作人员排除而"我"还在排队 —— 这时要立刻变成不计入
+    save_growth(con, v)
+    return {"state": s, "queued": queued}
 
 
 def run_job(con, job, model):

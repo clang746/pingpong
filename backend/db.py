@@ -1178,7 +1178,7 @@ def set_subjects(con, video_id, picks, user_id=None):
 
 def set_subjects_logged(con, video_id, picks, user_id=None, note=""):
     """记录该分析哪些人,并把这一次整份记进 subject_log。
-    → (选中人数, 被改回"要分析"的上传者本人轨迹 或 None)
+    → (选中人数, 这次排除掉的上传者本人轨迹 或 None)
 
     picks = [{track_id, chosen, racket_hand, facing, note}]
 
@@ -1186,21 +1186,21 @@ def set_subjects_logged(con, video_id, picks, user_id=None, note=""):
     但**替换前这一份先进 subject_log**(只增不删)—— 以前 DELETE 了就找不回来,
     和"不丢组员成果"的规矩冲突(任务 6)。恢复见 restore_subjects。
 
-    **冲突以上传者本人为准**(任务 6,用户批准):上传者说了"我是 N 号",
-    工作人员又把 N 号排除(chosen=0),那 N 号改回要分析。
-    只改这一个人,工作人员勾的其他人一个都不动 —— 那是他们的成果。
+    **冲突以工作人员为准**(用户 2026-09-19 定)。工作人员的选择原样存,一个都不改;
+    上传者说"我是 N 号"而这里把 N 号排除了的,上传者的"我"随之不生效
+    (见 self_pick.state 的 blocked)。第二个返回值告诉调用方这件事,好跟用户说清楚。
+    任务 6 原来是反过来"以本人为准、把 N 号改回要分析",已推翻。
     """
     import json
     picks = [dict(p) for p in picks]
     me = current_self_pick(con, video_id)
-    forced = None
+    me_excluded = None
     for p in picks:
         if me is not None and int(p["track_id"]) == me and not p.get("chosen", True):
-            p["chosen"] = True
-            forced = me
-    if forced is not None:
+            me_excluded = me
+    if me_excluded is not None:
         note = ((note + ";") if note else "") + (
-            "%d 号是上传者本人,冲突时以本人为准,保留为要分析" % forced)
+            "排除了上传者本人说的 %d 号,以工作人员为准" % me_excluded)
     with con:
         con.execute("INSERT INTO subject_log(video_id, picks, user_id, at, note)"
                     " VALUES(?,?,?,?,?)",
@@ -1216,7 +1216,7 @@ def set_subjects_logged(con, video_id, picks, user_id=None, note=""):
                  user_id, now()))
     n = con.execute("SELECT COUNT(*) c FROM subjects WHERE video_id=? AND chosen=1",
                     (video_id,)).fetchone()["c"]
-    return n, forced
+    return n, me_excluded
 
 
 def get_subjects(con, video_id):
@@ -1235,7 +1235,7 @@ def subject_history(con, video_id):
 
 def restore_subjects(con, video_id, log_id, user_id=None):
     """把某一次提交的选人整份恢复成当前的。恢复本身也记一笔(不是改旧记录)。
-    → (选中人数, 被改回的上传者本人轨迹 或 None);记录不存在返回 None。"""
+    → (选中人数, 排除掉的上传者本人轨迹 或 None);记录不存在返回 None。"""
     import json
     r = con.execute("SELECT picks FROM subject_log WHERE id=? AND video_id=?",
                     (log_id, video_id)).fetchone()
@@ -1261,24 +1261,15 @@ def self_pick_history(con, video_id):
 
 
 def add_self_pick(con, video_id, track_id, user_id, overlap=None, note=""):
-    """记一次"我是哪一个"(只增不删)。→ 被改回"要分析"的轨迹 或 None
+    """记一次"我是哪一个"(只增不删)。
 
-    冲突处理见 set_subjects_logged:工作人员已经把这条轨迹排除了的,
-    以本人为准改回要分析,并把这次改动记进 subject_log。
+    **不动工作人员的选人**:冲突以工作人员为准(用户 2026-09-19 定)。
+    工作人员已经把这条轨迹排除了的,记录照留,但"我"不生效(self_pick.state)。
     """
     with con:
         con.execute("INSERT INTO self_pick_log(video_id, track_id, user_id, at, overlap, note)"
                     " VALUES(?,?,?,?,?,?)",
                     (video_id, track_id, user_id, now(), overlap, note or ""))
-    if track_id is None:
-        return None
-    cur = get_subjects(con, video_id)
-    if any(int(p["track_id"]) == int(track_id) and not p["chosen"] for p in cur):
-        picks = [{k: p[k] for k in ("track_id", "chosen", "racket_hand", "facing", "note")}
-                 for p in cur]
-        return set_subjects_logged(con, video_id, picks, user_id,
-                                   note="上传者本人选了 %d 号" % track_id)[1]
-    return None
 
 
 def me_job(con, video_id, track_id):

@@ -257,14 +257,15 @@ def api_growth(x_token: str = Header(default="")):
     # 数据是测出来的,总结是生成的。混在一起用户会把幻觉当诊断。
     summary, note = (L.summarize(u["username"], weeks, techs) if weeks
                      else (None, "还没有数据"))
-    # 哪些视频按本人选的人重新分析过/正在分析(任务 6)。**曲线不能无声无息地跳** ——
-    # 选了"这是我"之后数据会变,要照实告诉他为什么变了,免得以为是自己退步。
+    # 哪些视频按本人选的人重新分析过/正在分析(任务 6),或者因为工作人员排除了人
+    # 而不计入(任务 7,以工作人员为准)。**曲线不能无声无息地跳** —— 数据变了
+    # 要照实告诉他为什么变了,免得以为是自己退步。
     import self_pick as SP
     me_notes = []
     for v in con.execute("SELECT * FROM videos WHERE uploader_id=? AND status='processed'"
                          " ORDER BY id", (u["id"],)).fetchall():
         s = SP.state(con, v)
-        if s["status"] in ("queued", "running", "done", "failed"):
+        if s["status"] in ("queued", "running", "done", "failed", "blocked", "uncounted"):
             me_notes.append({"id": v["id"], "status": s["status"], "note": s["note"],
                              "name": (v["title"] if "title" in v.keys() and v["title"]
                                       else v["orig_name"]) or ("视频 %d" % v["id"])})
@@ -518,7 +519,7 @@ def api_my_video(vid: int, x_token: str = Header(default="")):
         "duration": v["duration"],
         # 灰柱:上传者选了"我"并且重跑完了,就用"我"那副骨架检出的挥拍
         # (标注台仍用原骨架 —— 标注锚在那上面)
-        "strokes": (_hints(v, SP.growth_source(con, v)) if st == "processed" else []),
+        "strokes": (_hints(v, SP.growth_source(con, v)[0]) if st == "processed" else []),
         "warnings": warn,
         # "我"的现状和要给上传者看的那句话(正在重新分析 / 已重新分析,数据有变化)
         "me": SP.state(con, v) if (st == "processed" and v["uploader_id"]) else None,
@@ -577,7 +578,7 @@ async def api_my_me(vid: int, req: Request, x_token: str = Header(default="")):
         r = SP.choose(con, v, None if tid is None else int(tid), u["id"])
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
-    return {"ok": True, "me": r["state"], "forced": r["forced"], "queued": r["queued"]}
+    return {"ok": True, "me": r["state"], "queued": r["queued"]}
 
 
 @app.get("/myvideo", response_class=HTMLResponse)
@@ -928,9 +929,12 @@ def api_persons(vid: str, x_token: str = Header(default="")):
         return JSONResponse({"error": "找不到"}, status_code=404)
     d = _persons_payload(con, v, staff=True)
     if d.get("has"):
-        # 上传者本人说了"我是哪一个"的话,标注台上要标出来(任务 6)
+        # 上传者本人说了"我是哪一个"的话,标注台上要标出来(任务 6);
+        # 系统自动挑的那个人是谁也给出来:工作人员排除他,这段就不计入上传者的成长记录
         import self_pick as SP
         d["me"] = SP.state(con, v) if v["uploader_id"] else {"track": None}
+        if v["uploader_id"]:
+            d["auto_track"] = SP._auto_track_cached(_work_dir(v))[0]
     return d
 
 
@@ -981,10 +985,21 @@ async def api_set_persons(vid: str, req: Request,
     b = await req.json()
     picks = b.get("picks") or []
     con = _con()
-    # 每次保存整份记进 subject_log(只增不删,能恢复);上传者本人说了"我是 N 号"
-    # 而这里把 N 号排除了的,以本人为准改回要分析 —— forced 告诉前端是哪个
-    n, forced = D.set_subjects_logged(con, int(vid), picks, user_id=u["id"])
-    return {"ok": True, "chosen": n, "forced": forced}
+    # 每次保存整份记进 subject_log(只增不删,能恢复)。**冲突以工作人员为准**
+    # (用户 2026-09-19 定):这里怎么选就怎么存。上传者说了"我是 N 号"而这里把
+    # N 号排除了的,他的"我"随之不生效 —— me_excluded 告诉前端,好跟工作人员说清楚
+    n, me_excluded = D.set_subjects_logged(con, int(vid), picks, user_id=u["id"])
+    _after_staff_pick(con, int(vid))
+    return {"ok": True, "chosen": n, "me_excluded": me_excluded}
+
+
+def _after_staff_pick(con, vid):
+    """工作人员改了选人:上传者的"我"可能失效/恢复,自动挑的人可能刚被排除/勾回,
+    成长记录跟着按当前状态重算(见 self_pick.refresh)。"""
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if v and v["uploader_id"]:
+        import self_pick as SP
+        SP.refresh(con, v)
 
 
 @app.get("/api/persons/{vid}/log")
@@ -1003,10 +1018,12 @@ async def api_persons_restore(vid: int, req: Request, x_token: str = Header(defa
     if not u:
         return _deny()
     b = await req.json()
-    r = D.restore_subjects(_con(), vid, int(b.get("log_id", 0)), user_id=u["id"])
+    con = _con()
+    r = D.restore_subjects(con, vid, int(b.get("log_id", 0)), user_id=u["id"])
     if r is None:
         return JSONResponse({"error": "没有这条记录"}, status_code=404)
-    return {"ok": True, "chosen": r[0], "forced": r[1]}
+    _after_staff_pick(con, vid)
+    return {"ok": True, "chosen": r[0], "me_excluded": r[1]}
 
 
 @app.get("/video/{vid}")

@@ -26,7 +26,7 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "analysis"))
 
 import db as D  # noqa: E402
-import growth_metrics as G  # noqa: E402
+import growth_store as GS  # noqa: E402
 
 
 def main():
@@ -49,24 +49,27 @@ def main():
     vids = con.execute(q + " ORDER BY id", p).fetchall()
     print("待重算 %d 个视频%s\n" % (len(vids), "(--dry,不写库)" if args.dry else ""))
 
+    # **算成长只调 growth_store.save —— 全平台只有那一份**(任务 7)。
+    # 以前这里自己写了一遍,而且只认自动骨架:跑一遍 backfill 就会把上传者
+    # 选过"这是我"的视频悄悄改回自动骨架的数据。现在用哪副骨架由 self_pick 定。
+    import self_pick as SP
     ok = skip = 0
     for v in vids:
-        human = [(r["t_sec"], r["technique"]) for r in con.execute(
-            "SELECT t_sec, technique FROM labels"
-            " WHERE video_id=? AND deleted_at IS NULL", (v["id"],))]
         try:
-            rep = G.video_report(v["work_dir"], human=human,
-                                 view=v["view_hint"] or None)
+            src, is_me = SP.growth_source(con, v)
+            rep, wk, _n = GS.save(con, v, write=not args.dry)
         except Exception as e:
             print("  video %-4s 出错:%s" % (v["id"], str(e)[:70]))
             skip += 1
             continue
-        wk = G.week_key(v["uploaded_at"])
         if not rep or not wk:
-            print("  video %-4s %-30s -> 算不出(数据不全/太短)"
-                  % (v["id"], (v["orig_name"] or "")[:30]))
+            why = ("不计入(系统挑的人被工作人员排除,本人也没选定)" if src is None
+                   else "算不出(数据不全/太短)")
+            print("  video %-4s %-30s -> %s" % (v["id"], (v["orig_name"] or "")[:30], why))
             skip += 1
             continue
+        if is_me:
+            print("  video %-4s 用的是上传者本人选的那副骨架(%s)" % (v["id"], src))
         m, t, i = rep["metrics"], rep["techniques"], rep["tech_info"]
         print("  video %-4s %-30s %s  %d 拍,人工 %d / 模型 %d,进统计 %d"
               % (v["id"], (v["orig_name"] or "")[:30], wk,
@@ -77,9 +80,6 @@ def main():
         if i["thin"]:
             print("        拍数不够: %s" % "、".join(
                 "%s %d拍" % (x["cn"], x["n"]) for x in i["thin"].values()))
-        if not args.dry:
-            D.save_growth(con, v["id"], v["uploader_id"], wk, m)
-            D.save_growth_tech(con, v["id"], v["uploader_id"], wk, t)
         ok += 1
     print("\n完成 %d 个,跳过 %d 个" % (ok, skip))
 
