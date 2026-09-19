@@ -114,9 +114,12 @@ def check_vs_backup(con, say, users, base=None):
         say(WARN, "备份之后变成已删的 %d 条(都在回收站,能恢复):" % len(newly_del))
         for i in newly_del[:30]:
             r = now[i]
-            why = ("被 #%d 替换(以新为准)" % r["superseded_by"]
-                   if "superseded_by" in r.keys() and r["superseded_by"]
-                   else "%s 手动删的" % users.get(r["deleted_by"], "(没记人)"))
+            if "superseded_by" in r.keys() and r["superseded_by"]:
+                why = "被 #%d 替换(以新为准)" % r["superseded_by"]
+            elif "deleted_reason" in r.keys() and r["deleted_reason"]:
+                why = "按决定清理:" + r["deleted_reason"]
+            else:
+                why = "%s 手动删的" % users.get(r["deleted_by"], "(没记人)")
             print("      #%d 视频%d %.2fs %s —— %s,%s"
                   % (i, r["video_id"], r["t_sec"], r["technique"] or "", why, r["deleted_at"]))
     n_old = sum(1 for r in old.values() if r["deleted_at"] is None)

@@ -999,13 +999,18 @@ def _ensure_label_guard(con):
         "SELECT name FROM sqlite_master WHERE type='trigger'")}
     cols = [r["name"] for r in con.execute("PRAGMA table_info(labels)")]
     if ("label_done_log" in tabs and "superseded_by" in cols
-            and set(_GUARDS) <= have):
+            and "deleted_reason" in cols and set(_GUARDS) <= have):
         return
     with con:
         if "superseded_by" not in cols:
             # 被哪条新标注替换掉的(以新为准)。和人手删的区分开:
             # 人手删的 superseded_by 为空。
             con.execute("ALTER TABLE labels ADD COLUMN superseded_by INTEGER")
+        if "deleted_reason" not in cols:
+            # 不是在标注台上点删、也不是被替换,而是按决定成批清理的,写明为什么。
+            # 例:2026-09-19 用户定的 #31 连点残留清理。不填 superseded_by ——
+            # 那些不是被哪条替换的,是本来就不该存在;填了会被误读成去重。
+            con.execute("ALTER TABLE labels ADD COLUMN deleted_reason TEXT")
         # 「标完了」的永久记录。一行一次操作,只增不改不删。
         # 视频现在是不是标完了 = 这个视频最后一行的 action。
         con.execute("""CREATE TABLE IF NOT EXISTS label_done_log (
@@ -1090,7 +1095,7 @@ def restore_label(con, label_id, user_id=None):
         r = con.execute("SELECT video_id, t_sec FROM labels WHERE id=?",
                         (label_id,)).fetchone()
         con.execute("UPDATE labels SET deleted_at=NULL, deleted_by=NULL,"
-                    " superseded_by=NULL WHERE id=?", (label_id,))
+                    " superseded_by=NULL, deleted_reason=NULL WHERE id=?", (label_id,))
         if not r:
             return []
         old = [x["id"] for x in con.execute(
