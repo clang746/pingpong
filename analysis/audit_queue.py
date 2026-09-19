@@ -77,6 +77,14 @@ def main():
     q += " ORDER BY v.duration DESC"
     rows = [r for r in con.execute(q) if r["stored_path"]
             and os.path.exists(r["stored_path"])]
+    # **组员按过「标完了」的视频不审、不自动作废。** 用户 2026-09-19 定的规矩:
+    # 标好了的视频,平台和判据怎么变都不回头动它。库里也有触发器兜着
+    # (自动程序改「标完了」会被 db.set_label_status 拒绝),这里先筛掉,
+    # 免得跑到一半报错。
+    n_done = sum(1 for r in rows if r["label_status"] == "done")
+    rows = [r for r in rows if r["label_status"] != "done"]
+    if n_done:
+        print("组员已标完的 %d 个视频不审(标好了就不回头动)" % n_done)
     if a.limit:
         rows = rows[:a.limit]
     print("要查 %d 个视频(整片级判据,不跑姿态)" % len(rows))

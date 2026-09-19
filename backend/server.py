@@ -585,7 +585,8 @@ def api_meta(vid: str, x_token: str = Header(default="")):
     return {
         "name": str(v["id"]),
         "hints": _hints(v),
-        "labels": [{"视频文件名": str(v["id"]), "时间点秒": r["t_sec"],
+        # id:前端删除时按 id 删,不按时间点(同一时间点可能不止一条)
+        "labels": [{"id": r["id"], "视频文件名": str(v["id"]), "时间点秒": r["t_sec"],
                     "动作类型": r["technique"] or "",
                     "身体动作是否规范": r["quality"] or "",
                     "主要姿态缺陷": r["defect"] or "",
@@ -652,11 +653,14 @@ async def api_label(req: Request, x_token: str = Header(default="")):
         return JSONResponse(
             {"error": "时间点 %.1fs 超出视频时长 %.1fs,没有保存。"
                       % (float(b["t"]), v["duration"])}, status_code=400)
-    lid = D.add_label(con, int(b["video"]), float(b.get("t", 0)),
-                      labeler_id=u["id"], technique=b.get("tech"),
-                      quality=b.get("ok"), defect=b.get("defect"),
-                      nonpose=b.get("nonpose"), note=b.get("note"))
-    return {"ok": True, "id": lid}
+    # 同一拍已有的标注以新的为准(用户定的规矩),被替换的 id 返回给前端 ——
+    # 前端据此把旧的从列表里拿掉,不用猜。
+    lid, replaced = D.add_label_replacing(
+        con, int(b["video"]), float(b.get("t", 0)),
+        labeler_id=u["id"], technique=b.get("tech"),
+        quality=b.get("ok"), defect=b.get("defect"),
+        nonpose=b.get("nonpose"), note=b.get("note"))
+    return {"ok": True, "id": lid, "replaced": replaced}
 
 
 @app.post("/api/label_batch")
@@ -736,12 +740,20 @@ async def api_delete(req: Request, x_token: str = Header(default="")):
         return _deny()
     b = await req.json()
     con = _con()
-    rows = [r for r in D.labels_of(con, int(b["video"]))
-            if abs(r["t_sec"] - float(b.get("t", -1))) < 0.01]
+    # **优先按标注 id 删。** 按时间点删有歧义:同一时间点有多条时
+    # (以前真库里 #4 的 10.17s 有 22 条),删的是哪条前端不知道。
+    # 没带 id 的是还开着旧页面的组员,照旧按时间点删一条,别让他们的删除失效。
+    if b.get("id"):
+        rows = [r for r in D.labels_of(con, int(b["video"]))
+                if r["id"] == int(b["id"])]
+    else:
+        rows = [r for r in D.labels_of(con, int(b["video"]))
+                if abs(r["t_sec"] - float(b.get("t", -1))) < 0.01]
     # 软删除:标记而不真删。误删可恢复,也留下谁在什么时候删的。
     for r in rows[:1]:
         D.delete_label(con, r["id"], user_id=u["id"])
-    return {"ok": True, "removed": len(rows[:1])}
+    return {"ok": True, "removed": len(rows[:1]),
+            "ids": [r["id"] for r in rows[:1]]}
 
 
 @app.get("/api/trash/{vid}")
@@ -777,8 +789,9 @@ async def api_restore(req: Request, x_token: str = Header(default="")):
                     " deleted_at IS NOT NULL", (lid,)).fetchone()
     if not r:
         return JSONResponse({"error": "这条标注不在回收站里"}, status_code=404)
-    D.restore_label(con, lid)
-    return {"ok": True, "video": r["video_id"]}
+    # 恢复也以新为准:这一拍已有的生效标注改由恢复的这条替换(进回收站)
+    replaced = D.restore_label(con, lid, user_id=u["id"])
+    return {"ok": True, "video": r["video_id"], "replaced": replaced}
 
 
 @app.post("/api/video_status")
@@ -1298,6 +1311,32 @@ def _warn_weak_admin():
         pass
 
 
+def _start_backups():
+    """启动时备份一次,之后每 30 分钟备份一次(见 db.backup)。
+
+    **组员的标注是这个平台最贵的东西**(用户 2026-09-19:"不能删掉组员的
+    工作成果")。库里的触发器挡得住硬删和改写,挡不住磁盘坏、误操作整个
+    文件、有人拿旧副本覆盖真库 —— 那些只能靠备份找回。
+    启动这一份最要紧:服务重启几乎都是因为刚改了代码,改坏了就回到这里。
+    备份失败只打印、不拦启动 —— 不能因为备份目录写不进去就让组员标不了。
+    """
+    import threading
+
+    def once(reason):
+        try:
+            print("  备份:", D.backup(reason))
+        except Exception as e:
+            print("  [警告] 备份失败(%s):%s" % (reason, e))
+
+    once("启动")
+
+    def loop():
+        while True:
+            time.sleep(30 * 60)
+            once("auto")
+    threading.Thread(target=loop, name="db-backup", daemon=True).start()
+
+
 if __name__ == "__main__":
     import uvicorn
     try:
@@ -1331,5 +1370,6 @@ if __name__ == "__main__":
         print("  [注意] 现在**同一局域网内任何人**都能访问这个地址。")
         print("         如果连的是公共WiFi,建议用完就关掉本窗口。")
     _warn_weak_admin()
+    _start_backups()
     uvicorn.run(app, host=HOST, port=PORT, log_level="warning")
 

@@ -258,6 +258,7 @@ def connect():
     _ensure_quality_note(con)
     _ensure_growth_technique(con)
     _ensure_landing(con)
+    _ensure_label_guard(con)      # 要在 _ensure_label_batch 之后:触发器引用 source/batch_id
     return con
 
 
@@ -533,15 +534,48 @@ def videos_by_status(con, status):
 
 
 # ---------------------------------------------------------------- 标注 -----
+# 同一段视频里相差不到这么多秒的两条标注,算**同一拍**。
+# 和批量标注"这拍已经标过就跳过"用的是同一个口径(add_labels_batch)。
+# 一个人挥拍一个来回至少 0.5 秒以上,0.25 秒内不可能是两拍。
+DUP_TOL = 0.25
+
+
 def add_label(con, video_id, t_sec, labeler_id=None, **kw):
+    """存一条标注。→ 新标注的 id。同一拍的旧标注按"以新为准"替换,见 add_label_replacing。"""
+    return add_label_replacing(con, video_id, t_sec, labeler_id, **kw)[0]
+
+
+def add_label_replacing(con, video_id, t_sec, labeler_id=None, **kw):
+    """存一条标注,**同一拍已有的标注以新的为准**。→ (新 id, [被替换的旧 id])
+
+    用户 2026-09-19 定的规矩:"如果有重复的标注以新的为准"。
+    以前同一拍能存下任意多条 —— 真库里 #4 的 10.17s 存了 22 条一样的
+    (界面卡住看不到保存成功,组员反复点),#19 的 10.0s 两条技术还互相矛盾,
+    训练时不知道信哪条。
+
+    旧的**不硬删**:软删(进回收站,能恢复),并记下 superseded_by = 新 id,
+    事后能查"这条是被哪条替换的"。和新的写在同一个事务里 ——
+    不会出现"新的存上了、旧的没替换"的中间状态。
+
+    批量标注不走这里:批量是"这拍已有标注就跳过"(add_labels_batch),
+    人工逐拍的证据不被整段批量冲掉 —— 那样也不会产生重复。
+    """
+    t = round(float(t_sec), 2)
     with con:
         cur = con.execute(
             "INSERT INTO labels(video_id,t_sec,technique,quality,defect,"
             "nonpose,note,labeler_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
-            (video_id, round(float(t_sec), 2), kw.get("technique"),
+            (video_id, t, kw.get("technique"),
              kw.get("quality"), kw.get("defect"), kw.get("nonpose"),
              kw.get("note"), labeler_id, now()))
-    return cur.lastrowid
+        lid = cur.lastrowid
+        old = [r["id"] for r in con.execute(
+            "SELECT id FROM labels WHERE video_id=? AND id<>? AND deleted_at IS NULL"
+            " AND ABS(t_sec-?) < ?", (video_id, lid, t, DUP_TOL))]
+        for oid in old:
+            con.execute("UPDATE labels SET deleted_at=?, deleted_by=?, superseded_by=?"
+                        " WHERE id=?", (now(), labeler_id, lid, oid))
+    return lid, old
 
 
 def labels_of(con, video_id):
@@ -612,7 +646,7 @@ def add_labels_batch(con, video_id, times, labeler_id=None, **kw):
     with con:
         for t in times:
             t = round(float(t), 2)
-            if any(abs(t - h) < 0.25 for h in have):
+            if any(abs(t - h) < DUP_TOL for h in have):
                 n_skip += 1
                 continue
             con.execute(
@@ -669,10 +703,33 @@ def set_n_strokes(con, video_id, n):
 
 
 def set_label_status(con, video_id, status, note="", user_id=None):
-    """status: '' / 'done' / 'void'。作废时最好写明原因。"""
+    """status: '' / 'done' / 'void'。作废时最好写明原因。
+
+    **「标完了」只能由人点上、由人撤回**(用户 2026-09-19 定的规矩):
+    视频是否标好了,只看组员有没有按「这个视频标完了」,
+    平台怎么改、判据怎么变、标注标准怎么更新,都不能让它回到未标注列表。
+
+    - 进出 done 都先往 label_done_log 追加一行(谁、什么时候、做了什么),
+      再改 label_status。记录表只增不改不删,库里的触发器兜着
+      (见 _ensure_label_guard),绕过这个函数直接 UPDATE 会被库拒绝。
+    - user_id 为空(自动脚本,比如 analysis/audit_queue.py 的自动作废)
+      碰到 done 的视频**直接报错**,不静默跳过 —— 调用方要自己先筛掉。
+    """
     if status not in ("", "done", "void"):
         raise ValueError("状态只能是 ''/done/void")
     with con:
+        r = con.execute("SELECT label_status FROM videos WHERE id=?",
+                        (video_id,)).fetchone()
+        old = (r["label_status"] if r else "") or ""
+        if (old == "done") != (status == "done"):
+            if user_id is None:
+                raise PermissionError(
+                    "视频 %s 的「标完了」只能由人来点或撤回,自动程序不许改" % video_id)
+            con.execute(
+                "INSERT INTO label_done_log(video_id, action, user_id, at, note)"
+                " VALUES(?,?,?,?,?)",
+                (video_id, "done" if status == "done" else "undone", user_id, now(),
+                 "" if status == "done" else ("改成" + (status or "待标"))))
         con.execute("UPDATE videos SET label_status=?, label_note=? WHERE id=?",
                     (status, note or "", video_id))
 
@@ -865,6 +922,142 @@ def _ensure_soft_delete(con):
             con.execute("ALTER TABLE labels ADD COLUMN deleted_by INTEGER")
 
 
+# ---------------------------------------------------- 组员标注成果保护 -----
+# 用户 2026-09-19 定的硬规矩(组员已经在真库上标注):
+#   1. 平台怎么优化,都不能删掉组员的成果、不能让标好的东西变成空白
+#   2. 重复标注以新的为准(add_label_replacing)
+#   3. 按过「标完了」的视频永久记在表里,平台和标准怎么变都不回未标注列表
+#
+# **规矩写在库里(触发器),不靠代码自觉。** 代码会被别的会话改、
+# 脚本会被临时写 —— 这个项目已经出过"清理测试数据时一刀切删掉 50 条
+# 真实标注"。触发器挡在最底层:谁绕过 db.py 直接写 SQL,库也会拒绝。
+#
+# 允许的:新增标注、软删(deleted_at)、恢复、被新标注替换(superseded_by)。
+# 不允许的:硬删标注、改写已存标注的内容、删有标注的视频、
+#          改删「标完了」记录、不留记录就把视频移进/移出「标完了」。
+_GUARDS = {
+    "guard_labels_no_delete": """
+        CREATE TRIGGER IF NOT EXISTS guard_labels_no_delete BEFORE DELETE ON labels
+        BEGIN SELECT RAISE(ABORT,
+          '标注不许硬删:用 db.delete_label 软删(deleted_at),误删才能恢复'); END""",
+    # 改标注 = 存一条新的(以新为准会把旧的替换掉、旧的进回收站),不是原地改。
+    # 原地改的话,改之前是什么就永远查不到了。
+    "guard_labels_frozen": """
+        CREATE TRIGGER IF NOT EXISTS guard_labels_frozen BEFORE UPDATE ON labels
+        WHEN OLD.video_id IS NOT NEW.video_id OR OLD.t_sec IS NOT NEW.t_sec
+          OR OLD.technique IS NOT NEW.technique OR OLD.quality IS NOT NEW.quality
+          OR OLD.defect IS NOT NEW.defect OR OLD.nonpose IS NOT NEW.nonpose
+          OR OLD.note IS NOT NEW.note OR OLD.labeler_id IS NOT NEW.labeler_id
+          OR OLD.created_at IS NOT NEW.created_at OR OLD.source IS NOT NEW.source
+          OR OLD.batch_id IS NOT NEW.batch_id
+        BEGIN SELECT RAISE(ABORT,
+          '已存的标注内容不许改写:要改就存一条新的,以新为准会替换旧的'); END""",
+    "guard_videos_keep_labeled": """
+        CREATE TRIGGER IF NOT EXISTS guard_videos_keep_labeled BEFORE DELETE ON videos
+        WHEN EXISTS (SELECT 1 FROM labels WHERE video_id=OLD.id)
+        BEGIN SELECT RAISE(ABORT, '这个视频上有标注,不许删'); END""",
+    "guard_done_log_no_update": """
+        CREATE TRIGGER IF NOT EXISTS guard_done_log_no_update
+        BEFORE UPDATE ON label_done_log
+        BEGIN SELECT RAISE(ABORT, '「标完了」记录只增不改'); END""",
+    "guard_done_log_no_delete": """
+        CREATE TRIGGER IF NOT EXISTS guard_done_log_no_delete
+        BEFORE DELETE ON label_done_log
+        BEGIN SELECT RAISE(ABORT, '「标完了」记录只增不删'); END""",
+    "guard_done_enter": """
+        CREATE TRIGGER IF NOT EXISTS guard_done_enter
+        BEFORE UPDATE OF label_status ON videos
+        WHEN NEW.label_status = 'done' AND OLD.label_status IS NOT 'done'
+         AND COALESCE((SELECT action FROM label_done_log WHERE video_id=NEW.id
+                       ORDER BY id DESC LIMIT 1), '') <> 'done'
+        BEGIN SELECT RAISE(ABORT,
+          '「标完了」要先记进 label_done_log:用 db.set_label_status'); END""",
+    "guard_done_leave": """
+        CREATE TRIGGER IF NOT EXISTS guard_done_leave
+        BEFORE UPDATE OF label_status ON videos
+        WHEN OLD.label_status = 'done' AND NEW.label_status IS NOT 'done'
+         AND COALESCE((SELECT action FROM label_done_log WHERE video_id=OLD.id
+                       ORDER BY id DESC LIMIT 1), '') <> 'undone'
+        BEGIN SELECT RAISE(ABORT,
+          '标完了的视频只能由组员自己撤回(db.set_label_status 带 user_id),自动程序和脚本不许改');
+        END""",
+}
+
+
+def _ensure_label_guard(con):
+    """建「标完了」记录表、替换关系列,并装上 _GUARDS 里的触发器。
+
+    每次 connect 都会走到(server 每个请求都 connect)。所以先查已有的,
+    齐了就直接返回,不重复建。表被重建(DROP 再建)时触发器会跟着没掉,
+    下一次 connect 会自动补回来。
+    """
+    tabs = {r["name"] for r in con.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "labels" not in tabs or "videos" not in tabs:
+        return                       # 全新的库:init() 建完表后下次再装
+    have = {r["name"] for r in con.execute(
+        "SELECT name FROM sqlite_master WHERE type='trigger'")}
+    cols = [r["name"] for r in con.execute("PRAGMA table_info(labels)")]
+    if ("label_done_log" in tabs and "superseded_by" in cols
+            and set(_GUARDS) <= have):
+        return
+    with con:
+        if "superseded_by" not in cols:
+            # 被哪条新标注替换掉的(以新为准)。和人手删的区分开:
+            # 人手删的 superseded_by 为空。
+            con.execute("ALTER TABLE labels ADD COLUMN superseded_by INTEGER")
+        # 「标完了」的永久记录。一行一次操作,只增不改不删。
+        # 视频现在是不是标完了 = 这个视频最后一行的 action。
+        con.execute("""CREATE TABLE IF NOT EXISTS label_done_log (
+            id        INTEGER PRIMARY KEY,
+            video_id  INTEGER NOT NULL REFERENCES videos(id),
+            action    TEXT NOT NULL CHECK(action IN ('done','undone')),
+            user_id   INTEGER NOT NULL REFERENCES users(id),
+            at        TEXT NOT NULL,
+            note      TEXT)""")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_done_log_video"
+                    " ON label_done_log(video_id, id)")
+        for name, sql in _GUARDS.items():
+            if name not in have:
+                con.execute(sql)
+
+
+# 备份放在库文件旁边的 backups/ 里。测试库副本的备份也就落在测试目录,
+# 不会和真库的混在一起。
+BACKUP_DIR = os.environ.get("PINGPONG_BACKUPS",
+                            os.path.join(os.path.dirname(DB_PATH), "backups"))
+AUTO_KEEP = 96          # 自动备份留最近 96 份(半小时一份 = 两天);其余的永久留
+
+
+def backup(reason="手动"):
+    """把整个库在线备份成一个独立文件。→ 备份文件路径。
+
+    用 SQLite 自带的 backup:组员边标边备份也是一致的快照(WAL 下直接拷文件
+    可能拷到写了一半的状态)。备份转成普通单文件,不带 -wal/-shm,拿走就能用。
+    reason='auto' 的按 AUTO_KEEP 轮换;启动、迁移前、手动的永久保留。
+    """
+    import re
+    os.makedirs(BACKUP_DIR, exist_ok=True)
+    tag = re.sub(r'[\\/:*?"<>|\s]+', "_", reason)
+    dst = os.path.join(BACKUP_DIR, "pingpong_%s_%s.db"
+                       % (time.strftime("%Y%m%d_%H%M%S"), tag))
+    src = sqlite3.connect(DB_PATH, timeout=30)
+    try:
+        out = sqlite3.connect(dst)
+        try:
+            src.backup(out)
+            out.execute("PRAGMA journal_mode=DELETE")
+        finally:
+            out.close()
+    finally:
+        src.close()
+    if reason == "auto":
+        autos = sorted(f for f in os.listdir(BACKUP_DIR) if f.endswith("_auto.db"))
+        for f in autos[:-AUTO_KEEP]:
+            os.remove(os.path.join(BACKUP_DIR, f))
+    return dst
+
+
 def suspect_labels(con):
     """找出时间戳超出视频时长的标注 —— 这类几乎肯定是错配。
 
@@ -886,10 +1079,27 @@ def suspect_labels(con):
 # `soft_delete_label` 已删:它和上面的 `delete_label` 是同一件事
 # (都是 UPDATE deleted_at)。我加它的时候没注意 delete_label 本来就是软删,
 # 结果两份实现并存 —— 以后改一个忘另一个必出事。
-def restore_label(con, label_id):
+def restore_label(con, label_id, user_id=None):
+    """从回收站恢复一条。→ [被它替换掉的标注 id]
+
+    恢复也是组员**最新的决定**,所以同样以新为准:这一拍如果已经有别的
+    生效标注(比如恢复的正是被新标注替换掉的那条),那条改由恢复的这条替换。
+    不然同一拍又会有两条生效,训练时不知道信哪条。
+    """
     with con:
-        con.execute("UPDATE labels SET deleted_at=NULL, deleted_by=NULL"
-                    " WHERE id=?", (label_id,))
+        r = con.execute("SELECT video_id, t_sec FROM labels WHERE id=?",
+                        (label_id,)).fetchone()
+        con.execute("UPDATE labels SET deleted_at=NULL, deleted_by=NULL,"
+                    " superseded_by=NULL WHERE id=?", (label_id,))
+        if not r:
+            return []
+        old = [x["id"] for x in con.execute(
+            "SELECT id FROM labels WHERE video_id=? AND id<>? AND deleted_at IS NULL"
+            " AND ABS(t_sec-?) < ?", (r["video_id"], label_id, r["t_sec"], DUP_TOL))]
+        for oid in old:
+            con.execute("UPDATE labels SET deleted_at=?, deleted_by=?, superseded_by=?"
+                        " WHERE id=?", (now(), user_id, label_id, oid))
+    return old
 
 
 def set_subjects(con, video_id, picks, user_id=None):
