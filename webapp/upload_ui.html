@@ -106,8 +106,11 @@
       <li><b>打球的人完整入镜</b>,人在画面里占到 <b>1/5 以上</b>。</li>
       <li><b>时长不限</b> —— 长短都收。有完整的挥拍动作就有用。</li>
       <li><b>手机竖拍横拍都行</b>,系统会自动把画面转正。</li>
-      <li><b>一个视频就是一个单位</b>:每段各自填自己的拍摄场次和机位,
-        只有确实是同一次拍摄的才填一样的。</li>
+      <li><b>一次拍摄 = 一个场次</b>:同一次拍的几段一起传,系统就按
+        「你的名字-拍摄日期」把它们归成一个场次(日期从视频文件里读,
+        不是上传时间)。<b>不同场地/不同天拍的请分开传或分别填场次</b> ——
+        把一次拍摄算成八个场次,首页会显示"这个技术素材够了",
+        而模型其实一拍都认不出来。</li>
     </ul>
   </div>
 
@@ -142,8 +145,8 @@
     <div id="fname" style="color:#9ad;margin-top:10px"></div>
 
     <div id="single">
-      <label>拍摄场次(同一个机位、同一次拍摄才填一样的,例如「体育馆3号台-侧面-0831」)</label>
-      <input id="sess" placeholder="不填也可以 —— 不填就当作单独一次拍摄">
+      <label>拍摄场次(同一次拍摄的所有片段填同一个名字,例如「体育馆3号台-侧面-0831」)</label>
+      <input id="sess" placeholder="可以不填 —— 不填就按「你的名字-拍摄日期」自动归">
       <label>机位方向(可选)</label>
       <select id="view">
         <option value="">不确定</option><option value="side">侧面</option>
@@ -168,9 +171,12 @@
         </select>
         <button class="ghost" id="fillall">填给全部</button>
       </div>
-      <div class="note"><b>不确定就留空。</b>留空表示这段视频自成一个单位 —— 这是安全的。
-        把不相干的视频填成同一个场次反而有害:模型会把它们当成一次拍摄,
-        评估结果会虚高。</div>
+      <div class="note"><b>留空会怎样:</b>这一次上传的几段会被当成<b>同一次拍摄</b>,
+        场次名按「你的名字-拍摄日期」自动取(日期是从视频文件里读的,不是上传时间)。
+        读不到拍摄日期时会标成「待定」并提示你补填。<br>
+        <b>如果这几段其实是不同场次拍的,请分别填写</b> —— 场次是按
+        「同一次拍摄、同一个机位」算的。填错的后果是实打实的:把 8 段同一次拍的
+        算成 8 个场次,首页会显示这个技术"素材够了",而模型一拍都认不出来。</div>
     </div>
 
     <button id="go" disabled>上传并检查</button>
@@ -366,12 +372,19 @@ q('drop').addEventListener('drop', function(e){
 
 // 一个一个传,不并发:质检本身要跑十几秒,同时开几十个只会互相拖慢,
 // 还可能把内存和磁盘一起打满。串行慢一点,但每一个的结果都清清楚楚。
+// 一次上传共用一个批次号:服务端据此把这一批默认归到同一个场次。
+// (最可能的情况就是同一次拍的;不是的话上传者可以自己填,或事后改。)
+var BATCH = '';
+function newBatch(){
+  BATCH = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
 function uploadOne(item, onProgress){
   return new Promise(function(resolve){
     var fd = new FormData();
     fd.append('file', item.f);
     fd.append('session_key', item.sess || '');
     fd.append('view_hint', item.view || '');
+    fd.append('batch_id', BATCH);
     var xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/upload');
     xhr.setRequestHeader('X-Token', tok());
@@ -395,6 +408,7 @@ q('stop').onclick = function(){
 
 q('go').onclick = async function(){
   if (!files.length || running) return;
+  newBatch();          // 这一次上传的几段共用一个批次号
   if (files.length === 1){
     files[0].sess = q('sess').value.trim();
     files[0].view = q('view').value;
@@ -432,6 +446,11 @@ q('go').onclick = async function(){
     else if (d.duplicate)  setState(i, 'dup', '重复', '库里已经有这段了');
     else if (d.ok)         setState(i, 'ok',  '已收下');
     else                   setState(i, 'bad', '拒收', d.message || '未通过质检');
+    // 场次是自动定的就记下来,整批传完一起告诉他 —— 这个字段算错,
+    // 模型的成绩会虚高,而只有上传者知道这几段是不是同一次拍的。
+    if (d && d.session_key && !it.sess){
+      it.autosess = d.session_key; it.sessnote = d.session_note || '';
+    }
     if (n === 1) showSingle(d);
   }
 
@@ -451,6 +470,24 @@ q('go').onclick = async function(){
   }
 };
 
+function sessSummary(){
+  var byS = {};
+  files.forEach(function(x){
+    var k = x.sess || x.autosess;
+    if (x.state === 'ok' && k) byS[k] = (byS[k] || 0) + 1;
+  });
+  var ks = Object.keys(byS);
+  if (!ks.length) return '';
+  var note = '';
+  files.forEach(function(x){ if (!note && x.sessnote) note = x.sessnote; });
+  var h = '<div class="msg" style="margin-top:12px">这一批归到的<b>拍摄场次</b>:';
+  ks.forEach(function(k){ h += '<br>　「' + esc(k) + '」 ' + byS[k] + ' 段'; });
+  if (note) h += '<br><span style="color:#9ad">' + esc(note) + '</span>';
+  h += '<br><span style="color:#888">场次 = 同一次拍摄、同一个机位。' +
+       '归错了可以在「我的记录」里改,改场次不影响已经标好的标注。</span></div>';
+  return h;
+}
+
 function showBatch(wasStopped){
   var c = {ok:0, bad:0, dup:0, wait:0};
   files.forEach(function(x){ c[x.state] = (c[x.state]||0) + 1; });
@@ -468,7 +505,7 @@ function showBatch(wasStopped){
     '被拒收的原因写在每一行下面。按提示调整后重拍再传即可。</div>' +
     '<button class="ghost" id="retry" style="margin-top:12px">只重传失败的 ' +
     c.bad + ' 个</button>';
-  h += '</div>';
+  h += '</div>' + sessSummary();
   q('result').innerHTML = h;
   if (q('retry')) q('retry').onclick = function(){
     // 保留原来填好的场次/机位,不要让人重填一遍
@@ -484,6 +521,12 @@ function showSingle(d){
   if (!d){ q('result').innerHTML =
     '<div class="msg bad">网络中断,没传上去。请重试。</div>'; return; }
   var h = '<div class="card"><h2>检查结果</h2>';
+  if (d.session_key){
+    h += '<div class="msg" style="margin-bottom:10px">拍摄场次:<b>' +
+         esc(d.session_key) + '</b>' +
+         (d.session_note ? '<br><span style="color:#9ad">' +
+                           esc(d.session_note) + '</span>' : '') + '</div>';
+  }
   (d.checks || []).forEach(function(c){
     var cls = c.passed ? 'ok' : 'bad';
     var mark = c.passed ? '通过' : '不通过';

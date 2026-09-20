@@ -24,6 +24,7 @@
 import os
 import shutil
 import sys
+import re
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -356,10 +357,59 @@ def admin_page():
 
 
 # ------------------------------------------------------------------ 上传 --
+#
+# 一次上传里各段视频归到哪个场次:{(用户id, 批次id): (场次名, 时间戳)}。
+# **"场次"是模型评估的地基**:同一次拍摄的十段算一个场次,十次拍摄才是十个。
+# 老的默认值方向是反的 —— 留空存 NULL,而缺口统计把 NULL 当成"每段各自一个
+# 场次";一次拍摄传 8 段全留空,首页立刻显示"这个技术够了",模型却一拍都认不出。
+# 2026-09-20 刚修完"多机位裁剪虚高场次"(208 → 136),自拍素材不能从另一头
+# 再把这个洞捅开,而且这次是真人上传的新数据,错了就长在库里。
+_BATCH_SESS = {}
+_BATCH_TTL = 6 * 3600
+
+
+def _batch_session(con, user, batch_id, path):
+    """这段视频该归到哪个场次 → (场次名, 给上传者的话)。
+
+    顺序(前面的优先):
+      ① 上传者自己填了 —— 听他的;
+      ② 同一次上传里已经定过场次 —— 跟着走(一次上传默认就是一次拍摄);
+      ③ 文件里有拍摄时间 —— 用「上传者-拍摄日期」,同一人同一天自动归一起;
+      ④ 读不到拍摄时间 —— **不拿上传时间凑**(补传十天前的素材会全错),
+         按这次上传给一个「待定」场次并告诉他补填。
+         注意这仍然是"一次上传 = 一个场次",不是"每段各自一个"。
+    """
+    now = time.time()
+    for k in [k for k, v in _BATCH_SESS.items() if now - v[1] > _BATCH_TTL]:
+        _BATCH_SESS.pop(k, None)
+    key = (user["id"], (batch_id or "").strip())
+    if key[1] and key in _BATCH_SESS:
+        return _BATCH_SESS[key][0], ""
+    who = re.sub(r"[^\w\u4e00-\u9fff-]", "", user["username"])[:16] or "u%d" % user["id"]
+    try:
+        import shot_time
+        d = shot_time.shot_date(path)
+    except Exception:
+        d = None
+    if d:
+        sess = "%s-%s" % (who, d)
+        note = "已归到场次「%s」(按文件里的拍摄日期 %s-%s-%s)" % (
+            sess, d[:4], d[4:6], d[6:])
+    else:
+        sess = "%s-待定-%s" % (who, (key[1] or str(int(now)))[:6])
+        note = ("这段视频里读不到拍摄日期,先按**这次上传**归成一个场次「%s」。"
+                "如果这几段不是同一次拍的,请在「我的记录」里改过来 —— "
+                "场次算错会让模型的成绩虚高。" % sess)
+    if key[1]:
+        _BATCH_SESS[key] = (sess, now)
+    return sess, note
+
+
 @app.post("/api/upload")
 async def api_upload(file: UploadFile = File(...),
                      session_key: str = Form(""),
                      view_hint: str = Form(""),
+                     batch_id: str = Form(""),
                      x_token: str = Header(default="")):
     """注册用户都能传。质检不通过就拒收,并说明**具体怎么改**。
 
@@ -407,9 +457,13 @@ async def api_upload(file: UploadFile = File(...),
 
     import intake
     ok, why, checks, meta = intake.check(dst)
+    sess_note = ""
+    sess = (session_key or "").strip()
+    if not sess:
+        sess, sess_note = _batch_session(con, user, batch_id, dst)
     row, is_new = D.add_video(con, file.filename, dst,
                               uploader_id=user["id"],
-                              session_key=session_key or None,
+                              session_key=sess or None,
                               view_hint=view_hint or None, meta=meta)
     if not is_new:
         os.remove(dst)
@@ -419,6 +473,10 @@ async def api_upload(file: UploadFile = File(...),
         D.add_check(con, row["id"], c["name"], c["passed"], c["detail"])
     D.set_status(con, row["id"], "accepted" if ok else "rejected", why)
     return {"ok": ok, "video_id": row["id"], "checks": checks,
+            # 把归到哪个场次告诉上传者。**别闷声定**:场次算错模型成绩会虚高,
+            # 而上传者是唯一知道"这几段是不是同一次拍的"的人。
+            "session_key": row["session_key"] or sess or "",
+            "session_note": sess_note,
             "message": "已接收,排队做骨架处理。" if ok else why}
 
 
