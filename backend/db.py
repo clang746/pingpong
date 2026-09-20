@@ -448,9 +448,14 @@ def list_users(con):
 
 # ---------------------------------------------------------------- 视频 -----
 def add_video(con, orig_name, stored_path, uploader_id=None,
-              session_key=None, view_hint=None, meta=None):
-    """登记一个上传。内容重复时返回 (已有记录, False)。"""
-    h = file_hash(stored_path)
+              session_key=None, view_hint=None, meta=None, content_hash=None):
+    """登记一个上传。内容重复时返回 (已有记录, False)。
+
+    `content_hash`:**只给源文件已经不在盘上的历史素材用**(补导那批,
+    见 backend/import_missing_videos.py)。正常上传一律留空、由这里按文件算 ——
+    传进来的那种身份不是文件指纹,同一段视频将来真被上传时会是另一行。
+    """
+    h = content_hash or file_hash(stored_path)
     old = con.execute("SELECT * FROM videos WHERE content_hash=?",
                       (h,)).fetchone()
     if old:
