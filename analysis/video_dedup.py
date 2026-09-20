@@ -178,6 +178,7 @@ def scan(rebuild=False):
     #    拆开分组会让同一素材分到不同折、评估虚高;而合并的代价只是评估偏悲观。
     #    **只合并分组,不决定谁被丢掉** —— 这一组的标注全都照进。
     legacy = _legacy_pairs()
+    dropped = []          # 旧配对没能沿用的,连原因一起记进缓存,别让它无声消失
     for a, b in legacy:
         ea = [k for k in keys if k[1] == a]
         eb = [k for k in keys if k[1] == b]
@@ -186,7 +187,15 @@ def scan(rebuild=False):
         fa = {fp_of0[k] for k in ea if fp_of0[k]}
         fb = {fp_of0[k] for k in eb if fp_of0[k]}
         if fa and fb and not (fa & fb):
-            continue                      # 指纹证伪了,不能再并
+            dropped.append((a, b, "指纹证伪:两边内容不同"))
+            continue
+        # 旧缓存记的是**名字**。要是这个名字底下有两份内容不同的目录,
+        # 就不知道它当年说的是哪一份 —— 硬并会把同名不同片的两段并成一组
+        # (自测抓到过:back__007 的旧配对差点把 bpb 和 fd 两份 back__001 并了)。
+        if len(fa) > 1 or len(fb) > 1:
+            dropped.append((a, b, "这个名字底下有两份内容不同的目录,"
+                                  "不知道旧缓存当年说的是哪一份"))
+            continue
         for k in ea[1:] + eb:
             union(ea[0], k)
 
@@ -220,7 +229,8 @@ def scan(rebuild=False):
                              else rep[1])
             canon_dirs["%s/%s" % (sub, name)] = "%s/%s" % rep
             why["%s/%s" % (sub, name)] = kind
-    out = {"version": 2, "map": mapping, "canon": canon_dirs, "why": why}
+    out = {"version": 2, "map": mapping, "canon": canon_dirs, "why": why,
+           "旧配对没沿用": [list(x) for x in dropped]}
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     with open(CACHE, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
@@ -337,6 +347,11 @@ def main():
         print(f"\n  归为一组 ×{len(names)}  ({'/'.join(sorted(kinds))}):")
         for n in names:
             print(f"      {n}" + ("   ← 代表" if n == canon else ""))
+    nd = c.get("旧配对没沿用") or []
+    if nd:
+        print(f"\n旧缓存里没能沿用的配对 {len(nd)} 组(它们各自成组):")
+        for a, b, w in nd:
+            print(f"      {a}  \u21db  {b}    {w}")
     print("\n注:『判不了(保守合并)』的组只影响分组,标注照样进训练 ——"
           "\n    只有『指纹相同』才允许丢掉副本的标注。")
     print(f"\n缓存: {CACHE}")
