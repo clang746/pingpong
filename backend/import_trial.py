@@ -41,6 +41,7 @@ import argparse
 import json
 import os
 import sqlite3
+import subprocess
 import sys
 import time
 
@@ -89,54 +90,170 @@ def now():
 
 
 # --- 下载 -------------------------------------------------------------------
-def fetch(url, max_mb=500):
-    """下载到隔离目录。返回 (本地路径, 信息) 或 (None, 错误原因)。"""
+#
+# ## 为什么下载要放进子进程
+#
+# 这个卡死修过一次又复发了,原因是**选错了超时的种类**:
+#
+#   `socket_timeout` 只管**单次 socket 读写**。一个每 29 秒吐一个字节的
+#   连接永远不超时,也永远下不完 —— 它一直"有进展",只是慢到没有意义。
+#   `retries` 也救不了:根本没触发失败,谈不上重试。
+#
+#   而且 `merge_output_format` 会调 **ffmpeg 合并**音视频,那是另一个进程,
+#   完全不在 yt-dlp 任何超时的管辖范围内。
+#
+# 实测代价:auto_harvest 卡 **446 分钟**(7.4 小时),CPU 为 0,心跳不动,
+# 后面所有候选一个都不处理。之前还有一次 49 分钟。盘上留下 34MB 的 .part 垃圾。
+#
+# 唯一管用的是**从外面按墙钟计时,到点强杀**。所以:
+#
+#   1. yt-dlp 跑在**子进程**里(同一个解释器,`-m yt_dlp`,环境一致)
+#   2. `subprocess` 的 timeout 到点就杀
+#   3. **杀进程树**(`taskkill /T`)—— ffmpeg 是孙进程,只杀直接子进程它会留下
+#   4. 清掉 .part / .ytdl 半成品,免得下次看见一堆垃圾
+#
+# 顺带用 `--print` 把**上传者/频道**取出来:按缺口采素材时要限制同源数量
+# (同一个频道每个技术最多 2 段),没有频道信息就无从限制。
+
+HARD_TIMEOUT_S = 420        # 单个视频最多下这么久(含 ffmpeg 合并),到点强杀
+_PRINT_SEP = "\x1f"         # 单元分隔符,标题里不会出现
+_PRINT_TAG = "@@FETCHED@@"   # after_move 作用域:真的下载落盘了才响
+_PRINT_META = "@@META@@"     # 默认作用域:不管下没下都响,用来兜底
+
+
+def _kill_tree(pid):
+    """连孙进程一起杀。ffmpeg 是 yt-dlp 的子进程,只杀 yt-dlp 会把它留下。"""
     try:
-        import yt_dlp
+        if sys.platform.startswith("win"):
+            subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
+                           capture_output=True, timeout=30)
+        else:
+            import signal
+            os.killpg(os.getpgid(pid), signal.SIGKILL)
+    except Exception:
+        pass
+
+
+def _sweep_partials(vid=""):
+    """清掉半成品。留着只会占地方,而且下次看见会以为下好了。"""
+    n = 0
+    try:
+        for f in os.listdir(TRIAL_MEDIA):
+            if vid and not f.startswith(vid):
+                continue
+            if f.endswith((".part", ".ytdl", ".temp")) or ".part-Frag" in f:
+                try:
+                    os.remove(os.path.join(TRIAL_MEDIA, f))
+                    n += 1
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return n
+
+
+def fetch(url, max_mb=500, timeout_s=HARD_TIMEOUT_S):
+    """下载到隔离目录。返回 (本地路径, 信息) 或 (None, 错误原因)。
+
+    信息里带 title / uploader / channel_id / duration —— `uploader` 和
+    `channel_id` 是**同源限量**用的,别删。
+    """
+    try:
+        import yt_dlp          # noqa: F401  只为确认装了
     except ImportError:
         return None, "没装 yt-dlp:pip install yt-dlp"
 
-    out = os.path.join(TRIAL_MEDIA, "%(id)s.%(ext)s")
-    opts = {
-        "outtmpl": out,
-        "quiet": True,
-        "no_warnings": True,
-        # quiet 管不住进度条,它走的是另一个开关。并行下载时几个进度条
-        # 交错刷屏,把真正的成功/失败信息淹没了。
-        "noprogress": True,
+    vid = url.split("v=")[-1].split("&")[0] if "v=" in url else ""
+    tmpl = _PRINT_SEP.join(["%(filepath)s", "%(title)s", "%(uploader)s",
+                            "%(channel_id)s", "%(duration)s"])
+    cmd = [
+        sys.executable, "-m", "yt_dlp",
+        "--quiet", "--no-warnings", "--no-progress", "--no-playlist",
         # 只取 720p 以内:质检看的是机位和人物占比,更高分辨率没有额外信息,
         # 却要多花几倍的下载和解码时间。
-        "format": "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
-        "merge_output_format": "mp4",
-        # **必须设超时和重试。** 不设的话一个卡住的连接会让整个采集
-        # 永久挂着 —— 实测发生过:auto_harvest 停在下载某个视频上
-        # 49 分钟,CPU 为 0,心跳不动,后面的候选全都不处理了。
-        # socket 级超时管单次读写,retries 管重试次数,
-        # 两个都要 —— 只设 socket_timeout 的话它会无限重试下去。
-        "socket_timeout": 30,
-        "retries": 3,
-        "fragment_retries": 3,
-        # 单个视频最多下这么久,超了直接放弃换下一个。
-        # 没有这一条的话,一个超慢的源能拖住整轮采集。
-        "max_sleep_interval": 5,
-        "noplaylist": True,
-        "max_filesize": max_mb * 1024 * 1024,
-    }
+        "-f", "bestvideo[height<=720]+bestaudio/best[height<=720]/best",
+        "--merge-output-format", "mp4",
+        # 这几条仍然留着 —— 它们能让**能正常失败**的情况快点失败,
+        # 只是挡不住"一直慢"那种,所以外面还有硬超时兜底。
+        "--socket-timeout", "30", "--retries", "3", "--fragment-retries", "3",
+        "--max-filesize", "%dM" % max_mb,
+        "-o", os.path.join(TRIAL_MEDIA, "%(id)s.%(ext)s"),
+        "--print", "after_move:" + _PRINT_TAG + tmpl,
+        # **第二个钩子,默认作用域。** `after_move` 只在"真的下载并落盘"时触发;
+        # 文件**已经在盘上**时 yt-dlp 直接跳过,那个钩子一次都不响 ——
+        # 第一版因此把"早就下好了"判成"下载没成功",任何重跑都会失败。
+        # 默认作用域的 print 不管下没下都会输出,用它兜底拿元数据。
+        "--print", _PRINT_META + _PRINT_SEP.join(
+            ["%(id)s", "%(title)s", "%(uploader)s",
+             "%(channel_id)s", "%(duration)s"]),
+        url,
+    ]
+    kw = {"capture_output": True, "text": True, "encoding": "utf-8",
+          "errors": "replace", "timeout": timeout_s}
+    if sys.platform.startswith("win"):
+        kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
+    else:
+        kw["start_new_session"] = True
     try:
-        with yt_dlp.YoutubeDL(opts) as y:
-            info = y.extract_info(url, download=True)
-            path = y.prepare_filename(info)
-            if not os.path.exists(path):
-                base = os.path.splitext(path)[0]
-                for ext in (".mp4", ".mkv", ".webm"):
-                    if os.path.exists(base + ext):
-                        path = base + ext
-                        break
-            if not os.path.exists(path):
-                return None, "下载完成但找不到文件"
-            return path, info
+        p = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, text=True,
+                             encoding="utf-8", errors="replace",
+                             **{k: v for k, v in kw.items()
+                                if k in ("creationflags", "start_new_session")})
+        try:
+            so, se = p.communicate(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            _kill_tree(p.pid)
+            try:
+                p.communicate(timeout=30)
+            except Exception:
+                pass
+            n = _sweep_partials(vid)
+            return None, ("下载超时(超过 %d 秒强杀,清掉 %d 个半成品)"
+                          % (timeout_s, n))
     except Exception as e:
-        return None, str(e)[:200]
+        return None, ("起子进程失败:" + str(e))[:200]
+
+    def _fields(tag, n):
+        for ln in (so or "").splitlines():
+            if ln.startswith(tag):
+                f = ln[len(tag):].split(_PRINT_SEP)
+                return (f + [""] * n)[:n]
+        return None
+
+    moved = _fields(_PRINT_TAG, 5)      # 真下载了才有
+    meta = _fields(_PRINT_META, 5)      # 不管下没下都有
+    if not moved and not meta:
+        err = (se or so or "").strip().replace("\n", " ")
+        return None, (err or "没有输出,下载没成功")[:200]
+
+    if moved:
+        path, title, uploader, chan, dur = moved
+    else:
+        # 走到这里说明 yt-dlp 跳过了下载(文件早就在盘上)。
+        # 按视频 id 在目录里找现成的文件 —— 半成品(.part)不算。
+        vid2, title, uploader, chan, dur = meta
+        path = ""
+        for ext in (".mp4", ".mkv", ".webm"):
+            cand = os.path.join(TRIAL_MEDIA, (vid2 or vid) + ext)
+            if os.path.exists(cand):
+                path = cand
+                break
+    if not path or not os.path.exists(path):
+        # yt-dlp 偶尔报的扩展名和落盘的不一致,按同名找一遍
+        base = os.path.splitext(path or "")[0]
+        for ext in (".mp4", ".mkv", ".webm"):
+            if base and os.path.exists(base + ext):
+                path = base + ext
+                break
+    if not path or not os.path.exists(path):
+        return None, "下载完成但找不到文件"
+    try:
+        dur = int(float(dur))
+    except (TypeError, ValueError):
+        dur = 0
+    return path, {"title": title, "uploader": uploader,
+                  "channel_id": chan, "duration": dur}
 
 
 # --- 并行下载 ---------------------------------------------------------------

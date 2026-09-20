@@ -306,6 +306,65 @@ def already_seen(con_t, url):
                          ("%" + v + "%",)).fetchone() is not None
 
 
+# --- 单实例锁 ---------------------------------------------------------------
+#
+# 实测出过事:**两个 auto_harvest 同时在跑**,写同一个试验库、同一个心跳文件。
+# 后果不只是浪费 ——
+#   - 心跳文件被后写的覆盖,"当前在处理哪个"显示的是另一个进程的,
+#     排查时看到的标题和日志里的对不上,白找半天
+#   - 两边都往 candidates 里插同一批 url,靠唯一索引才没写坏
+#   - 内存本来就紧,两份 yt-dlp + 两份姿态模型直接把机器压垮
+#
+# 用和 gpu_lock 一样的办法:`O_EXCL` 创建锁文件是原子的,两个进程同时来
+# 只有一个能成功。持有者死了(进程没了)就接管,免得崩一次就再也起不来。
+
+def _harvest_lock_path():
+    try:
+        import paths
+        return os.path.join(paths.DATA_ROOT, "auto_harvest.lock")
+    except Exception:
+        return os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "_auto_harvest.lock")
+
+
+def take_single_lock():
+    """→ (拿到了吗, 说明)。拿到的话进程退出时自动清。"""
+    import atexit
+    import json as _json
+    import gpu_lock                      # 复用它的跨平台"进程还活着吗"
+    lock = _harvest_lock_path()
+    for _ in range(2):
+        try:
+            os.makedirs(os.path.dirname(lock), exist_ok=True)
+        except OSError:
+            pass
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        except FileExistsError:
+            try:
+                with open(lock, encoding="utf-8") as f:
+                    d = _json.load(f)
+            except Exception:
+                d = {}
+            pid = d.get("pid")
+            if gpu_lock._alive(pid):
+                return False, ("已经有一个采集在跑(pid %s,起于 %s)"
+                               % (pid, d.get("起于", "?")))
+            # 持有者已经不在了 —— 接管。不这样的话崩一次就永远起不来。
+            try:
+                os.remove(lock)
+            except OSError:
+                return False, "锁文件清不掉:%s" % lock
+            continue
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            _json.dump({"pid": os.getpid(),
+                        "起于": time.strftime("%Y-%m-%d %H:%M:%S")},
+                       f, ensure_ascii=False)
+        atexit.register(lambda: os.path.exists(lock) and os.remove(lock))
+        return True, ""
+    return False, "抢锁失败"
+
+
 def main():
     ap = argparse.ArgumentParser(description="自动拉取网上合格素材")
     ap.add_argument("--rounds", type=int, default=0, help="0 = 一直跑")
@@ -320,7 +379,17 @@ def main():
     ap.add_argument("--pause", type=int, default=20, help="每个视频之间歇几秒")
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--dry-run", action="store_true", help="只搜不下")
+    ap.add_argument("--allow-parallel", action="store_true",
+                    help="**不建议**。跳过单实例锁,只在明确知道自己在干什么时用")
     a = ap.parse_args()
+
+    if not a.allow_parallel:
+        ok, why = take_single_lock()
+        if not ok:
+            print("不启动:%s" % why, flush=True)
+            print("(想同时跑多个请加 --allow-parallel,但实测会抢库、"
+                  "覆盖心跳、把内存压垮)", flush=True)
+            return 1
 
     import shot_split as S
     con = D.init()
