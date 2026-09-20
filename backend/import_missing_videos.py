@@ -164,14 +164,23 @@ def pick(labels, tol):
     return out
 
 
-def candidates(con):
-    """该补哪些分析目录 → [(子集, 目录名, 目录路径)]。"""
+def candidates(con, only_sub=None, by_name=True):
+    """该补哪些分析目录 → [(子集, 目录名, 目录路径)]。
+
+    `by_name=True` 时,名字在库里出现过就跳过 —— 补第一批(2026-09-20 那 8 段)
+    时是对的:那批要补的就是"库里完全没有这个名字"的。
+    但 **forehand_drive 那批恰恰相反**:它们的名字在库里有,对应的却是
+    bpb 那段**另一个内容**的视频(同名不同片)。所以那批要 `by_name=False`,
+    只靠内容指纹和 work_dir 去重 —— 判重本来就该按内容,不该按名字。
+    """
     from excluded_videos import is_excluded
     have_name = {stem(r["orig_name"]) for r in con.execute("SELECT orig_name FROM videos")}
     have_wd = {(r["work_dir"] or "").rstrip("\\/").lower()
                for r in con.execute("SELECT work_dir FROM videos")}
     out = []
     for sub in sorted(os.listdir(RA)):
+        if only_sub and sub != only_sub:
+            continue
         d = os.path.join(RA, sub)
         if not os.path.isdir(d):
             continue
@@ -180,7 +189,9 @@ def candidates(con):
             if (not os.path.isdir(vd) or name.startswith("_")
                     or not glob.glob(os.path.join(glob.escape(vd), "*_angles.csv"))):
                 continue
-            if is_excluded(name) or stem(name) in have_name:
+            if is_excluded(name):
+                continue
+            if by_name and stem(name) in have_name:
                 continue
             if vd.rstrip("\\/").lower() in have_wd:
                 continue
@@ -193,11 +204,25 @@ def main():
     ap.add_argument("--apply", action="store_true", help="真写库(默认只看)")
     ap.add_argument("--tol", type=float, default=D.DUP_TOL,
                     help="同一拍的时间容差,默认跟库里去重同一个值")
+    ap.add_argument("--subset", help="只看这一个子集(如 forehand_drive)")
+    ap.add_argument("--even-without-labels", action="store_true",
+                    dest="nolabel",
+                    help="自己还没有标注的目录也导。**只在明确知道自己在导什么"
+                         "时用** —— 默认只补'标注会丢'的那些")
+    ap.add_argument("--by-content-only", action="store_true", dest="bycontent",
+                    help="只按内容指纹和 work_dir 判重,不按名字。"
+                         "同名不同片的那批(forehand_drive)必须加这个")
+    ap.add_argument("--only-with-source", action="store_true", dest="withsrc",
+                    help="只导**源文件还在盘上**的(身份是真指纹)。"
+                         "源文件没了的逐条列出来,不猜不补")
+    ap.add_argument("--videos-only", action="store_true", dest="vonly",
+                    help="只导视频,不带标注。标注该怎么挂是另一件事"
+                         "(比如重名撞车要留下'被谁取代'的痕迹),别在这儿顺手写")
     args = ap.parse_args()
 
     print("库: %s" % D.DB_PATH)
     con = D.init()
-    cands = candidates(con)
+    cands = candidates(con, args.subset, by_name=not args.bycontent)
     if not cands:
         print("没有需要补的视频。")
         return
@@ -207,17 +232,22 @@ def main():
     plan, skipped = [], []
     for sub, name, vd in cands:
         mine = labels.get((sub, name), [])
-        if not mine:
+        if not mine and not args.nolabel:
             # 这一份目录下没有属于它的标注。可能是同名的另一份(标注属于对面那份),
             # 也可能本来就没人标过 —— 两种都不在"把丢掉的标注补回来"这件事里,
             # 不顺手导进来(要不要导是另一个待定问题)。
-            skipped.append((sub, name))
+            skipped.append((sub, name, "没有属于它的标注"))
             continue
         ch, src, how = identity(vd, sub, name)
-        chosen = pick(mine, args.tol)
+        if args.withsrc and ch.startswith("无源文件:"):
+            skipped.append((sub, name, "源文件不在盘上,这次不导"))
+            continue
+        chosen = [] if args.vonly else pick(mine, args.tol)
         plan.append((sub, name, vd, ch, src, how, chosen))
-    print("\n该补的视频 %d 段(库里按名字和 work_dir 都没有,且有属于它的标注):"
-          % len(plan))
+    print("\n该补的视频 %d 段(%s判重;%s):"
+          % (len(plan),
+             "按内容指纹" if args.bycontent else "按名字和内容",
+             "自己没有标注的也导" if args.nolabel else "只导有标注会丢的"))
     for sub, name, vd, ch, src, how, chosen in plan:
         print("  %-42s 子集=%-20s 标注 %d 条" % (name, sub, len(chosen)))
         print("       身份: %s(%s)" % (ch[:46], how))
@@ -234,9 +264,9 @@ def main():
     n_lab = sum(len(x[6]) for x in plan)
     print("\n合计: 视频 %d 段,标注 %d 条" % (len(plan), n_lab))
     if skipped:
-        print("\n这次不导的目录 %d 个(没有属于它的标注):" % len(skipped))
-        for sub, name in skipped:
-            print("    %s/%s" % (sub, name))
+        print("\n这次不导的目录 %d 个:" % len(skipped))
+        for sub, name, why in skipped:
+            print("    %-44s %s" % ("%s/%s" % (sub, name), why))
 
     if not args.apply:
         print("\n(只看不改。加 --apply 才写库;上真库前先用库副本跑一遍)")
