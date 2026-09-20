@@ -1477,9 +1477,12 @@ def since_last_train(con):
                        " LIMIT 1").fetchone()
     n_now = con.execute("SELECT COUNT(*) c FROM labels"
                         " WHERE deleted_at IS NULL").fetchone()["c"]
-    s_now = con.execute(
-        "SELECT COUNT(DISTINCT COALESCE(session_key,'v'||id)) c FROM videos"
-        " WHERE status='processed'").fetchone()["c"]
+    # **按独立素材来源数,不按 session_key 行数**:同一段源视频裁出的
+    # cam1/cam2/… 是同一批素材(见 session_group)。按行数数出来是 208,
+    # 归并后只有 136 —— 首页那个数是给人判断"素材够不够"的,虚高一半会误导。
+    s_now = len({session_group(r["k"]) for r in con.execute(
+        "SELECT COALESCE(session_key,'v'||id) k FROM videos"
+        " WHERE status='processed'")})
     if not last:
         return {"first_run": True, "n_labels": n_now, "new_labels": n_now,
                 "n_sessions": s_now, "new_sessions": s_now}

@@ -24,6 +24,7 @@
  th,td{text-align:left;padding:5px 6px;border-bottom:1px solid #2a2a2a}
  th{color:#888;font-weight:400}
  .warn{color:#e0a44f}
+ .note{color:#777;font-size:11px;display:block;margin-top:2px}
  .tip{background:#1a1f2b;border-left:3px solid #2d6cdf;padding:12px 14px;
       border-radius:0 6px 6px 0;color:#bcd;font-size:13px;margin-bottom:22px}
  code{background:#2b2b2b;padding:1px 6px;border-radius:3px}
@@ -99,22 +100,33 @@ fetch('/api/status').then(function(r){ return r.json(); }).then(function(d){
   document.getElementById('nums').innerHTML =
     '<div><b>' + (v.processed || 0) + '</b><span>可标注视频</span></div>' +
     '<div><b>' + (d.labels || 0) + '</b><span>已有标注</span></div>' +
-    '<div><b>' + (s.n_sessions || 0) + '</b><span>拍摄场次</span></div>' +
+    '<div><b>' + (s.n_sessions || 0) + '</b><span>拍摄场次</span>' +
+      '<span class="note">同一段视频的不同机位算一个</span></div>' +
     '<div><b>' + (v.rejected || 0) + '</b><span>质检未通过</span></div>' +
     '<div><b>' + ((v.accepted || 0) + (v.pending || 0)) + '</b><span>排队处理中</span></div>';
 
   var cov = d.coverage || [];
+  var TS = d.target_sessions || 8;
   if (cov.length){
     var h = '<table><tr><th>技术</th><th>标注条数</th><th>独立拍摄场次</th><th></th></tr>';
     cov.forEach(function(r){
-      var bad = r.n_sess < 2;
-      h += '<tr><td>' + esc(r.tech) + '</td><td>' + r.n + '</td><td>' + r.n_sess +
-           '</td><td class="warn">' + (bad ? '只有一个场次,学不出泛化' : '') +
-           '</td></tr>';
+      // 门槛来自后端(db.TARGET_SESSIONS),页面不自己写死。
+      // 实测:22 个场次的反手推挡召回 96%,7 个场次的正手攻球 0% ——
+      // 所以"只有一个场次"不是唯一的坏情况,差得远的都要说出来。
+      var warn = '';
+      if (r.n_sess < 2) warn = '只有一个场次,学不出泛化';
+      else if (r.n_sess < TS) warn = '还差 ' + (TS - r.n_sess) + ' 个场次';
+      var alias = r['别名'] && r['别名'].length
+        ? '<span class="note">(同一技术的别名 ' + esc(r['别名'].join('/')) + ' 已并入)</span>'
+        : '';
+      h += '<tr><td>' + esc(r.tech) + alias + '</td><td>' + r.n + '</td><td>' + r.n_sess +
+           '</td><td class="warn">' + warn + '</td></tr>';
     });
     h += '</table><div style="color:#777;font-size:12px;margin-top:8px">' +
-         '第三列比第二列重要:同一个技术如果只来自一个机位,' +
-         '模型学到的可能只是"认那个机位",条数再多也没用。</div>';
+         '第三列比第二列重要:实测同一个技术来自 22 个场次时能学会(召回 96%),' +
+         '只来自 4~7 个场次时基本学不会(召回 0~8%),而那几个技术的条数早就够了。' +
+         '现在的门槛是 ' + TS + ' 个场次。<br>' +
+         '「场次」= 一次拍摄的一个机位;**同一段视频裁出的多个机位算一个场次**。</div>';
     document.getElementById('cov').innerHTML = h;
   }
 

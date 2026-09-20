@@ -1332,6 +1332,9 @@ def api_status():
                                   " WHERE deleted_at IS NULL"
                                   ).fetchone()["c"],
             "coverage": D.coverage(con),
+            # 门槛给前端用。**别在页面里再写死一个数** —— 两处早晚对不上,
+            # 而这个数是会随实测曲线调的(见 db.TARGET_SESSIONS 的注释)。
+            "target_sessions": D.TARGET_SESSIONS,
             "since_last_train": D.since_last_train(con)}
 
 
