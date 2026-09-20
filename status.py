@@ -54,7 +54,20 @@ def jobs():
         import heartbeat
         hb = heartbeat.read_all()
         if hb:
+            try:
+                import autostart as AS
+            except Exception:
+                AS = None
             for name, d, st in hb:
+                # **心跳和进程打架时以进程为准,并把矛盾说出来。**
+                # 几个同名任务写同一个心跳文件会互相覆盖:留下的 pid 可能属于
+                # 已经退出的那一个,于是明明有人在跑,心跳却说"进程没了"。
+                if AS is not None and "进程没了" in st:
+                    live = AS.running_pids(name + ".py")
+                    if live:
+                        st += "  —— 但确实有 %s 在跑(PID %s)," \
+                              "心跳被同名任务覆盖了" % (
+                                  name, ",".join(map(str, live)))
                 line("  %-20s %s" % (name, st))
                 for k in ("阶段", "进度", "当前", "结果"):
                     if d.get(k):
@@ -70,27 +83,49 @@ def jobs():
         line()
     except Exception:
         pass
-    try:
-        out = subprocess.run(
-            ["wmic", "process", "where", "name='python.exe'",
-             "get", "ProcessId,CommandLine"],
-            capture_output=True, text=True, encoding="gbk", errors="replace",
-            timeout=30).stdout or ""
-    except Exception as e:
-        line("  查不到进程:%s" % e)
-        return
+    # **不要用 wmic**:Windows 11 上已经没有这个命令了(实测 WinError 2),
+    # 而它一报错整段进程信息就没了 —— 界面上只剩一行"查不到进程",
+    # 看的人根本不知道后台到底在不在跑。改走 autostart.running_pids(PowerShell CIM)。
     found = {}
-    for ln in out.splitlines():
-        for k, _ in JOBS:
-            if k in ln:
-                m = re.search(r"(\d+)\s*$", ln.strip())
-                found.setdefault(k, []).append(m.group(1) if m else "?")
+    try:
+        import autostart as AS
+        for k, _desc in JOBS:
+            pids = AS.running_pids(k)
+            if pids:
+                found[k] = [str(x) for x in pids]
+    except Exception as e:
+        line("  查不到进程:%s" % str(e)[:60])
+        return
     for k, desc in JOBS:
         pids = found.get(k)
-        if pids:
+        if pids and len(pids) > 1:
+            # 同一个任务跑好几份不是"更保险",是事故:两个 worker 抢库抢 GPU,
+            # 两个 server 抢不到端口会当场退出。必须一眼看得出来。
+            line("  [跑了%d份] %-16s %s  (PID %s)  <- 停掉多余的"
+                 % (len(pids), k, desc, ",".join(pids)))
+        elif pids:
             line("  [在跑] %-20s %s  (PID %s)" % (k, desc, ",".join(pids)))
         else:
             line("  [停了] %-20s %s" % (k, desc))
+    # 开机自启:装没装、上次触发拉起了谁。**这是给用户看的唯一入口** ——
+    # 不显示的话,装没装、有没有生效,除了翻计划任务没有别的办法知道。
+    try:
+        import autostart as AS
+        info = AS.task_info()
+        line()
+        if info.get("装没装"):
+            line("  开机自启:已装(登录时触发「%s」)" % AS.TASK_NAME)
+            for kk in ("上次触发", "上次结果"):
+                if info.get(kk):
+                    line("      %s: %s" % (kk, info[kk]))
+            lt = AS.last_trigger()
+            if lt:
+                line("      上次拉起: %s" % lt)
+        else:
+            line("  开机自启:**没装** —— 关机再开机后平台不会自己起来。")
+            line("      装: python backend/autostart.py install")
+    except Exception as e:
+        line("  (自启状态读不到:%s)" % str(e)[:40])
 
 
 # --- 2. 标注平台 ------------------------------------------------------------

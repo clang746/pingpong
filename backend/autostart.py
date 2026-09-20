@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""开机(登录)自动把平台拉起来 —— 装/拆/看状态/执行,都在这一个文件里。
+
+## 为什么要有
+
+2026-09-20 查出来:服务从 01:20 停到 10:55,原因是**电脑关机了**
+(Windows 事件 1074)。这期间标注台打不开、上传进不来,而没有任何人知道 ——
+组员那边只会看到"页面打不开",不会有人想到是后台没开。
+
+## 怎么做的(以及几条硬约束)
+
+- **用当前用户的计划任务,登录时触发**。不要管理员权限、不改系统服务:
+  这台机器是用户自己的开发机,往系统服务里塞东西,出了问题他不好收拾。
+- **拉起来的活交给现成的 `run_detached.py`**,这里不自己 spawn ——
+  那边已经踩平了"日志不能继承父管道"「解释器要选对环境」这些坑。
+  **也不要再叠一层 shell 后台**(CLAUDE.md 的硬约定:多叠一层,
+  进程会被静默回收,表现是"退出码 0 但输出文件是空的")。
+- **幂等**:已经在跑的一律不重复拉。判断方式是**直接测行为**,不猜:
+    server —— 连 127.0.0.1:<端口>,连得上就是活的(它根本不写心跳);
+    worker —— 问操作系统谁在跑 worker.py。
+  **不信心跳**:几个 worker 写同一个 `worker.json`,互相覆盖,
+  留下的 pid 可能属于已经退出的那个,于是"看起来没人在跑"。
+  2026-09-20 就是这么变出 4 个 worker 的(3 个在空等 GPU 锁)。
+  同时跑两个 worker 会抢库抢 GPU,这是这个项目出过事的地方。
+- **每次触发都往 `logs/autostart.log` 记一行**,`status.py` 能看出
+  "自启装没装、上次什么时候触发、那次拉起了谁"。
+
+## 用法
+
+    python backend/autostart.py status     # 装没装、上次触发、现在谁在跑
+    python backend/autostart.py run        # 立刻按幂等规则补齐(计划任务执行的就是它)
+    python backend/autostart.py install    # 注册登录时触发的计划任务
+    python backend/autostart.py uninstall  # 拆掉
+"""
+import argparse
+import os
+import socket
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "analysis"))
+
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except Exception:
+    pass
+
+TASK_NAME = "乒乓平台自启"
+JOBS = ("server", "worker")
+
+
+def _log_path():
+    import run_detached as RD
+    return os.path.join(RD.log_dir(), "autostart.log")
+
+
+def _port():
+    return int(os.environ.get("PINGPONG_PORT", "8620"))
+
+
+def server_alive(timeout=1.5):
+    """**直接连端口**,不看进程名也不看心跳 —— 服务活没活,以能不能连上为准。"""
+    try:
+        with socket.create_connection(("127.0.0.1", _port()), timeout):
+            return True
+    except OSError:
+        return False
+
+
+def running_pids(script):
+    """正在跑 `<script>` 的 python 进程有哪些 → [pid]。
+
+    **判活不能只信心跳。** worker 的心跳写在同一个 `worker.json` 里,
+    同时跑几个就互相覆盖:文件里留下的可能是**已经退出的那个**的 pid,
+    于是 read_all() 报"进程没了",自启脚本以为没人在跑,又拉起一个。
+    2026-09-20 实测就是这么变成 4 个 worker 的(其中 3 个在空等 GPU 锁)。
+    所以这里直接问操作系统:谁的命令行里有这个脚本。
+    """
+    out = []
+    try:
+        r = subprocess.run(
+            ["powershell", "-NoProfile", "-Command",
+             "Get-CimInstance Win32_Process -Filter \"Name like '%python%'\""
+             " | Where-Object { $_.CommandLine -like '*" + script + "*' }"
+             " | ForEach-Object { $_.ProcessId }"],
+            capture_output=True, text=True, timeout=30)
+        for line in (r.stdout or "").split():
+            if line.strip().isdigit():
+                out.append(int(line.strip()))
+    except Exception:
+        pass
+    return out
+
+
+def worker_alive():
+    return bool(running_pids("worker.py"))
+
+
+def alive(job):
+    return server_alive() if job == "server" else worker_alive()
+
+
+def duplicates():
+    """同一个任务跑了不止一份 → {任务: [pid, ...]}。
+
+    两个 worker 会同时抢库、抢 GPU;两个 server 抢不到端口会当场退出,
+    但那会留下"看着起来了其实没起"的假象。两种都要报出来。
+    """
+    out = {}
+    for job, script in (("server", "server.py"), ("worker", "worker.py")):
+        pids = running_pids(script)
+        if len(pids) > 1:
+            out[job] = pids
+    return out
+
+
+def run(jobs=JOBS, quiet=False):
+    """按幂等规则补齐。→ (拉起来的, 本来就在跑的)"""
+    import run_detached as RD
+    started, already = [], []
+    dup = duplicates()
+    for j, pids in dup.items():
+        print("**%s 已经在跑 %d 份**(pid %s)—— 这次不再拉起它。"
+              % (j, len(pids), "、".join(map(str, pids))))
+        print("   两个 worker 会互相抢库抢 GPU,先停掉多余的:"
+              "taskkill /PID <多余的> /F")
+    for j in jobs:
+        if alive(j):
+            already.append(j)
+            continue
+        RD.start(j, [])
+        # 起完再确认一次,免得把"起失败"记成"起好了"(端口占用就会这样)
+        for _ in range(10):
+            time.sleep(0.5)
+            if alive(j):
+                break
+        started.append(j if alive(j) else j + "(**没起来,看日志**)")
+    line = "%s  拉起: %s | 本来就在跑: %s" % (
+        time.strftime("%Y-%m-%d %H:%M:%S"),
+        "、".join(started) or "无", "、".join(already) or "无")
+    try:
+        with open(_log_path(), "a", encoding="utf-8") as f:
+            f.write(line + "\n")
+    except OSError:
+        pass
+    if not quiet:
+        print(line)
+    return started, already
+
+
+# ------------------------------------------------------------ 计划任务 ----
+
+def _schtasks(args):
+    return subprocess.run(["schtasks"] + args, capture_output=True,
+                          text=True, encoding="mbcs", errors="replace")
+
+
+def installed():
+    return _schtasks(["/Query", "/TN", TASK_NAME]).returncode == 0
+
+
+def install():
+    """注册"当前用户登录时触发"的计划任务。不需要管理员。"""
+    import run_detached as RD
+    exe, _ok = RD.python_exe("fastapi")
+    cmd = '"%s" "%s" run' % (exe, os.path.join(HERE, "autostart.py"))
+    r = _schtasks(["/Create", "/TN", TASK_NAME, "/TR", cmd,
+                   "/SC", "ONLOGON", "/F"])
+    if r.returncode != 0:
+        print("装不上:\n%s%s" % (r.stdout, r.stderr))
+        return 1
+    print("已注册登录时自启:%s" % TASK_NAME)
+    print("  执行: %s" % cmd)
+    print("  拆掉: python backend/autostart.py uninstall")
+    return 0
+
+
+def uninstall():
+    r = _schtasks(["/Delete", "/TN", TASK_NAME, "/F"])
+    print("已拆掉自启" if r.returncode == 0 else
+          ("拆不掉:\n%s%s" % (r.stdout, r.stderr)))
+    return 0 if r.returncode == 0 else 1
+
+
+def task_info():
+    """→ {装没装, 上次触发, 上次结果, 下次触发}(没装就只有第一项)。"""
+    if not installed():
+        return {"装没装": False}
+    r = _schtasks(["/Query", "/TN", TASK_NAME, "/FO", "LIST", "/V"])
+    out = {"装没装": True}
+    keys = {"Last Run Time": "上次触发", "上次运行时间": "上次触发",
+            "Last Result": "上次结果", "上次运行结果": "上次结果",
+            "Next Run Time": "下次触发", "下次运行时间": "下次触发",
+            "Status": "状态", "状态": "状态"}
+    for line in (r.stdout or "").splitlines():
+        if ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        k, v = k.strip(), v.strip()
+        if k in keys:
+            out[keys[k]] = v
+    return out
+
+
+def last_trigger():
+    """自启脚本自己记的最后一行(计划任务的"上次运行时间"只说触发了,
+    说不出那次到底拉起了谁)。"""
+    try:
+        with open(_log_path(), encoding="utf-8") as f:
+            lines = [x.strip() for x in f if x.strip()]
+        return lines[-1] if lines else ""
+    except OSError:
+        return ""
+
+
+def status():
+    info = task_info()
+    print("开机自启: %s" % ("已装" if info.get("装没装") else
+                        "**没装** —— python backend/autostart.py install"))
+    for k in ("状态", "上次触发", "上次结果", "下次触发"):
+        if info.get(k):
+            print("    %s: %s" % (k, info[k]))
+    lt = last_trigger()
+    if lt:
+        print("    上次自启脚本记录: %s" % lt)
+    print("现在的状态:")
+    for j, script in (("server", "server.py"), ("worker", "worker.py")):
+        pids = running_pids(script)
+        if not pids:
+            print("    %-8s **没在跑**" % j)
+        elif len(pids) == 1:
+            print("    %-8s 在跑 (pid %d)" % (j, pids[0]))
+        else:
+            print("    %-8s **跑了 %d 份**(pid %s)—— 该停掉多余的"
+                  % (j, len(pids), "、".join(map(str, pids))))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description="平台开机自启")
+    ap.add_argument("cmd", choices=["status", "run", "install", "uninstall"])
+    a = ap.parse_args()
+    if a.cmd == "status":
+        return status()
+    if a.cmd == "run":
+        run()
+        return 0
+    return install() if a.cmd == "install" else uninstall()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
