@@ -423,7 +423,10 @@ def harvest_db(tol=1.5):
             for r in lst:
                 _db_skip(r, "这段视频一拍都没切出来")
             continue
-        gid = (v0["session_key"] or "").strip() or ("video%d" % vid)
+        # 分组用"独立素材来源":同一段源视频裁出的 cam1/cam2 必须同组,
+        # 否则同一段画面会同时出现在训练集和验证集里(见 db.session_group)
+        import db as _D
+        gid = _D.session_group((v0["session_key"] or "").strip()) or ("video%d" % vid)
         for r in lst:
             di = int(np.argmin(np.abs(times - r["t_sec"])))
             if abs(times[di] - r["t_sec"]) > tol:
@@ -683,7 +686,7 @@ def main():
     print(f"{'='*56}")
     print("旧模型: 3 类, 跨视频准确率 83.9% "
           "(⚠️该数字按**文件名**分组测得,数据集里有 9 组重复视频,虚高)")
-    grouping = ("按**库里的 session_key**分组(同一天同一机位同一场地算一组,"
+    grouping = ("按**独立素材来源**分组(同一天同一机位同一场地算一组,"
                 "比按视频分更严)" if args.source == "db"
                 else "按**内容**分组,重复视频已并为同组")
     print(f"新模型: {len(keep)} 类, 跨视频准确率 {acc*100:.1f}% ({grouping})")
@@ -700,7 +703,14 @@ def main():
     # ---- 按出处分开报(整段 vs 逐拍) --------------------------------------
     # 「整段」= 按文件夹名给整段视频挂一个技术,那一段里每一拍都算这个技术;
     # 「逐拍」= 人一拍一拍标的。两者可信度差一个量级,混在一起报没有意义。
-    print("\n按标注出处分开看(样本数少的那几档只作参考):")
+    # 这张表的分母是**训练集**(已过类别门槛),不是"库里取到多少条标注" ——
+    # 两个数不一样,不写清楚就会被当成对不上(2026-09-20 就被问过一次)。
+    print(f"\n按标注出处分开看 —— 分母是训练集 {len(y)} 拍:"
+          f"用户标注 {int((prov != '文件夹标签').sum())} 拍"
+          f" + 文件夹标签 {int((prov == '文件夹标签').sum())} 拍")
+    print(f"  (库里取到的用户标注是 {len(yu)} 拍,其中 "
+          f"{len(yu) - int((prov != '文件夹标签').sum())} 拍属于样本不足、"
+          "本轮不参与的技术,没进这张表)")
     for kind in sorted(set(prov.tolist()), key=lambda k: -int((prov == k).sum())):
         idx = prov == kind
         if idx.sum() < 5:
@@ -746,6 +756,39 @@ def main():
             if r < chance + (1 - chance) * 0.3:
                 tag += "  <-离瞎猜太近,不该上线"
             print(f"    {c:<22} {r*100:>5.0f}%  (n={int(idx.sum())}){tag}")
+
+    # ---- 把(场次数, 条数, 该类召回)记下来,让门槛将来由数据定 ------------
+    # "30 条 / N 个场次算够用"是**代理特征**,"该类召回到了多少"才是要测的。
+    # 这个项目栽过好几次代理特征的跟头,所以每轮都往这份只增不改的表里追加一行,
+    # 攒够几轮就能看出召回从哪个场次数开始起来(db.TARGET_SESSIONS 现在是临时值 8)。
+    try:
+        import csv as _csv
+        import time as _t
+        rec = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                           "models", "baselines", "场次与召回.csv")
+        os.makedirs(os.path.dirname(rec), exist_ok=True)
+        new_file = not os.path.exists(rec)
+        with open(rec, "a", newline="", encoding="utf-8-sig") as f:
+            w = _csv.writer(f)
+            if new_file:
+                # 不写"独立视频数":库这条路的分组本来就是场次,
+                # 两列会算出同一个数,看着像两份证据,其实是一份
+                w.writerow(["时间", "标注来源", "分组口径", "技术", "分组数",
+                            "拍数", "该类召回", "总准确率", "瞎猜(最大类)"])
+            for c in classes:
+                idx = y == c
+                if not idx.sum():
+                    continue
+                w.writerow([_t.strftime("%Y-%m-%d %H:%M"), args.source,
+                            grouping[:20], SLUG2CN.get(c, c),
+                            len({g[i] for i in range(len(y)) if y[i] == c}),
+                            int(idx.sum()),
+                            round(float(accuracy_score(y[idx], pred[idx])), 3),
+                            round(float(acc), 3), round(float(base), 3)])
+        print(f"\n  (已追加进 {os.path.basename(rec)}:场次数 → 该类召回,"
+              "攒几轮就能把'要几个场次'从拍脑袋改成按曲线定)")
+    except Exception as e:
+        print(f"\n  (场次与召回没记成: {e})")
 
     # 混淆矩阵: 召回低的类到底被认成了什么(决定该不该合并/剔除)
     print("\n混淆矩阵(行=真实, 列=预测, 跨视频交叉验证):")

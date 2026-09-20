@@ -594,10 +594,19 @@ def api_videos(x_token: str = Header(default="")):
     if not _need(x_token, ("annotator", "admin")):
         return _deny()
     con = _con()
+    # n      = 这段视频上所有生效标注
+    # n_hand = 其中**真有人逐拍看过**的(出处不是「整段」)。
+    #   「整段」是按文件夹名给整段视频铺的,一拍都没人看过 —— 拿它当"已开工"
+    #   会让这种视频插到缺口素材前面。2026-09-20 补导 131 条整段标注之后
+    #   立刻会撞上:那 8 段全是反手推挡(最不缺的类),却会排在最前面。
     rows = con.execute(
         "SELECT v.*, (SELECT COUNT(*) FROM labels l WHERE l.video_id=v.id"
-        "  AND l.deleted_at IS NULL) n"
-        " FROM videos v WHERE v.status='processed' ORDER BY v.id").fetchall()
+        "  AND l.deleted_at IS NULL) n,"
+        " (SELECT COUNT(*) FROM labels l LEFT JOIN label_provenance p"
+        "   ON p.label_id=l.id WHERE l.video_id=v.id AND l.deleted_at IS NULL"
+        "   AND COALESCE(p.kind,'') <> ?) n_hand"
+        " FROM videos v WHERE v.status='processed' ORDER BY v.id",
+        (D.PROV_WHOLE,)).fetchall()
     # 标题提示 + 缺口分数 + 素材质量。**一次算完整批**,
     # 不要逐个视频调 —— 那会为每个视频查一遍 wanted()。
     try:
@@ -619,6 +628,10 @@ def api_videos(x_token: str = Header(default="")):
         out.append({"name": str(r["id"]),
                     "subset": r["session_key"] or "未分场次",
                     "skeleton": has_skel, "labeled": r["n"],
+                    # 真有人逐拍看过的条数。队列排序用它判断"开没开工" ——
+                    # 整段铺的标注不算开工(见上面那段查询的注释)
+                    "labeled_hand": (r["n_hand"] if "n_hand" in r.keys()
+                                     else r["n"]),
                     # 自动检出的总拍数,用来显示「标了 N/M 拍」。
                     # 实测 46 个"有标注"的视频里只有 4 个真标完了 ——
                     # 光看"有没有标注"会把一堆半成品当成已完成。

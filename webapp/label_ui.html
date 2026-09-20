@@ -378,7 +378,10 @@ function esc(s){ return String(s == null ? '' : s)
 
 var ALL = [];
 async function loadVideos(){
-  ALL = await (await api('/api/videos')).json();
+  // 没登录时接口返回的是 {error:...} 而不是数组。不挡一下的话
+  // 下一行 ALL.filter 直接抛异常,控制台里一片红,真出问题时反而看不出来。
+  var got = await (await api('/api/videos')).json();
+  ALL = Array.isArray(got) ? got : [];
   fillList();
   var first = ALL.filter(function(v){ return v.skeleton; })[0] || ALL[0];
   if (first) pick(first.name);
@@ -410,13 +413,19 @@ function fillList(){
                  // 前者是这个技术一条都没有,分类器连见都没见过。
                  if (a.prio && (a.score||0) !== (b.score||0))
                    return (b.score||0) - (a.score||0);
+                 // **"开工"算的是有人逐拍看过的条数(labeled_hand),
+                 // 不是标注总数。** 「整段」标注是按文件夹名给整段视频铺的,
+                 // 一拍都没人看过;拿它当开工,那种视频会插到缺口素材前面
+                 // (2026-09-20 补导了 131 条整段标注,全在最不缺的反手推挡上)。
+                 var ha = (a.labeled_hand === undefined ? a.labeled : a.labeled_hand) || 0;
+                 var hb = (b.labeled_hand === undefined ? b.labeled : b.labeled_hand) || 0;
                  // 不封顶的话这种假高分会压过真正快标完的视频。
-                 var pa = Math.min(1, a.strokes ? (a.labeled||0)/a.strokes : 0);
-                 var pb = Math.min(1, b.strokes ? (b.labeled||0)/b.strokes : 0);
+                 var pa = Math.min(1, a.strokes ? ha/a.strokes : 0);
+                 var pb = Math.min(1, b.strokes ? hb/b.strokes : 0);
                  // **已开工的一律排在没开工的前面。**
                  // 接着标最省力(视频已经看过、上下文还在),
                  // 丢下半成品去追缺口是浪费。
-                 var sa = (a.labeled||0) > 0, sb = (b.labeled||0) > 0;
+                 var sa = ha > 0, sb = hb > 0;
                  if (sa !== sb) return sa ? -1 : 1;
                  if (sa) return pb - pa;            // 都开工了:快标完的在前
                  // 都没开工:按缺口排 —— 现在 346/554 条标注是同一个技术,

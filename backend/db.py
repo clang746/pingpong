@@ -1355,6 +1355,26 @@ def recover_me_jobs(con):
         return con.execute("UPDATE me_jobs SET status='queued' WHERE status='running'").rowcount
 
 
+_CAM_SUFFIX = __import__("re").compile(r"^((?:web|ok)_[A-Za-z0-9_-]{11})_cam\d+$")
+
+
+def session_group(session_key):
+    """算"独立素材来源"时用的场次 —— 同一段源视频的多个机位裁剪算**一个**。
+
+    网上爬来的素材命名是 `web_<11位编号>_cam3`:同一段视频裁出好几路,
+    `session_key` 每路一个。**做标定时这是对的**(每路机位参数不同),
+    但算"这个技术来自几个独立场次"时不能这么算:230 段视频里 124 段是这种,
+    其中 91 段其实只来自 33 段源视频。照原样数,场次数会虚高三倍,
+    于是一个技术明明只有几个来源,却被判成"够用了"。
+
+    这正是这个项目反复栽的那类坑:**拿代理特征(有几行 session_key)
+    冒充要测的东西(有几份彼此独立的素材)**。2026-09-20 加的,
+    当时那 124 段还一条标注都没有 —— 赶在标进去之前堵上。
+    """
+    m = _CAM_SUFFIX.match(session_key or "")
+    return m.group(1) if m else (session_key or "")
+
+
 def coverage(con):
     """每个技术:多少条标注、来自多少个**不同拍摄场次**。
 
@@ -1362,19 +1382,55 @@ def coverage(con):
     模型仍然分不清"认动作"和"认机位" —— 本项目所有失败实验的根因。
     """
     rows = con.execute(
-        "SELECT l.technique AS tech, COUNT(*) AS n,"
-        " COUNT(DISTINCT COALESCE(v.session_key, 'v'||v.id)) AS n_sess"
+        "SELECT l.technique AS tech,"
+        " COALESCE(v.session_key, 'v'||v.id) AS sess, v.id AS vid"
         " FROM labels l JOIN videos v ON v.id=l.video_id"
         " WHERE l.technique IS NOT NULL AND l.technique<>'' "
-        "   AND l.deleted_at IS NULL"
-        " GROUP BY l.technique ORDER BY n DESC").fetchall()
-    return [dict(r) for r in rows]
+        "   AND l.deleted_at IS NULL").fetchall()
+    # **按分类表的规范名归并,不按标注里写的那个字符串。**
+    # "反手攻球" 是 "反手快攻" 的别名(technique_taxonomy 里写着),
+    # 按原字符串分组会把同一个技术劈成两行:43 条/3 场次 + 36 条/3 场次,
+    # 于是缺口算出来比实际严重,队列也会把已经够用的技术往前排。
+    # 2026-09-20 查出来的,和"按名字判断视频"是同一类毛病。
+    try:
+        import sys as _s
+        import os as _o
+        _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)),
+                                       "..", "analysis"))
+        from technique_taxonomy import CN2SLUG, SLUG2CN
+    except Exception:
+        CN2SLUG, SLUG2CN = {}, {}
+    agg = {}
+    for r in rows:
+        raw = r["tech"]
+        canon = SLUG2CN.get(CN2SLUG.get(raw), raw)
+        a = agg.setdefault(canon, {"tech": canon, "n": 0, "sess": set(),
+                                   "vids": set(), "raw": set()})
+        a["n"] += 1
+        a["sess"].add(session_group(r["sess"]))   # 同源视频的多机位裁剪算一个
+        a["vids"].add(r["vid"])
+        a["raw"].add(raw)
+    out = [{"tech": a["tech"], "n": a["n"], "n_sess": len(a["sess"]),
+            "n_videos": len(a["vids"]),
+            "别名": sorted(a["raw"] - {a["tech"]})}
+           for a in agg.values()]
+    out.sort(key=lambda x: -x["n"])
+    return out
 
 
 # 一个技术要多少条、多少个场次才算"够用"。
 # 场次比条数重要:全来自一个机位的话,条数再多也学不出泛化。
+#
+# **场次门槛 2026-09-20 从 3 提到 8**,原来那个 3 是拍出来的,现在有实测:
+#     反手推挡 345 条 / 22 个场次 → 该类召回 97%(全库唯一学得会的)
+#     正手攻球  42 条 /  7 个场次 → 0%
+#     正手推挡  54 条 /  4 个场次 → 0%(条数早就过 30 了)
+#     反手快攻  36 条 /  3 个场次 → 0%(按旧门槛算"已达标")
+# 7 个场次仍然 0%、22 个才 97%,所以 8 只是"确定不够"和"确定够"之间的
+# 一个**临时值**。每轮重训会把 (场次数, 条数, 该类召回) 追加进
+# analysis/models/baselines/场次与召回.csv,攒够几轮按曲线定,别再拍。
 TARGET_N = 30
-TARGET_SESSIONS = 3
+TARGET_SESSIONS = 8
 
 
 def wanted(con, limit=8):
@@ -1396,15 +1452,19 @@ def wanted(con, limit=8):
             ns = r["n_sess"] if r else 0
             if n >= TARGET_N and ns >= TARGET_SESSIONS:
                 continue
-            # 排序键:一条都没有的最急,其次是场次不够的
+            # 排序键。**2026-09-20 把"场次不够"提到"条数不够"前面**:
+            # 正手推挡 54 条(条数早就够)但只有 4 个场次 → 召回 0%;
+            # 反手推挡 345 条 / 22 个场次 → 97%。条数不是瓶颈,场次才是,
+            # 所以缺场次的要排在缺条数的前面。
             if n == 0:
                 pri, why = 0, "一条都没有"
             elif ns < 2:
                 pri, why = 1, "只来自 1 个机位,学不出泛化"
-            elif n < TARGET_N:
-                pri, why = 2, "只有 %d 条,至少要 %d 条" % (n, TARGET_N)
+            elif ns < TARGET_SESSIONS:
+                pri, why = 2, "只来自 %d 个场次,至少要 %d 个(条数不是瓶颈,场次才是)" % (
+                    ns, TARGET_SESSIONS)
             else:
-                pri, why = 3, "只来自 %d 个机位,至少要 %d 个" % (ns, TARGET_SESSIONS)
+                pri, why = 3, "只有 %d 条,至少要 %d 条" % (n, TARGET_N)
             out.append({"tech": cn, "group": grp, "n": n, "n_sess": ns,
                         "priority": pri, "why": why})
     out.sort(key=lambda x: (x["priority"], x["n"]))

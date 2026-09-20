@@ -26,6 +26,7 @@
 另外补一些标题里常见但搜索词里没有的说法。
 """
 
+import collections
 import os
 import re
 import sys
@@ -223,19 +224,37 @@ def rank_videos(con, rows):
     """
     import db as D
     want = {w["tech"]: w for w in D.wanted(con, limit=100)}
-    out = []
+    scored = []
     for r in rows:
         g = guess(r["title"] if "title" in r.keys() else None)
-        best, why = 0, ""
+        best, why, tech0 = 0, "", None
         for tech in g:
             w = want.get(tech)
             if not w:
                 continue
-            # priority 0=一条都没有 1=只来自1个机位 2=条数不够 3=场次不够
+            # priority 0=一条都没有 1=只来自1个机位 2=场次不够 3=条数不够
             sc = {0: 100, 1: 60, 2: 30, 3: 10}.get(w["priority"], 0)
             if sc > best:
-                best, why = sc, "%s:%s" % (tech, w["why"])
-        out.append((r, best, why))
+                best, why, tech0 = sc, "%s:%s" % (tech, w["why"]), tech
+        scored.append([r, best, why, tech0])
+    scored.sort(key=lambda x: -x[1])
+
+    # **同一个技术、同一个场次的第 2 段起要降序。**
+    # 缺的是**场次**不是拍数:一个场次里再标 5 段,那个技术还是只有 1 个场次。
+    # 队列前排全是同一场次的话,标注者辛苦一天也补不上缺口
+    # (2026-09-20 实测:正手弧圈 32 段候选里一多半来自同几个视频)。
+    # 不清零,只降到同技术后面 —— 万一那个场次真的是唯一素材,还得标它。
+    seen = collections.Counter()
+    out = []
+    for r, sc, why, tech in scored:
+        if tech and sc > 0:
+            sess = (r["session_key"] if "session_key" in r.keys() else None) or "?"
+            k = (tech, sess)
+            seen[k] += 1
+            if seen[k] > 1:
+                sc = max(1, int(sc / (2 ** (seen[k] - 1))))
+                why += "(这个场次的第 %d 段,补不了新场次,已降序)" % seen[k]
+        out.append((r, sc, why))
     out.sort(key=lambda x: -x[1])
     return out
 
