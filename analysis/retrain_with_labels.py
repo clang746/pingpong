@@ -33,6 +33,11 @@ except Exception:
     pass
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+# backend 也要在路径里:取标注要用 db.session_group(同源视频的多机位
+# 裁剪算一个场次)。**只 import,不连库** —— 连库在 harvest_db 里
+# 用只读连接自己开。
+sys.path.insert(0, os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))
 import paths as P  # noqa: E402
 from stroke_features import extract_strokes, impute, FEATURE_NAMES  # noqa: E402
 from train_technique_classifier import harvest as harvest_auto  # noqa: E402
@@ -309,6 +314,12 @@ DB_SKIPS = []       # 没进样本的,逐条记原因
 DB_COUNTS = {}      # 对账用:从"库里多少条"到"进了多少条",每一步减了多少
 
 
+def _session_group(key):
+    """同一段源视频裁出的多个机位算一个来源(口径只写在 db 里一份)。"""
+    import db as _D
+    return _D.session_group(key)
+
+
 def _db_ro():
     """只读连库。
 
@@ -425,8 +436,7 @@ def harvest_db(tol=1.5):
             continue
         # 分组用"独立素材来源":同一段源视频裁出的 cam1/cam2 必须同组,
         # 否则同一段画面会同时出现在训练集和验证集里(见 db.session_group)
-        import db as _D
-        gid = _D.session_group((v0["session_key"] or "").strip()) or ("video%d" % vid)
+        gid = _session_group((v0["session_key"] or "").strip()) or ("video%d" % vid)
         for r in lst:
             di = int(np.argmin(np.abs(times - r["t_sec"])))
             if abs(times[di] - r["t_sec"]) > tol:
