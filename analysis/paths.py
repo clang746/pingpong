@@ -60,7 +60,9 @@ def is_derived(path):
         if (p in DERIVED_SUBDIRS and 0 < i and i + 1 < len(parts)
                 and parts[i + 1].isdigit()):
             parent = os.sep.join(parts[:i])
-            if glob.glob(os.path.join(parent + os.sep, "*_angles.csv")):
+            # **必须 escape**:目录名里的 [ ] 会被 glob 当成字符集,匹配不到角度表,
+            # 这个 me 目录就又被当成新视频了。网上素材的标题带括号很常见。
+            if glob.glob(os.path.join(glob.escape(parent) + os.sep, "*_angles.csv")):
                 return True
     return False
 

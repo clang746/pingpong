@@ -539,6 +539,22 @@ def videos_by_status(con, status):
 # 一个人挥拍一个来回至少 0.5 秒以上,0.25 秒内不可能是两拍。
 DUP_TOL = 0.25
 
+# 标注出处的四种口径(label_provenance.kind)。整段 = 按文件夹名给整段视频铺的,
+# 没有逐拍看过;逐拍 = 有人对着这一拍看过。**规则:同一拍冲突时逐拍优先于整段**
+# (用户 2026-09-20 定)。
+PROV_WHOLE, PROV_PER_STROKE = "整段", "逐拍"
+PROV_PLATFORM, PROV_PLATFORM_BATCH = "平台逐拍", "平台批量"
+PROV_UNKNOWN = "来源不明"      # 四张源表里都找不到、又不是平台上标的
+
+
+def _mark_provenance(con, label_id, kind):
+    """在已经打开的事务里记一条出处(平台上新标的)。表是 _ensure_label_guard 建的。"""
+    con.execute(
+        "INSERT INTO label_provenance(label_id, kind, src_file, src_row, src_note, at)"
+        " VALUES(?,?,NULL,NULL,NULL,?)"
+        " ON CONFLICT(label_id) DO UPDATE SET kind=excluded.kind, at=excluded.at",
+        (label_id, kind, now()))
+
 
 def add_label(con, video_id, t_sec, labeler_id=None, **kw):
     """存一条标注。→ 新标注的 id。同一拍的旧标注按"以新为准"替换,见 add_label_replacing。"""
@@ -569,6 +585,7 @@ def add_label_replacing(con, video_id, t_sec, labeler_id=None, **kw):
              kw.get("quality"), kw.get("defect"), kw.get("nonpose"),
              kw.get("note"), labeler_id, now()))
         lid = cur.lastrowid
+        _mark_provenance(con, lid, PROV_PLATFORM)     # 平台标注台上逐拍标的
         old = [r["id"] for r in con.execute(
             "SELECT id FROM labels WHERE video_id=? AND id<>? AND deleted_at IS NULL"
             " AND ABS(t_sec-?) < ?", (video_id, lid, t, DUP_TOL))]
@@ -656,6 +673,8 @@ def add_labels_batch(con, video_id, times, labeler_id=None, **kw):
                 (video_id, t, kw.get("technique"), kw.get("quality"),
                  kw.get("defect"), kw.get("nonpose"), kw.get("note"),
                  labeler_id, now(), bid))
+            _mark_provenance(con, con.execute("SELECT last_insert_rowid()").fetchone()[0],
+                             PROV_PLATFORM_BATCH)    # 平台上整段批量标的
             have.append(t)
             n_add += 1
     return bid, n_add, n_skip
@@ -990,6 +1009,12 @@ _GUARDS = {
         CREATE TRIGGER IF NOT EXISTS guard_subject_log_no_delete
         BEFORE DELETE ON subject_log
         BEGIN SELECT RAISE(ABORT, '选人记录只增不删'); END""",
+    # 标注的出处(来自哪张表哪一行 / 整段还是逐拍)只增不删:迁移时把这个丢了一次,
+    # 库里就再也分不出"文件夹名整段铺的"和"逐拍看过的",整段标注会被当成逐拍用。
+    "guard_provenance_no_delete": """
+        CREATE TRIGGER IF NOT EXISTS guard_provenance_no_delete
+        BEFORE DELETE ON label_provenance
+        BEGIN SELECT RAISE(ABORT, '标注出处只增不删'); END""",
     "guard_self_pick_no_update": """
         CREATE TRIGGER IF NOT EXISTS guard_self_pick_no_update
         BEFORE UPDATE ON self_pick_log
@@ -1024,7 +1049,8 @@ def _ensure_label_guard(con):
     have = {r["name"] for r in con.execute(
         "SELECT name FROM sqlite_master WHERE type='trigger'")}
     cols = [r["name"] for r in con.execute("PRAGMA table_info(labels)")]
-    if ({"label_done_log", "subject_log", "self_pick_log", "me_jobs"} <= tabs
+    if ({"label_done_log", "subject_log", "self_pick_log", "me_jobs",
+         "label_provenance"} <= tabs
             and "superseded_by" in cols and "deleted_reason" in cols
             and set(_GUARDS) <= have):
         return
@@ -1086,6 +1112,18 @@ def _ensure_label_guard(con):
             finished_at TEXT,
             note        TEXT)""")
         con.execute("CREATE INDEX IF NOT EXISTS idx_me_jobs_status ON me_jobs(status)")
+        # 每条标注的出处:来自哪张表的哪一行,技术是"文件夹名整段铺的"还是"逐拍看过的"。
+        # **按 label id 挂在旁边,不改 labels 的行**(标注内容是冻住的)。
+        # 为什么非要有:2026-08-31 迁移时,打分表 489 行里 488 行的备注
+        # "文件夹名整段标注(未逐拍复核)"被统一改写成"迁移自历史标注",
+        # 库里从此分不出哪条是整段铺的 —— 整段标注会被当成逐拍标注喂给模型。
+        con.execute("""CREATE TABLE IF NOT EXISTS label_provenance (
+            label_id  INTEGER PRIMARY KEY REFERENCES labels(id),
+            kind      TEXT NOT NULL,     -- 整段 / 逐拍 / 平台逐拍 / 平台批量
+            src_file  TEXT,              -- 来自哪张表;平台上标的为空
+            src_row   INTEGER,           -- 那张表的第几行(数据行,1 起)
+            src_note  TEXT,              -- 原表备注原话
+            at        TEXT NOT NULL)""")
         for name, sql in _GUARDS.items():
             if name not in have:
                 con.execute(sql)
