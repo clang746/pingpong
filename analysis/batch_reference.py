@@ -31,17 +31,40 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analyze_reference_video as arv  # 复用已验证的单视频分析
+import video_identity as VI            # 分析目录的身份旁证
 from video_io import open_video
 
 VIDEO_EXT = (".mp4", ".mov", ".avi", ".mkv", ".MP4", ".MOV", ".flv")
 
 
 def ascii_safe(name):
-    """把中文/特殊字符文件名转成英文安全名(保留可读性 + 短哈希防冲突)。"""
+    """把中文/特殊字符文件名转成英文安全名(保留可读性 + 短哈希防冲突)。
+
+    **这个哈希只认文件名,不认内容** —— 两段同名不同片的视频会拿到同一个名字,
+    盘上真出过 16 组(见 analysis/video_identity.py)。所以新目录一律走
+    `out_name()` 再缀一段内容指纹;这个函数只用来算"老目录叫什么"。
+    """
     stem = os.path.splitext(name)[0]
     h = hashlib.md5(name.encode("utf-8")).hexdigest()[:6]
     kept = re.sub(r"[^A-Za-z0-9_.-]", "", stem)  # 去掉非 ASCII
     return f"{kept}_{h}" if kept else f"vid_{h}"
+
+
+def out_name(out_root, path):
+    """这段视频的分析目录该叫什么 -> (目录名, 是不是老目录)。
+
+    老目录(按纯文件名哈希建的)**保持原名**:id 挂在 145 个分析目录、关键帧
+    目录、4 张 CSV 的视频名列、_取样台账、excluded_videos、video_dedup 的规范 id
+    和库里 45 行 work_dir 上,改名等于把这些全断开。
+    新目录名带内容指纹(`_c<6位>`),从此同名不同片不会再撞到一起。
+    """
+    safe = ascii_safe(os.path.basename(path))
+    if os.path.isdir(os.path.join(out_root, safe)):
+        return safe, True
+    try:
+        return VI.tagged_name(safe, path), False
+    except OSError:
+        return safe, False      # 源文件读不了,指纹算不出来,退回老规则
 
 
 def dedup_key(path):
@@ -117,7 +140,7 @@ def main():
 
     index_rows = []
     for vi, (path, nframes, res, fps) in enumerate(vids, 1):
-        safe = ascii_safe(os.path.basename(path))
+        safe, is_old = out_name(args.out, path)
         out_sub = os.path.join(args.out, safe)
         # 幂等: 已有角度CSV的直接跳过(补跑失败视频时不重做成功的)
         # --force 用于输出格式变了、必须重算的场合(如新增轨迹坐标列)
@@ -132,6 +155,13 @@ def main():
             summary.update({"原文件名": os.path.basename(path),
                             "相对路径": os.path.relpath(path, args.root),
                             "分辨率": res, "fps": fps, "安全名": safe})
+            # 身份旁证:这份骨架是哪一段视频跑出来的,出生就记上。
+            # 事后靠名字回查源文件,正是 2026-09-20 那 11 条串片的成因。
+            try:
+                fp = VI.write_sidecar(out_sub, path, summary)
+                summary.update({k: fp.get(k) for k in VI.ID_COLS})
+            except Exception as e:
+                print(f"    [注意] 身份旁证没写成: {e}")
             index_rows.append(summary)
         except Exception as e:  # 单个失败不中断整批
             print(f"    [跳过] 出错: {e}")
@@ -144,7 +174,7 @@ def main():
     # 写入过条目(如王老师示范归位),覆盖写会弄丢它们
     idx_path = os.path.join(args.out, "_index.csv")
     keys = ["原文件名", "相对路径", "分辨率", "fps", "安全名", "检出人体帧率",
-            "挥拍次数", "触球肘角均值", "错误"]
+            "挥拍次数", "触球肘角均值", "错误"] + VI.ID_COLS
     merged = {}
     if os.path.exists(idx_path):
         with open(idx_path, encoding="utf-8-sig") as f:

@@ -38,6 +38,7 @@ from stroke_features import extract_strokes, impute, FEATURE_NAMES  # noqa: E402
 from train_technique_classifier import harvest as harvest_auto  # noqa: E402
 from video_dedup import canonical_id, is_canonical, duplicates_of  # noqa: E402
 from excluded_videos import is_excluded  # noqa: E402
+import video_identity as VI  # noqa: E402
 
 RA = P.under("reference_analysis")
 # 中英对照来自全项目唯一权威分类表(technique_taxonomy.py),不再各脚本各留一份
@@ -77,36 +78,127 @@ LABEL_TOOL_CSV = os.path.join(P.LABEL_TOOL, "标注结果.csv")
 BATCH_SHEET = os.path.join(P.LABEL_BATCH, "标注表.csv")
 
 
-def _subset_of(video):
-    """视频名 -> 它所在的分析子集目录。
+# 标注批次的抽样台账:这批标注是从哪个子集的哪段视频、哪一拍抽出来的,
+# 当初逐条记在这里。**标注表的子集只能从这里取。**
+#
+# 为什么不能按名字反查:分析目录的 id 只哈希文件名(batch_reference.ascii_safe),
+# 同名不同片的两段视频会拿到同一个目录名(见 项目现状.md「视频身份:两段不同的
+# 片子共用一个 id」)。老代码按字母序取第一个匹配上的子集,于是把 11 条
+# forehand_drive 的标注配到了 backhand_push_block 那段的骨架上 ——
+# 错样本进了正式模型,而且一声不吭。
+LEDGER = os.path.join(P.LABEL_BATCH, "_取样台账.csv")
 
-    逐拍标注工具的 CSV 没有"所属子集"列(标注者不需要知道这个),
-    没有它 harvest_user 会把这些标注整条丢掉 —— 所以按名字反查。
+# 本轮 harvest 跳过的标注,逐条记原因(main 里全部打出来)。
+# 子集查不到就**跳过,不猜**:少一条样本是小事,把标注配到另一段视频的
+# 骨架上是往训练集里掺假数据,而且事后查不出来。
+SKIPS = []
+
+# 每条进了训练集的样本来自哪张表、哪个子集、哪段视频的第几秒。
+# 出了事要能一条一条倒查回源表(那 11 条串片就是这么查出来的)。
+MANIFEST = []
+
+
+# 用到的分析目录里,哪些是"同名多份"的 —— 出声提醒,别让它悄悄过去
+NOTES = []
+
+
+def _same_name_dirs():
+    """安全名 -> {子集: 内容指纹或 None},只扫目录名和旁证,不读视频。"""
+    out = {}
+    ra = RA
+    if not os.path.isdir(ra):
+        return out
+    for sub in sorted(os.listdir(ra)):
+        d = os.path.join(ra, sub)
+        if not os.path.isdir(d):
+            continue
+        for name in os.listdir(d):
+            if name.startswith("_") or not os.path.isdir(os.path.join(d, name)):
+                continue
+            sc = VI.read_sidecar(os.path.join(d, name)) or {}
+            out.setdefault(name, {})[sub] = (
+                sc.get("指纹") if not sc.get("内容存疑") else None)
+    return {k: v for k, v in out.items() if len(v) > 1}
+
+
+def _ledger():
+    """抽样台账 -> ({(视频,拍号): 子集}, {视频: {子集,...}})。"""
+    by_stroke, by_video = {}, {}
+    for r in read_any(LEDGER):
+        v = r.get("视频文件名", "").strip()
+        s = r.get("子集", "").strip()
+        if not (v and s):
+            continue
+        no = r.get("拍号", "").strip().lstrip("0")
+        if no:
+            by_stroke[(v, no)] = s
+        by_video.setdefault(v, set()).add(s)
+    return by_stroke, by_video
+
+
+def _subset_for(row, sub, ledger):
+    """这行标注属于哪个子集 -> (子集, 查不到时的原因)。
+
+    三条路都是**查记录**,没有一条是猜的:
+      队列表 _label_queue.csv —— 它自己就躺在子集目录下;
+      打分表 —— 有"所属子集"列;
+      标注表 —— 按(视频文件名, 拍号)查抽样台账。
+    都查不到就返回 None,调用方跳过并报出来。
     """
-    for sub in sorted(os.listdir(RA)):
-        d = os.path.join(RA, sub, video)
-        if os.path.isdir(d) and glob.glob(os.path.join(d, "*_angles.csv")):
-            return sub
-    return None
+    if sub:
+        return sub, None
+    s = row.get("所属子集", "").strip()
+    if s:
+        return s, None
+    by_stroke, by_video = ledger
+    v = row.get("视频文件名", "").strip()
+    no = row.get("拍号", "").strip().lstrip("0")
+    if (v, no) in by_stroke:
+        return by_stroke[(v, no)], None
+    subs = by_video.get(v)
+    if subs and len(subs) == 1:
+        # 台账里这段视频只出现在一个子集下,不存在配错的余地
+        return next(iter(subs)), None
+    if subs:
+        return None, "台账里这段视频跨 %s 多个子集,拍号 %s 又对不上" % (
+            "/".join(sorted(subs)), no or "(空)")
+    return None, "没有所属子集列,抽样台账里也查不到这段视频"
+
+
+def _skip(src, row, cn, why):
+    SKIPS.append({"来源": src, "视频": row.get("视频文件名", "").strip(),
+                  "拍号": row.get("拍号", "").strip(),
+                  "时间": row.get("时间点秒") or row.get("时间点(分:秒)", ""),
+                  "技术": cn, "原因": why})
 
 
 def harvest_user():
-    """从用户标注表收技术标注 → (X, y_slug, groups, 跳过统计)。
-    来源: matches/students 的 _label_queue.csv + 待打分\\打分表.csv
-    (打分表有"所属子集"列,按它回查分析目录)。"""
+    """从用户标注表收技术标注 -> (X, y_slug, groups, 跳过统计)。
+
+    来源: matches/students 的 _label_queue.csv + 待打分的打分表.csv +
+    标注工具的标注结果.csv + 标注批次的标注表.csv。
+    **子集一律按记录取**(队列自身 / 所属子集列 / 抽样台账),
+    查不到的跳过并在 SKIPS 里逐条记原因 —— 绝不按文件名反查。
+    """
     X_all, y_all, g_all = [], [], []
     skipped = {}
     dup_skipped = {}   # 重复素材的非代表副本: {副本名: (标注数, 代表名)}
+    del SKIPS[:]
+    del MANIFEST[:]
+    del NOTES[:]
+    ledger = _ledger()
+    same_name = _same_name_dirs()   # 同一个名字底下有几份分析目录
     # 分组用内容规范ID(与自动数据同一套 ID,同一段素材必然同组)
     sources = [(sub, os.path.join(RA, sub, "_label_queue.csv"))
                for sub in ["matches", "students"]]
-    sources.append((None, SCORING_SHEET))  # 子集从行里读
+    sources.append((None, SCORING_SHEET))    # 子集从"所属子集"列读
     sources.append((None, LABEL_TOOL_CSV))   # 逐拍标注工具的产出
-    sources.append((None, BATCH_SHEET))      # 标注批次表
+    sources.append((None, BATCH_SHEET))      # 标注批次表,子集查台账
     for sub, p in sources:
         if not os.path.exists(p):
             continue
-        # 按(子集,视频)聚合用户标注 {(subset, video): [(sec, slug)]}
+        srcname = os.path.basename(p)
+        # 按(子集,视频)聚合用户标注 {(subset, video): [(sec, slug, 来源表)]}
         byvid = {}
         for r in read_any(p):
             cn = r.get("动作类型", "").strip()
@@ -123,9 +215,17 @@ def harvest_user():
                 sec = None
             if sec is None:
                 sec = parse_sec(r.get("时间点(分:秒)", ""))
-            s = sub or r.get("所属子集", "").strip() or _subset_of(v)
-            if v and s and sec is not None:
-                byvid.setdefault((s, v), []).append((sec, CN2SLUG[cn]))
+            if not v:
+                _skip(srcname, r, cn, "这行没有视频文件名")
+                continue
+            if sec is None:
+                _skip(srcname, r, cn, "这行没有能用的时间点")
+                continue
+            s, why = _subset_for(r, sub, ledger)
+            if not s:
+                _skip(srcname, r, cn, why)
+                continue
+            byvid.setdefault((s, v), []).append((sec, CN2SLUG[cn], srcname))
         # 逐视频回查特征
         for (s, v), labels in byvid.items():
             # 重复视频只认"日期最靠后"那份的标注(用户定的裁决规则):
@@ -137,25 +237,52 @@ def harvest_user():
                 dup_skipped[v] = (len(labels), canonical_id(v))
                 continue
             vd = os.path.join(RA, s, v)
-            ac = glob.glob(os.path.join(vd, "*_angles.csv"))
+            # escape:目录名里的 [ ] 会被 glob 当字符集,匹配不到角度表
+            ac = glob.glob(os.path.join(glob.escape(vd), "*_angles.csv"))
             if not ac:
+                for sec, slug, sn in labels:
+                    _skip(sn, {"视频文件名": v}, SLUG2CN.get(slug, slug),
+                          "子集 %s 下没有这段视频的角度表" % s)
                 continue
             bc = os.path.join(vd, f"{v}_ball.csv")
             try:
                 X, times, fps = extract_strokes(ac[0],
                                                 bc if os.path.exists(bc) else None)
-            except Exception:
+            except Exception as e:
+                for sec, slug, sn in labels:
+                    _skip(sn, {"视频文件名": v}, SLUG2CN.get(slug, slug),
+                          "挥拍切分失败(%s): %s" % (s, e))
                 continue
             if len(X) == 0:
+                for sec, slug, sn in labels:
+                    _skip(sn, {"视频文件名": v}, SLUG2CN.get(slug, slug),
+                          "这段视频一拍都没切出来(%s)" % s)
                 continue
             gid = canonical_id(v)
-            for sec, slug in labels:
+            if v in same_name:
+                where = same_name[v]
+                tags = {t for t in where.values() if t}
+                NOTES.append(
+                    "%s 这个名字底下有 %d 份分析目录(%s);本轮 %d 条标注按记录"
+                    "取的是 %s。%s" % (
+                        v, len(where), "/".join(sorted(where)), len(labels), s,
+                        "指纹确认是不同的片子,**取错子集就是配错视频**"
+                        if len(tags) > 1 else
+                        "指纹对不齐(有的目录源文件已不在),只能按记录认"))
+            for sec, slug, sn in labels:
                 # 找时间最近的一拍(±1.5s)
                 di = np.argmin(np.abs(times - sec))
                 if abs(times[di] - sec) <= 1.5:
                     X_all.append(X[di])
                     y_all.append(slug)
                     g_all.append(gid)
+                    MANIFEST.append({"src": sn, "subset": s, "video": v,
+                                     "sec": sec, "slug": slug,
+                                     "matched": float(times[di]), "gid": gid})
+                else:
+                    _skip(sn, {"视频文件名": v}, SLUG2CN.get(slug, slug),
+                          "%.2fs 前后 1.5s 内没有切出来的挥拍(最近一拍 %.2fs,%s)"
+                          % (sec, times[di], s))
     if not X_all:
         return (np.empty((0, len(FEATURE_NAMES))), np.array([]), np.array([]),
                 skipped, dup_skipped)
@@ -209,6 +336,22 @@ def main():
               "**日期靠后的那份说了算**)")
         for name, (cnt, canon) in sorted(dup_skipped.items()):
             print(f"    弃用 {name} 的 {cnt} 条 → 采用 {canon}")
+    if NOTES:
+        print(f"\n落在同名多份分析目录上的标注: {len(NOTES)} 段视频")
+        for n in NOTES:
+            print(f"    {n}")
+    if SKIPS:
+        print(f"\n配不上骨架、本轮跳过的标注: {len(SKIPS)} 条"
+              "(宁可少一条,也不把标注配到别的视频上)")
+        by_why = {}
+        for s in SKIPS:
+            key = re.sub(r"[\d.]+", "N", s["原因"])[:60]
+            by_why[key] = by_why.get(key, 0) + 1
+        for k, n in sorted(by_why.items(), key=lambda x: -x[1]):
+            print(f"    {n:4d} 条: {k}")
+        for s in SKIPS:
+            print(f"      [{s['来源']}] {s['视频']} 拍{s['拍号'] or '-'} "
+                  f"{s['时间']}s {s['技术']} -> {s['原因']}")
     if skipped:
         print("\n用户标注中分类表里没有的说法,本轮跳过(不乱归类):")
         for k, v in sorted(skipped.items(), key=lambda x: -x[1]):
