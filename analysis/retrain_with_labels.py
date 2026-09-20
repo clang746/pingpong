@@ -452,6 +452,21 @@ def harvest_db(tol=1.5):
             np.array(p_all), DB_COUNTS)
 
 
+BASELINE_KEYS = ("classes", "cv_accuracy", "recommended_conf", "cv_grouping",
+                 "chance_level", "coverage_accuracy", "trained", "note")
+
+
+def _baseline_meta(path):
+    """读一份模型自报的指标(读不出来就空着,不猜)。"""
+    try:
+        import joblib
+        d = joblib.load(path)
+        return {k: d.get(k) for k in BASELINE_KEYS}
+    except Exception as e:
+        print(f"  (基线模型的指标读不出来: {e})")
+        return {}
+
+
 def save_baseline():
     """把**现在正式在用的**模型和它自报的指标另存一份 -> 基线路径。
 
@@ -467,20 +482,20 @@ def save_baseline():
         return None, {}
     out_dir = os.path.join(here, "models", "baselines")
     os.makedirs(out_dir, exist_ok=True)
+    # 正式模型没换过就别再拷一份:一份 5MB,跑几次报告就是几十 MB 的同样内容
+    import hashlib
+    h = hashlib.md5(open(cur, "rb").read()).hexdigest()[:8]
+    for old in sorted(glob.glob(os.path.join(glob.escape(out_dir), "*.joblib"))):
+        if (os.path.getsize(old) == os.path.getsize(cur)
+                and hashlib.md5(open(old, "rb").read()).hexdigest()[:8] == h):
+            return old, _baseline_meta(old)
     stamp = _t.strftime("%Y%m%d_%H%M%S")
     dst = os.path.join(out_dir, f"technique_clf_{stamp}.joblib")
     shutil.copy2(cur, dst)
-    meta = {}
-    try:
-        import joblib
-        d = joblib.load(cur)
-        meta = {k: d.get(k) for k in
-                ("classes", "cv_accuracy", "recommended_conf", "cv_grouping",
-                 "chance_level", "coverage_accuracy", "trained", "note")}
+    meta = _baseline_meta(cur)
+    if meta:
         with open(dst.replace(".joblib", "_指标.json"), "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, indent=1, default=str)
-    except Exception as e:
-        print(f"  (基线模型的指标读不出来: {e})")
     return dst, meta
 
 

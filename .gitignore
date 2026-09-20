@@ -38,3 +38,6 @@ _final_*.png
 analysis/_clip_cache/
 analysis/_regress_out/
 webapp/_skel_test.html
+
+# 重训前留底的基线模型(每次一份,体积大;指标 json 留着)
+analysis/models/baselines/*.joblib

@@ -1,0 +1,33 @@
+{
+ "classes": [
+  "backhand_drive",
+  "backhand_push_block",
+  "forehand_drive",
+  "forehand_loop",
+  "forehand_push_block"
+ ],
+ "cv_accuracy": 0.6914893617021277,
+ "recommended_conf": 0.95,
+ "cv_grouping": "内容规范ID(重复视频已合并)",
+ "chance_level": 0.715,
+ "coverage_accuracy": {
+  "0.50": [
+   0.913,
+   0.717
+  ],
+  "0.65": [
+   0.715,
+   0.787
+  ],
+  "0.75": [
+   0.564,
+   0.852
+  ],
+  "0.85": [
+   0.305,
+   0.924
+  ]
+ },
+ "trained": "2026-09-01 12:21",
+ "note": "准确率按内容分组测得。此前 83.9% 是按文件名分组、数据集含 9 组重复视频时的虚高值,不可比。"
+}
