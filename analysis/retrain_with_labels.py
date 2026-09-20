@@ -36,7 +36,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths as P  # noqa: E402
 from stroke_features import extract_strokes, impute, FEATURE_NAMES  # noqa: E402
 from train_technique_classifier import harvest as harvest_auto  # noqa: E402
-from video_dedup import canonical_id, is_canonical, duplicates_of  # noqa: E402
+from video_dedup import (canonical_id, confirmed_duplicate,  # noqa: E402
+                          duplicates_of, group_of_dir)
 from excluded_videos import is_excluded  # noqa: E402
 import video_identity as VI  # noqa: E402
 
@@ -228,12 +229,12 @@ def harvest_user():
             byvid.setdefault((s, v), []).append((sec, CN2SLUG[cn], srcname))
         # 逐视频回查特征
         for (s, v), labels in byvid.items():
-            # 重复视频只认"日期最靠后"那份的标注(用户定的裁决规则):
-            # 同一段素材被当成两个视频分别标过,可能标出不同技术;
-            # 同时也避免同一段素材的挥拍进两次训练集。
             if is_excluded(v):
                 continue      # 素材层面不可用,见 excluded_videos.py
-            if not is_canonical(v):
+            # **只丢"指纹证实是同一份字节"的副本**(丢了不损失信息)。
+            # 判不了的一律留下:老版本拿没验证的重复判定删标注,
+            # 光那 2 组被证伪的就白丢了 60 条(见 video_dedup.py 文件头)。
+            if confirmed_duplicate(s, v):
                 dup_skipped[v] = (len(labels), canonical_id(v))
                 continue
             vd = os.path.join(RA, s, v)
@@ -258,7 +259,8 @@ def harvest_user():
                     _skip(sn, {"视频文件名": v}, SLUG2CN.get(slug, slug),
                           "这段视频一拍都没切出来(%s)" % s)
                 continue
-            gid = canonical_id(v)
+            # 分组带上子集:同名不同片的两份不能算一组(video_dedup 三档规则)
+            gid = group_of_dir(s, v)
             if v in same_name:
                 where = same_name[v]
                 tags = {t for t in where.values() if t}
@@ -290,6 +292,198 @@ def harvest_user():
             skipped, dup_skipped)
 
 
+# ------------------------------------------------------------ 从平台库取 --
+#
+# **库是用户标注的唯一数据源。** 盘上那四张 CSV 是历史产物:库里才有
+# 软删(deleted_at)、以新替旧(superseded_by)、"标完了"的记录和出处旁表,
+# 而 CSV 只有当时那一刻的快照。同一条标注被改过,CSV 里还是旧的。
+DB_PATH = os.environ.get("PINGPONG_DB", P.under("platform", "pingpong.db"))
+
+# 暂时不进训练的标注(标注id 一行一条)。**不写死在代码里**:
+# 现在装的是 10 条"因重名撞车挂错视频"的,等那批视频按台账挂对之后
+# 删掉对应行,它们自然回到训练里。生成器: analysis/find_crosslinked_labels.py
+EXCLUDE_FILE = P.under("platform", "训练排除名单.csv")
+
+DB_MANIFEST = []    # 每条进样本的标注:label_id / 视频 / 出处 / 配到哪一拍
+DB_SKIPS = []       # 没进样本的,逐条记原因
+DB_COUNTS = {}      # 对账用:从"库里多少条"到"进了多少条",每一步减了多少
+
+
+def _db_ro():
+    """只读连库。
+
+    **不走 backend/db.py**:那边一连上就会给库补列、装触发器(设计如此),
+    而训练脚本没有任何理由改库 —— 只读连接是结构上的保证,不是靠自觉。
+    """
+    import sqlite3
+    con = sqlite3.connect("file:" + DB_PATH.replace("\\", "/") + "?mode=ro",
+                          uri=True, timeout=30)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def _exclusions():
+    """训练排除名单 -> {标注id: 原因}。文件不在就是空名单。"""
+    out = {}
+    for r in read_any(EXCLUDE_FILE):
+        try:
+            out[int(str(r.get("标注id")).strip())] = (r.get("原因") or "").strip()
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def _db_skip(r, why):
+    DB_SKIPS.append({"标注id": r["lid"], "视频": r["orig_name"],
+                     "时间": r["t_sec"], "技术": r["technique"] or "",
+                     "出处": r["kind"] or "?", "原因": why})
+
+
+def harvest_db(tol=1.5):
+    """从平台库取用户标注 -> (X, y_slug, groups, 出处, 对账)。
+
+    - 只取**生效**标注(deleted_at IS NULL):软删的、被新标注顶替的都不进。
+    - 分组用 `session_key`(同一天同一机位同一场地),退到 video_id。
+      **绝不按文件名** —— 同名不同片在这个项目里是实打实发生过的。
+    - 每条样本带出处(整段 / 逐拍 / 平台逐拍 …),训完按出处分开报准确率。
+    - 骨架目录跟库里的 content_hash **对一遍身份**,对不上就整段不用并报出来。
+    """
+    del DB_MANIFEST[:]
+    del DB_SKIPS[:]
+    DB_COUNTS.clear()
+    ex = _exclusions()
+    con = _db_ro()
+    rows = con.execute(
+        "SELECT l.id lid, l.video_id, l.t_sec, l.technique, p.kind,"
+        "       v.orig_name, v.work_dir, v.session_key, v.content_hash"
+        "  FROM labels l"
+        "  JOIN videos v ON v.id = l.video_id"
+        "  LEFT JOIN label_provenance p ON p.label_id = l.id"
+        " WHERE l.deleted_at IS NULL AND l.technique IS NOT NULL"
+        "   AND l.technique <> ''"
+        " ORDER BY l.video_id, l.t_sec").fetchall()
+    DB_COUNTS["库里生效标注(有技术)"] = len(rows)
+
+    byvid = {}
+    n_amb = n_unmapped = n_ex = 0
+    for r in rows:
+        cn = (r["technique"] or "").strip()
+        if cn in AMBIGUOUS:
+            n_amb += 1
+            continue
+        if cn not in CN2SLUG:
+            n_unmapped += 1
+            _db_skip(r, "分类表里没有『%s』,不乱归类" % cn)
+            continue
+        if r["lid"] in ex:
+            n_ex += 1
+            _db_skip(r, "排除名单: " + (ex[r["lid"]] or "(没写原因)"))
+            continue
+        byvid.setdefault(r["video_id"], []).append(r)
+    DB_COUNTS["-含糊说法(发球类等,不归类)"] = n_amb
+    DB_COUNTS["-分类表里没有的说法"] = n_unmapped
+    DB_COUNTS["-排除名单(挂错视频,暂不进)"] = n_ex
+
+    X_all, y_all, g_all, p_all = [], [], [], []
+    n_nodir = n_noskel = n_badid = n_nomatch = 0
+    for vid, lst in sorted(byvid.items()):
+        v0 = lst[0]
+        wd = (v0["work_dir"] or "").strip()
+        if not wd or not os.path.isdir(wd):
+            n_nodir += len(lst)
+            for r in lst:
+                _db_skip(r, "库里这段视频没有可用的分析目录(work_dir=%s)" % (wd or "空"))
+            continue
+        # 身份核对:这副骨架是不是库里这段视频跑出来的
+        sc = VI.read_sidecar(wd)
+        if sc and v0["content_hash"]:
+            mine = "%s-%s" % (sc.get("源文件大小"), sc.get("前8MB哈希"))
+            if mine != v0["content_hash"]:
+                n_badid += len(lst)
+                for r in lst:
+                    _db_skip(r, "骨架目录的身份跟库里这段视频对不上"
+                                "(旁证 %s,库里 %s)" % (mine, v0["content_hash"]))
+                continue
+        ac = glob.glob(os.path.join(glob.escape(wd), "*_angles.csv"))
+        if not ac:
+            n_noskel += len(lst)
+            for r in lst:
+                _db_skip(r, "分析目录里没有角度表: %s" % wd)
+            continue
+        bc = glob.glob(os.path.join(glob.escape(wd), "*_ball.csv"))
+        try:
+            X, times, fps = extract_strokes(ac[0], bc[0] if bc else None)
+        except Exception as e:
+            n_noskel += len(lst)
+            for r in lst:
+                _db_skip(r, "挥拍切分失败: %s" % e)
+            continue
+        if len(X) == 0:
+            n_noskel += len(lst)
+            for r in lst:
+                _db_skip(r, "这段视频一拍都没切出来")
+            continue
+        gid = (v0["session_key"] or "").strip() or ("video%d" % vid)
+        for r in lst:
+            di = int(np.argmin(np.abs(times - r["t_sec"])))
+            if abs(times[di] - r["t_sec"]) > tol:
+                n_nomatch += 1
+                _db_skip(r, "%.2fs 前后 %.1fs 内没有切出来的挥拍(最近一拍 %.2fs)"
+                            % (r["t_sec"], tol, times[di]))
+                continue
+            X_all.append(X[di])
+            y_all.append(CN2SLUG[(r["technique"] or "").strip()])
+            g_all.append(gid)
+            p_all.append(r["kind"] or "来源不明")
+            DB_MANIFEST.append({"label_id": r["lid"], "video_id": vid,
+                                "video": r["orig_name"], "group": gid,
+                                "sec": r["t_sec"], "matched": float(times[di]),
+                                "slug": y_all[-1], "kind": p_all[-1]})
+    DB_COUNTS["-视频没有分析目录"] = n_nodir
+    DB_COUNTS["-骨架目录身份对不上"] = n_badid
+    DB_COUNTS["-角度表缺失/切不出挥拍"] = n_noskel
+    DB_COUNTS["-标注时刻附近没有挥拍"] = n_nomatch
+    DB_COUNTS["=进入训练的样本"] = len(y_all)
+    con.close()
+    if not X_all:
+        return (np.empty((0, len(FEATURE_NAMES))), np.array([]), np.array([]),
+                np.array([]), DB_COUNTS)
+    return (np.vstack(X_all), np.array(y_all), np.array(g_all),
+            np.array(p_all), DB_COUNTS)
+
+
+def save_baseline():
+    """把**现在正式在用的**模型和它自报的指标另存一份 -> 基线路径。
+
+    重训之前先留底:不留的话,新数字好还是不好没有参照,想回滚也没得回。
+    正式模型本身一个字节都不动(只有 --save 才会覆盖它)。
+    """
+    import json
+    import shutil
+    import time as _t
+    here = os.path.dirname(os.path.abspath(__file__))
+    cur = os.path.join(here, "models", "technique_clf.joblib")
+    if not os.path.exists(cur):
+        return None, {}
+    out_dir = os.path.join(here, "models", "baselines")
+    os.makedirs(out_dir, exist_ok=True)
+    stamp = _t.strftime("%Y%m%d_%H%M%S")
+    dst = os.path.join(out_dir, f"technique_clf_{stamp}.joblib")
+    shutil.copy2(cur, dst)
+    meta = {}
+    try:
+        import joblib
+        d = joblib.load(cur)
+        meta = {k: d.get(k) for k in
+                ("classes", "cv_accuracy", "recommended_conf", "cv_grouping",
+                 "chance_level", "coverage_accuracy", "trained", "note")}
+        with open(dst.replace(".joblib", "_指标.json"), "w", encoding="utf-8") as f:
+            json.dump(meta, f, ensure_ascii=False, indent=1, default=str)
+    except Exception as e:
+        print(f"  (基线模型的指标读不出来: {e})")
+    return dst, meta
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--min-strokes", type=int, default=15)
@@ -297,6 +491,10 @@ def main():
                     help="每类至少要有几段**内容不同**的视频。只有1段时"
                          "\n模型只能背那一段的画面,留出验证必然崩")
     ap.add_argument("--save", action="store_true", help="训练结果覆盖正式模型")
+    ap.add_argument("--source", choices=["db", "csv"], default="db",
+                    help="用户标注从哪来。db=平台库(默认,唯一数据源:"
+                         "\n软删、以新替旧、出处都只有库里有);"
+                         "\ncsv=盘上那四张历史表,只为跟老结果对账时用")
     ap.add_argument("--user-only", action="store_true",
                     help="只用人工标注训练,完全不用文件夹标签。实测文件夹标签"
                          "有 33%% 自相矛盾(同一段挂在多个技术下),"
@@ -312,6 +510,7 @@ def main():
                          "\n就是不同技术,模型分不开时应输出'不确定'而不是宣称"
                          "\n它们是同一个动作。仅在教练确认两个代号指同一技术时才用")
     args = ap.parse_args()
+    from collections import Counter
     excluded = {c.strip() for c in args.exclude.split(",") if c.strip()}
     merges = {}
     for pair in args.merge.split(","):
@@ -326,14 +525,38 @@ def main():
         print("[只用人工标注] 文件夹标签全部不用")
     else:
         Xa, ya, ga, per_auto = harvest_auto()
-    Xu, yu, gu, skipped, dup_skipped = harvest_user()
-    print(f"自动标注(参考库): {len(Xa)} 拍")
-    print(f"用户标注(可用):   {len(Xu)} 拍")
+    skipped, dup_skipped = {}, {}
+    if args.source == "db":
+        Xu, yu, gu, pu, counts = harvest_db()
+        print(f"自动标注(参考库): {len(Xa)} 拍")
+        print(f"用户标注(来自平台库): {len(Xu)} 拍  —— 库: {DB_PATH}")
+        print("\n标注怎么从库里的 %d 条变成 %d 个训练样本(逐项对得平):"
+              % (counts.get("库里生效标注(有技术)", 0), len(Xu)))
+        for k, v in counts.items():
+            if v or k.startswith("="):
+                print(f"    {k:<28} {v:>5}")
+        by_kind = Counter(pu.tolist()) if len(pu) else Counter()
+        if by_kind:
+            print("  进样本的按出处: " + ", ".join(
+                f"{k} {v}" for k, v in by_kind.most_common()))
+        if DB_SKIPS:
+            why = Counter(re.sub(r"[\d.]+", "N", d["原因"])[:52] for d in DB_SKIPS)
+            print(f"\n没进样本的 {len(DB_SKIPS)} 条,按原因:")
+            for k, v in why.most_common():
+                print(f"    {v:4d} 条: {k}")
+            for d in DB_SKIPS:
+                print(f"      标注#{d['标注id']} {d['视频']} {d['时间']}s "
+                      f"{d['技术']}({d['出处']}) -> {d['原因']}")
+    else:
+        Xu, yu, gu, skipped, dup_skipped = harvest_user()
+        pu = np.array(["历史CSV"] * len(yu))
+        print(f"自动标注(参考库): {len(Xa)} 拍")
+        print(f"用户标注(可用):   {len(Xu)} 拍")
     if dup_skipped:
         n = sum(v[0] for v in dup_skipped.values())
         print(f"\n重复素材去重: 跳过 {len(dup_skipped)} 份副本的 {n} 条标注")
-        print("  (同一段视频被当成两个文件分别标过。按你定的规则,"
-              "**日期靠后的那份说了算**)")
+        print("  (指纹证实是同一份字节的副本,丢掉不损失信息;"
+              "代表取日期靠后的那份)")
         for name, (cnt, canon) in sorted(dup_skipped.items()):
             print(f"    弃用 {name} 的 {cnt} 条 → 采用 {canon}")
     if NOTES:
@@ -375,8 +598,11 @@ def main():
     g = np.concatenate([ga.astype(str), gu.astype(str)]) if len(Xu) else ga.astype(str)
     is_user = np.concatenate([np.zeros(len(ya), bool), np.ones(len(yu), bool)]) \
         if len(Xu) else np.zeros(len(ya), bool)
+    # 每条样本的出处,一路带到评估:整段(按文件夹名)和逐拍(人一拍一拍标的)
+    # 准确率必须分开看 —— 混在一起报,整段标注的噪声会被逐拍的成绩盖住
+    prov = np.concatenate([np.array(["文件夹标签"] * len(ya)), pu]) \
+        if len(Xu) else np.array(["文件夹标签"] * len(ya))
 
-    from collections import Counter
     if merges:
         y = np.array([merges.get(v, v) for v in y])
         print("\n已合并类别: " + ", ".join(f"{a}→{b}" for a, b in merges.items()))
@@ -408,12 +634,24 @@ def main():
               f"缺素材的类: {', '.join(SLUG2CN.get(k, k) for k in dropped)}")
 
     m = np.isin(y, list(keep))
-    X, y, g = X[m], y[m], g[m]
+    X, y, g, prov = X[m], y[m], g[m], prov[m]
     Xi, medians = impute(X)
 
     from sklearn.ensemble import RandomForestClassifier
     from sklearn.model_selection import GroupKFold, cross_val_predict
     from sklearn.metrics import accuracy_score
+
+    # 重训之前先把**现在正式在用的**模型留一份底:没有基线,新数字是好是坏
+    # 没有参照,想回滚也无从回滚。正式模型本身不动(只有 --save 才覆盖)。
+    base_path, base_meta = save_baseline()
+    if base_path:
+        print(f"\n基线已留底: {base_path}")
+        if base_meta.get("cv_accuracy") is not None:
+            print(f"  基线自报: 跨视频准确率 {base_meta['cv_accuracy']*100:.1f}%"
+                  f", 分组口径「{base_meta.get('cv_grouping')}」"
+                  f", 训练于 {base_meta.get('trained')}")
+    else:
+        print("\n(models/technique_clf.joblib 不在,没有基线可留)")
 
     clf = RandomForestClassifier(n_estimators=300, random_state=0,
                                  class_weight="balanced")
@@ -430,11 +668,54 @@ def main():
     print(f"{'='*56}")
     print("旧模型: 3 类, 跨视频准确率 83.9% "
           "(⚠️该数字按**文件名**分组测得,数据集里有 9 组重复视频,虚高)")
-    print(f"新模型: {len(keep)} 类, 跨视频准确率 {acc*100:.1f}% "
-          "(按**内容**分组,重复视频已并为同组)")
+    grouping = ("按**库里的 session_key**分组(同一天同一机位同一场地算一组,"
+                "比按视频分更严)" if args.source == "db"
+                else "按**内容**分组,重复视频已并为同组")
+    print(f"新模型: {len(keep)} 类, 跨视频准确率 {acc*100:.1f}% ({grouping})")
     base = max(Counter(y).values()) / len(y)
     print(f"参照: 永远猜最大类 = {base*100:.1f}%")
+    if acc <= base + 0.01:
+        # 这一行必须打。准确率看着有七成,其实还不如"闭着眼睛全猜最大类",
+        # 说明模型没学到东西 —— 报一个漂亮的总准确率而不说这句,就是在骗人。
+        print("  ⚠️ **本轮准确率没超过『永远猜最大类』** —— 这个数字不能当成"
+              "模型学到了东西。")
+        print("     看下面的逐类召回:多半是少数类全被认成了最大类。")
     print(f"新增可识别类: {sorted(keep - {'backhand_push_block','forehand_drive','forehand_loop'})}")
+
+    # ---- 按出处分开报(整段 vs 逐拍) --------------------------------------
+    # 「整段」= 按文件夹名给整段视频挂一个技术,那一段里每一拍都算这个技术;
+    # 「逐拍」= 人一拍一拍标的。两者可信度差一个量级,混在一起报没有意义。
+    print("\n按标注出处分开看(样本数少的那几档只作参考):")
+    for kind in sorted(set(prov.tolist()), key=lambda k: -int((prov == k).sum())):
+        idx = prov == kind
+        if idx.sum() < 5:
+            print(f"    {kind:<10} n={int(idx.sum()):<5} 太少,不报准确率")
+            continue
+        print(f"    {kind:<10} n={int(idx.sum()):<5} "
+              f"跨视频准确率 {accuracy_score(y[idx], pred[idx])*100:5.1f}%")
+    print("  整段标注天然有噪声(一段里并非每拍都是那个技术),"
+          "它的准确率低不代表模型差;")
+    print("  逐拍标注是人一拍一拍看过的,那一档才是模型真实水平的参照。")
+
+    # ---- 数字涨了,先怀疑是不是分组放松造成的泄漏 --------------------------
+    if base_meta.get("cv_accuracy") is not None:
+        delta = acc - float(base_meta["cv_accuracy"])
+        print(f"\n与基线相比: {delta*100:+.1f} 个百分点"
+              f"(基线 {float(base_meta['cv_accuracy'])*100:.1f}%"
+              f" → 本轮 {acc*100:.1f}%)")
+        if acc <= base + 0.01:
+            print("  但两边都没超过『永远猜最大类』,这个±几个百分点不说明"
+                  "谁强谁弱 —— 先把少数类召回做起来再谈涨跌。")
+        if delta > 0.03:
+            print("  ⚠️ 涨得明显。**先别当成改进** —— 这个项目吃过"
+                  "『数字变好其实是判据放松』的亏。先核这三条:")
+            print(f"    · 分组数 {n_groups} 组 / {len(y)} 拍,"
+                  f"最大一组 {max(Counter(g.tolist()).values())} 拍")
+            print("    · 同一段素材有没有被拆进两个组(拆了就等于跨折泄漏)")
+            print("    · 基线的分组口径是「%s」,本轮是「%s」,两者可比吗"
+                  % (base_meta.get("cv_grouping"),
+                     "库里的 session_key(同机位同场次)"
+                     if args.source == "db" else "内容规范ID"))
 
     # 每类召回(看新类靠不靠谱)
     print("\n各类单独准确率(召回):")
@@ -575,7 +856,15 @@ def main():
                      "recommended_conf_reason":
                          "满足'每个技术自信判错≤10%'的最低门槛;"
                          "低于它会出现整类被自信认成别的技术",
-                     "cv_grouping": "内容规范ID(重复视频已合并)",
+                     "cv_grouping": ("库里的 session_key(同机位同场次)"
+                                     if args.source == "db"
+                                     else "内容规范ID(重复视频已合并)"),
+                     "label_source": ("平台库 " + DB_PATH if args.source == "db"
+                                      else "盘上历史 CSV"),
+                     "excluded_labels": sorted(_exclusions().keys()),
+                     "prov_counts": {k: int((prov == k).sum())
+                                     for k in sorted(set(prov.tolist()))},
+                     "baseline": base_path,
                      "chance_level": round(float(base), 3),
                      "coverage_accuracy": cov,
                      "merges": merges, "excluded": sorted(excluded),

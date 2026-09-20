@@ -13,8 +13,27 @@
     ② **基准虚假精确**:统计"几个视频支持这个基准"时,重复视频被当成
        独立证据。反手攻球侧面基准的 62 拍来自 2 个视频,而这 2 个是同一段。
 
-判重方法: 先按文件大小分桶(极快),同大小的再比前 16MB 的 MD5。
-    转码/裁剪过的近似重复抓不到,但完全复制的这一类能全部抓住。
+## 2026-09-20 改过一次(任务 13B),两条新规矩
+
+**一、判重的作用是防止同一素材跨折泄漏,不是删数据。**
+老版本一旦判成重复,非代表那份的标注就整段不进训练。而判定本身会错 ——
+拿分析目录的身份旁证核对老缓存里 9 组"是同一段"的断言:2 组被指纹证伪
+(`front_side__002` 5,419,805 字节 vs `front_side__003` 5,254,053 字节,
+根本是两个文件)、7 组判不了、**0 组证实**。那 2 组白丢了 60 条标注,
+而且把两段不同的视频并进了同一个 GroupKFold 分组。所以现在分三档:
+
+  - 指纹证明**是不同素材** → 各算各的,不同组,标注全进
+  - 指纹证明**是同一素材** → 同一组,非代表那份不再重复计入(数据没丢,
+    因为两份字节相同)
+  - **判不了**(源文件已不在盘上) → **保守归到同一组,但标注照样进**:
+    判错分组顶多让评估偏悲观,丢数据是实打实的、而且看不见
+
+**二、找源文件只走记录路径,不按文件名全库搜。**
+老版本用 `make_scoring_package.resolve_source`,最后一步是"全库按文件名找",
+两段同名不同片的视频会搜到同一个文件、被判成同一段(任务 12 就是这么栽的);
+而且分析目录只按名字收(`name in srcs` 先到先得),同名的第二个子集根本不看。
+现在走 `video_identity.resolve_source`,按 (子集, 目录名) 逐个收,
+按名字兜底找到的源文件标"存疑",**不参与"是不是同一段"的判定**。
 
 用法:
     python video_dedup.py                 # 扫描并打印重复组
@@ -36,6 +55,7 @@ except Exception:
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths as P  # noqa: E402
+import video_identity as VI  # noqa: E402
 
 RA = P.under("reference_analysis")
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -50,73 +70,205 @@ def _hash_head(path, nbytes=HASH_BYTES):
     return h.hexdigest()
 
 
-def scan(rebuild=False):
-    """→ {视频分析目录名: 规范ID}。相同内容的视频共享同一个规范ID。"""
-    if not rebuild and os.path.exists(CACHE):
-        try:
-            with open(CACHE, encoding="utf-8") as f:
-                return json.load(f)["map"]
-        except (OSError, ValueError, KeyError):
-            pass
+def _entries():
+    """盘上每个分析目录 -> (子集, 目录名, 指纹或None, 源文件路径或None)。
 
-    import make_scoring_package as msp
-    # 收集所有分析目录名 → 源视频路径
-    srcs = {}
+    指纹只认 `video_identity` 里**按原路径**找到的那一份;按名字兜底找到的
+    一律给 None(存疑),宁可判不了也不能拿"名字一样"当"内容一样"。
+    """
+    out = []
+    ds = P.under("dataset")
     for sub in sorted(os.listdir(RA)):
         sub_dir = os.path.join(RA, sub)
         if not os.path.isdir(sub_dir):
             continue
+        idx = {}
+        idx_path = os.path.join(sub_dir, "_index.csv")
+        if os.path.exists(idx_path):
+            import csv as _csv
+            for enc in ("utf-8-sig", "gbk", "gb18030"):
+                try:
+                    with open(idx_path, encoding=enc) as f:
+                        idx = {r.get("安全名"): r for r in _csv.DictReader(f)
+                               if r.get("安全名")}
+                    break
+                except UnicodeDecodeError:
+                    continue
         for name in sorted(os.listdir(sub_dir)):
             vd = os.path.join(sub_dir, name)
-            if not os.path.isdir(vd) or name in srcs:
+            if not os.path.isdir(vd) or name.startswith("_"):
                 continue
-            p = msp.resolve_source(sub, name)
-            if p:
-                srcs[name] = p
-
-    bysize = collections.defaultdict(list)
-    for name, p in srcs.items():
-        try:
-            bysize[os.path.getsize(p)].append(name)
-        except OSError:
-            continue
-
-    mapping = {}
-    for size, names in bysize.items():
-        if len(names) == 1:
-            mapping[names[0]] = names[0]
-            continue
-        byhash = collections.defaultdict(list)
-        for n in names:
-            try:
-                byhash[_hash_head(srcs[n])].append(n)
-            except OSError:
-                mapping[n] = n
-        for _h, group in byhash.items():
-            # 代表 = 源文件**日期最靠后**的那个。
-            # 用户定的冲突裁决规则(2026-08-29): 同一段素材被当成两个视频、
-            # 标出了不同技术时,**日期靠后的标注是对的**(标得晚 = 看过更多视频、
-            # 判断更成熟)。所以代表必须是日期最新的那份,它的标注说了算。
-            def _mt(n):
+            sc = VI.read_sidecar(vd)
+            if sc and not sc.get("内容存疑"):
+                out.append((sub, name, sc.get("指纹"), sc.get("相对路径")))
+                continue
+            # 没有旁证的现场算一次(只走记录路径,找不到就判不了)
+            r = idx.get(name, {})
+            rel = (r.get("相对路径") or r.get("原文件名") or "").strip()
+            src, how = VI.resolve_source(ds, sub, rel, name)
+            fp = None
+            if src and how == VI.BY_PATH:
                 try:
-                    return os.path.getmtime(srcs[n])
+                    fp = VI.tag(src)
                 except OSError:
-                    return 0.0
-            canon = max(sorted(group), key=_mt)
-            for n in group:
-                mapping[n] = canon
-    # 没找到源文件的,各算各的
-    for sub in sorted(os.listdir(RA)):
-        sub_dir = os.path.join(RA, sub)
-        if os.path.isdir(sub_dir):
-            for name in os.listdir(sub_dir):
-                if os.path.isdir(os.path.join(sub_dir, name)):
-                    mapping.setdefault(name, name)
+                    fp = None
+            out.append((sub, name, fp, src))
+    return out
 
+
+def scan(rebuild=False):
+    """→ {分析目录名: 规范ID}。**只用于分组**,不表示"另一份该被丢掉"。
+
+    合并规则见文件头三档。返回的 map 仍按目录名索引(老调用方不用改),
+    要精确到 (子集, 目录名) 的用 `group_of_dir()`。
+    """
+    if not rebuild and os.path.exists(CACHE):
+        try:
+            with open(CACHE, encoding="utf-8") as f:
+                d = json.load(f)
+            if d.get("version") == 2:
+                return d["map"]
+        except (OSError, ValueError, KeyError):
+            pass
+
+    ents = _entries()
+    parent = {}
+
+    def find(x):
+        while parent.setdefault(x, x) != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    def union(a, b):
+        ra, rb = find(a), find(b)
+        if ra != rb:
+            parent[rb] = ra
+
+    keys = [(sub, name) for sub, name, _fp, _src in ents]
+    fp_of0 = {(sub, name): fp for sub, name, fp, _src in ents}
+    for k in keys:
+        find(k)
+    # ① 指纹相同 → 同一组(真重复,可能不同名)
+    byfp = collections.defaultdict(list)
+    for sub, name, fp, _src in ents:
+        if fp:
+            byfp[fp].append((sub, name))
+    for fp, lst in byfp.items():
+        for k in lst[1:]:
+            union(lst[0], k)
+    # ② 同名、但至少一边判不了 → 保守合并(宁可评估偏悲观,不丢数据)
+    #    两边指纹都有且不同 → **不合并**(任务 12 查实的那 8 组真撞车)
+    byname = collections.defaultdict(list)
+    for sub, name, fp, _src in ents:
+        byname[name].append((sub, name, fp))
+    for name, lst in byname.items():
+        if len(lst) < 2:
+            continue
+        fps = [fp for _s, _n, fp in lst]
+        if all(fps) and len(set(fps)) == len(fps):
+            continue                      # 都算得出指纹且两两不同 = 确实是不同片子
+        unknown = [(s2, n2) for s2, n2, fp in lst if not fp]
+        if unknown:                       # 有判不了的,整组保守合并
+            for k in lst[1:]:
+                union((lst[0][0], lst[0][1]), (k[0], k[1]))
+
+    # ③ 旧缓存判成同一段、现在又推不翻的 → 保守沿用它的分组。
+    #    老缓存的判据(全库按名字找源文件再比 md5)已不可复现,但"推不翻"时
+    #    拆开分组会让同一素材分到不同折、评估虚高;而合并的代价只是评估偏悲观。
+    #    **只合并分组,不决定谁被丢掉** —— 这一组的标注全都照进。
+    legacy = _legacy_pairs()
+    for a, b in legacy:
+        ea = [k for k in keys if k[1] == a]
+        eb = [k for k in keys if k[1] == b]
+        if not ea or not eb:
+            continue
+        fa = {fp_of0[k] for k in ea if fp_of0[k]}
+        fb = {fp_of0[k] for k in eb if fp_of0[k]}
+        if fa and fb and not (fa & fb):
+            continue                      # 指纹证伪了,不能再并
+        for k in ea[1:] + eb:
+            union(ea[0], k)
+
+    # 代表:源文件日期最靠后的那份;拿不到日期就按名字排第一个
+    groups = collections.defaultdict(list)
+    src_of = {(sub, name): src for sub, name, _fp, src in ents}
+    for k in keys:
+        groups[find(k)].append(k)
+
+    def _mt(k):
+        p = src_of.get(k)
+        try:
+            return os.path.getmtime(p) if p else 0.0
+        except OSError:
+            return 0.0
+
+    mapping, canon_dirs, why = {}, {}, {}
+    fp_of = fp_of0
+    for root, members in groups.items():
+        rep = max(sorted(members), key=_mt)
+        fps = {fp_of[m] for m in members if fp_of[m]}
+        kind = ("独一份" if len(members) == 1 else
+                ("指纹相同" if len(fps) == 1 and all(fp_of[m] for m in members)
+                 else "判不了(保守合并)"))
+        if kind == "判不了(保守合并)" and len({m[1] for m in members}) > 1:
+            kind = "判不了(沿用旧缓存,保守合并)"
+        for sub, name in members:
+            # 目录名索引:同名不同片的两份各自成组,map 里只能记一个 ——
+            # 这种情况记它自己,谁也不并谁(精确用 group_of_dir)
+            mapping[name] = (name if _collides(byname, name, groups, find)
+                             else rep[1])
+            canon_dirs["%s/%s" % (sub, name)] = "%s/%s" % rep
+            why["%s/%s" % (sub, name)] = kind
+    out = {"version": 2, "map": mapping, "canon": canon_dirs, "why": why}
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)
     with open(CACHE, "w", encoding="utf-8") as f:
-        json.dump({"map": mapping}, f, ensure_ascii=False, indent=1)
+        json.dump(out, f, ensure_ascii=False, indent=1)
     return mapping
+
+
+def _legacy_pairs():
+    """旧缓存里"是同一段"的配对(见 models/video_dedup_旧缓存.json)。"""
+    p = os.path.join(os.path.dirname(CACHE), "video_dedup_旧缓存.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            return [tuple(x) for x in json.load(f).get("pairs", [])]
+    except (OSError, ValueError):
+        return []
+
+
+def _collides(byname, name, groups, find):
+    """同一个名字底下的几份,是不是被判成了不同素材(各成一组)。"""
+    lst = byname.get(name, [])
+    if len(lst) < 2:
+        return False
+    return len({find((s2, n2)) for s2, n2, _fp in lst}) > 1
+
+
+def _cache():
+    global _CACHE_OBJ
+    if _CACHE_OBJ is None:
+        scan()
+        try:
+            with open(CACHE, encoding="utf-8") as f:
+                _CACHE_OBJ = json.load(f)
+        except (OSError, ValueError):
+            _CACHE_OBJ = {"map": {}, "canon": {}, "why": {}}
+    return _CACHE_OBJ
+
+
+_CACHE_OBJ = None
+
+
+def group_of_dir(subset, name):
+    """(子集, 目录名) → 这一份属于哪个分组(GroupKFold 用)。精确版。"""
+    c = _cache()
+    return c.get("canon", {}).get("%s/%s" % (subset, name), "%s/%s" % (subset, name))
+
+
+def same_reason(subset, name):
+    """这一份为什么被并进它那一组: 独一份 / 指纹相同 / 判不了(保守合并)。"""
+    return _cache().get("why", {}).get("%s/%s" % (subset, name), "独一份")
 
 
 _MAP = None
@@ -134,13 +286,25 @@ def canonical_id(video_name):
 
 
 def is_canonical(video_name):
-    """这份是不是该重复组的代表(日期最靠后的那份)?
+    """这份是不是该组的代表。
 
-    取标注时用它过滤: 重复视频的标注只认代表那份 —— 一来落实"日期靠后的
-    是对的"这条裁决规则,二来同一段素材的挥拍不会被重复计入两次
-    (同内容双份会让某个技术的样本量凭空翻倍,基准和类别权重都被带偏)。
+    **只有"指纹证明是同一素材"的组才该拿它过滤数据** —— 那种情况下两份
+    字节相同,丢掉副本不损失任何信息,只是避免同一拍被计两次。
+    判不了的组不要用它过滤(用 `confirmed_duplicate()` 判),否则就是
+    拿一个没验证的猜测去删真标注 —— 老版本就是这么白丢 60 条的。
     """
     return canonical_id(video_name) == video_name
+
+
+def confirmed_duplicate(subset, name):
+    """这一份是不是**指纹证实**的重复副本(不是代表的那份)。
+
+    只有它返回 True 时,丢掉这一份的标注才是安全的。
+    """
+    c = _cache()
+    key = "%s/%s" % (subset, name)
+    return (c.get("why", {}).get(key) == "指纹相同"
+            and c.get("canon", {}).get(key) != key)
 
 
 def duplicates_of(video_name):
@@ -166,10 +330,15 @@ def main():
     print("=" * 70)
     print(f"分析目录 {len(m)} 个 → 独立内容 {len(groups)} 个 "
           f"(重复组 {len(dups)} 组,多余 {len(m)-len(groups)} 个)")
+    c = _cache()
     for canon, names in sorted(dups.items()):
-        print(f"\n  内容相同 ×{len(names)}:")
+        kinds = {c.get("why", {}).get(k, "?") for k in c.get("why", {})
+                 if k.split("/")[-1] in names}
+        print(f"\n  归为一组 ×{len(names)}  ({'/'.join(sorted(kinds))}):")
         for n in names:
             print(f"      {n}" + ("   ← 代表" if n == canon else ""))
+    print("\n注:『判不了(保守合并)』的组只影响分组,标注照样进训练 ——"
+          "\n    只有『指纹相同』才允许丢掉副本的标注。")
     print(f"\n缓存: {CACHE}")
     print("训练/统计脚本按规范ID分组,重复视频不再被当成独立证据。")
 

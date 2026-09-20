@@ -48,7 +48,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths as P  # noqa: E402
 from stroke_features import extract_strokes  # noqa: E402
 from retrain_with_labels import CN2SLUG, read_any, parse_sec  # noqa: E402
-from video_dedup import canonical_id, is_canonical  # noqa: E402
+from video_dedup import canonical_id, confirmed_duplicate  # noqa: E402
 from excluded_videos import is_excluded  # noqa: E402
 
 RA = P.under("reference_analysis")
@@ -135,11 +135,12 @@ def main():
     n_hit = n_miss = n_dup = 0
     novid = []
     for (sub, video), items in sorted(by_video.items()):
-        # 重复素材只认"日期最靠后"那份的标注(用户定的裁决规则),
-        # 顺带避免同一段视频的挥拍在基准里被计两次(会让 σ 假性变小)
         if is_excluded(video):
             continue          # 素材层面不可用,见 excluded_videos.py
-        if not is_canonical(video):
+        # 只跳过**指纹证实**是同一份字节的副本 —— 那种情况下计两次会让 σ
+        # 假性变小。判不了的留着:拿没验证的重复判定删数据,已经错过一次
+        # (2026-09-20 查出 9 组断言里 2 组是错的,见 video_dedup.py)
+        if confirmed_duplicate(sub, video):
             n_dup += len(items)
             continue
         vd = find_video_dir(video, sub)
