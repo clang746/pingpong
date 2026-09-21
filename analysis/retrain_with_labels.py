@@ -480,6 +480,78 @@ def _baseline_meta(path):
         return {}
 
 
+# 认证要求的精确率:答了就要对。90% 是"给教练的判断可以信"的下限 ——
+# 再低的话,每十拍里有一拍以上是错的,而用户没有办法知道是哪一拍。
+CERT_PRECISION = 0.90
+# 阈值下至少要有这么多拍被答出来,否则"精确率 100%"可能只是 1 拍碰巧对了
+CERT_MIN_ANSWERS = 10
+
+
+def _cert_table(y, pred, proba, conf, g, classes, source):
+    """逐类:场次数 / 拍数 / 召回 / 达到目标精确率的阈值 / 那个阈值下的覆盖率。
+
+    精确率就是"答了这个类的拍里有多少真是它"(TP/(TP+FP)),
+    也就是把它当二分类(是/不是这个类)来看的精确率 —— 不拿多分类总准确率糊。
+    """
+    import numpy as _np
+    out = {}
+    for ci, c in enumerate(classes):
+        idx = (y == c)
+        n = int(idx.sum())
+        sess = len({g[i] for i in range(len(y)) if y[i] == c})
+        recall = float((pred[idx] == c).mean()) if n else 0.0
+        pc = proba[:, ci]
+        best = None
+        for t in [round(0.30 + 0.01 * i, 2) for i in range(70)]:
+            said = (pred == c) & (pc >= t)
+            k = int(said.sum())
+            if k < CERT_MIN_ANSWERS:
+                continue
+            prec = float((y[said] == c).mean())
+            if prec >= CERT_PRECISION:
+                best = {"阈值": t, "精确率": round(prec, 3), "答了几拍": k,
+                        "覆盖率": round(k / max(1, n), 3)}
+                break
+        out[c] = {"场次数": sess, "拍数": n, "召回": round(recall, 3),
+                  "达标阈值": best}
+    return out
+
+
+def _save_cert(cert, acc, base, grouping):
+    """认证数据落盘给运行时读(analysis/models/technique_cert.json)。
+
+    **和模型分开存**:正式模型是 2026-09-01 训的,这份评估是现在的数据上
+    重新做的;混在一起会让人以为模型也换了。运行时两份都读,
+    对不上就当没认证(宁可少答)。
+    """
+    import json
+    import time as _t
+    pth = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                       "models", "technique_cert.json")
+    os.makedirs(os.path.dirname(pth), exist_ok=True)
+    with open(pth, "w", encoding="utf-8") as f:
+        json.dump({"生成时间": _t.strftime("%Y-%m-%d %H:%M"),
+                   "分组口径": grouping, "总准确率": round(float(acc), 3),
+                   "瞎猜(最大类)": round(float(base), 3),
+                   "目标精确率": CERT_PRECISION,
+                   "最少答几拍才算数": CERT_MIN_ANSWERS,
+                   "逐类": cert}, f, ensure_ascii=False, indent=1)
+    print("\n逐类认证数据(能不能给确定答案,由它决定):")
+    print("%-22s%8s%8s%8s%10s%10s%10s"
+          % ("技术", "场次数", "拍数", "召回", "阈值", "精确率", "覆盖率"))
+    for c, d in sorted(cert.items()):
+        b = d["达标阈值"]
+        if b:
+            print("%-22s%8d%8d%7.0f%%%10.2f%9.0f%%%9.0f%%"
+                  % (c, d["场次数"], d["拍数"], d["召回"] * 100, b["阈值"],
+                     b["精确率"] * 100, b["覆盖率"] * 100))
+        else:
+            print("%-22s%8d%8d%7.0f%%%10s"
+                  % (c, d["场次数"], d["拍数"], d["召回"] * 100,
+                     "**没有任何阈值能让精确率到 %d%%**" % int(CERT_PRECISION * 100)))
+    print("  写到 %s" % os.path.basename(pth))
+
+
 def save_baseline():
     """把**现在正式在用的**模型和它自报的指标另存一份 -> 基线路径。
 
@@ -690,6 +762,16 @@ def main():
     proba = cross_val_predict(clf, Xi, y, groups=g, cv=GroupKFold(nsplit),
                               method="predict_proba")
     conf = proba.max(axis=1)
+
+    # ---- 逐类认证数据:凭什么允许这个类给出确定答案 --------------------
+    # 现在的模型对任何一拍都答"反手推挡",四个类召回 0% —— 那不是准确率
+    # 问题,是**它在假装会**。所以每个类要自己挣到"能答"的资格:
+    #   够不够素材(场次数、拍数)由库里的现状决定(db.TARGET_*);
+    #   答得准不准由这里的留出评估决定(精确率 >= 目标才给阈值)。
+    # 阈值**按目标精确率反推**,不是拍一个 0.95 —— 并且必须同时报覆盖率,
+    # 只报其中一个等于没报。
+    cert = _cert_table(y, pred, proba, conf, g, sorted(keep), args.source)
+    _save_cert(cert, acc, base, grouping)
 
     print(f"\n{'='*56}")
     print("重训结果 vs 旧模型")
