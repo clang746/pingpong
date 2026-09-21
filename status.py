@@ -112,9 +112,17 @@ def jobs():
     try:
         import autostart as AS
         info = AS.task_info()
+        sp = AS.startup_path()
+        in_startup = bool(sp and os.path.exists(sp))
         line()
-        if info.get("装没装"):
-            line("  开机自启:已装(登录时触发「%s」)" % AS.TASK_NAME)
+        if info.get("装没装") or in_startup:
+            # 两种装法都要认。计划任务在有的机器上要管理员(实测"拒绝访问"),
+            # 那时装的是启动文件夹里的 .cmd —— 只认前者会报"没装",
+            # 而人明明装过,那比不显示更糟。
+            how = ("计划任务「%s」" % AS.TASK_NAME) if info.get("装没装") else "启动文件夹"
+            line("  开机自启:已装(%s,登录时触发)" % how)
+            if in_startup:
+                line("      启动项: %s" % sp)
             for kk in ("上次触发", "上次结果"):
                 if info.get(kk):
                     line("      %s: %s" % (kk, info[kk]))
