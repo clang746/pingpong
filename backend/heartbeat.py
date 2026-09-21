@@ -39,6 +39,8 @@ except Exception:
     ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_heartbeat")
 
 STALE_S = 900.0        # 超过这么久没更新,算"可能卡住了"
+# 超过这么久没动,就不是"刚崩了"而是"早就不跑了" —— 两者对人的要求不同
+OLD_S = 3 * 86400.0
 
 
 class Beat(object):
@@ -85,7 +87,16 @@ def read_all():
         if d.get("阶段") == "结束":
             st = "已结束"
         elif not _alive(d.get("pid")):
-            st = "**进程没了**(心跳停在 %s)" % d.get("心跳", "?")
+            # **"刚崩了"和"早就不跑了"要分开说。** 两者都是"进程不在",
+            # 但一个要人马上去看,另一个是正常状态(那个任务已经停用了)。
+            # 混在一起报,人会习惯性忽略这一行 —— 真崩的时候也就看不见了。
+            # (auto_harvest 的心跳停在 2026-09-04,天天报"进程没了",
+            #  看的人早就当噪声了。)
+            if age > OLD_S:
+                st = "早就不跑了(上次 %s,已经 %d 天没动)" % (
+                    d.get("心跳", "?"), int(age // 86400))
+            else:
+                st = "**进程没了**(心跳停在 %s)" % d.get("心跳", "?")
         elif age > STALE_S:
             # **光看"多久没更新"分不出卡死和被拖慢。** 实测遇到过:
             # process_pending 157 分钟没更新心跳,但 CPU 满负荷 —— 它是被

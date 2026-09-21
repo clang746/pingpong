@@ -60,7 +60,7 @@ DONE_SUBSETS = {"matches", "students"}  # 已人工打分
 # 需要打分的只有校队实拍;教学视频(lessons)和已标注名称的标准动作视频
 # (王老师示范/参考库)免打分
 INCLUDE_PREFIXES = ("school_team", "ball_trajectory")
-COLS = ["视频文件名", "时间点(分:秒)", "关键帧#", "模型识别", "置信度",
+COLS = ["视频文件名", "时间点(分:秒)", "关键帧#", "模型识别", "不确定原因", "置信度",
         "系统评判", "动作类型", "动作是否规范", "缺陷类型", "备注", "所属子集"]
 USER_COLS = ["动作类型", "动作是否规范", "缺陷类型", "备注"]
 
@@ -302,6 +302,8 @@ def main():
     args = ap.parse_args()
 
     import joblib
+    import technique_cert as _TC
+    _tally = {"答了": 0, "没把握": 0, "素材不够": 0}
     bundle = joblib.load(MODEL)
     clf, classes, medians = bundle["model"], bundle["classes"], bundle["medians"]
     baselines = {c: load_baseline(c) for c in classes}
@@ -350,7 +352,12 @@ def main():
             tech, conf = classes[j], float(p[j])
             el = float(elbow[k]) if not np.isnan(elbow[k]) else None
             t = float(times[k])
-            uncertain = conf < CONF
+            # **先问这个类够不够格答**,再谈把握够不够(technique_cert)。
+            # 只比一个全局门槛挡不住"根本没学会的类碰巧给了高概率"。
+            _d = _TC.decide(tech, conf)
+            _tally[_d["档"]] = _tally.get(_d["档"], 0) + 1
+            uncertain = not _d["答了"]
+            why = _d["原因"]
             verdict = "—"
             if not uncertain:
                 b = baselines.get(tech)
@@ -365,10 +372,16 @@ def main():
                         d = "偏伸直" if dev > 0 else "偏屈"
                         verdict = f"⚠️{d}{abs(dev):.0f}°(肘{el:.0f}°)"
             model_txt = "不确定" if uncertain else tech
+            # 为什么不确定要写进表里:组员看到"不确定"会想"那我标什么",
+            # 写清是"模型没把握"还是"这个动作素材不够",他才知道该怎么用这一行
+            if uncertain and not why:
+                why = "模型没把握"
+
             row = {c: "" for c in COLS}
             row.update({
                 "视频文件名": name, "时间点(分:秒)": fmt_time(t),
                 "关键帧#": f"{k+1:03d}", "模型识别": model_txt,
+                "不确定原因": why,
                 "置信度": f"{conf*100:.0f}%", "系统评判": verdict,
                 "所属子集": subset,
             })

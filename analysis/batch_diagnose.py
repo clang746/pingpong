@@ -96,6 +96,7 @@ def main():
     args = ap.parse_args()
 
     import joblib
+    import technique_cert as _TC
     bundle = joblib.load(MODEL)
     clf, classes, medians = bundle["model"], bundle["classes"], bundle["medians"]
     baselines = {c: load_baseline(c) for c in classes}
@@ -142,7 +143,10 @@ def main():
             tech, conf = classes[j], float(p[j])
             el = float(elbow[k]) if not np.isnan(elbow[k]) else None
             t = float(times[k])
-            uncertain = conf < args.conf
+            # 认证闸门:没认证过的类一律算"不确定",不管概率多高。
+            # 这会让队列变长 —— 那是对的,现在模型确实只认得出一个技术。
+            _d = _TC.decide(tech, conf)
+            uncertain = not _d["答了"]
             note = ""
             status = "uncertain"
             if not uncertain:

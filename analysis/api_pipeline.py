@@ -115,7 +115,11 @@ def process_video(video_path, out_dir, hand="right", view=None,
             p = proba[k]
             j = int(np.argmax(p))
             tech, conf = classes[j], float(p[j])
-            uncertain = conf < conf_thresh
+            # 认证闸门(technique_cert):没认证过的类不给确定答案,
+            # 接口调用方拿到的是 uncertain=True 和一句原因,不是一个编的技术
+            _d = _TC.decide(tech, conf)
+            uncertain = not _d["答了"]
+            uncertain_why = _d["原因"]
             el = float(elbow_contact[k]) if not np.isnan(elbow_contact[k]) else None
             verdict = {"status": "none", "text": "", "deviation_deg": None}
             if not uncertain:
@@ -171,6 +175,7 @@ def process_video(video_path, out_dir, hand="right", view=None,
             strokes_out.append({
                 "t": round(float(times[k]), 2),
                 "technique": tech, "confidence": round(conf, 3),
+                "uncertain_reason": uncertain_why,
                 "uncertain": uncertain,
                 "contact_elbow_deg": round(el, 1) if el is not None else None,
                 "verdict": verdict,

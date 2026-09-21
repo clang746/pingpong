@@ -179,6 +179,7 @@ def main():
     args = ap.parse_args()
 
     import joblib
+    import technique_cert as _TC
     bundle = joblib.load(MODEL)
     clf, classes = bundle["model"], bundle["classes"]
     medians = bundle["medians"]
@@ -209,7 +210,9 @@ def main():
         p = proba[k]
         j = int(np.argmax(p))
         tech, conf = classes[j], float(p[j])
-        if conf < args.conf:
+        # 认证闸门:类没认证过就一律走"不确定"那一支,不管概率多高
+        _d = _TC.decide(tech, conf)
+        if not _d["答了"]:
             # 没把握时给**候选**,不硬报一个技术。
             # (不同技术不能因为分不开就合并成一类,所以这里如实说
             #  "像这两个之一";大类一致时还能给出"至少是正手/反手"的结论。)

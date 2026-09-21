@@ -10,6 +10,15 @@
 69%(5 类),而人工标注是这个项目最贵的资产。有人标过还去用模型,
 等于把真值扔了换一个 69% 的猜测。
 
+## 门槛现在是**逐类**的,而且先问"这个类够不够格答"
+
+2026-09-21 起,这一层先过 `technique_cert`:一个技术要有足够场次、足够拍数、
+留出评估里召回过线、并且存在能让精确率 ≥90% 的阈值,才允许给确定答案。
+**实测当前只有「反手推挡」过线**,其余一律输出"不确定"并说明是
+"模型没把握"还是"素材不够(现在 N 个场次,要 8 个)"。
+
+下面这段是老口径(单一全局门槛),留着说明"为什么界面经常说认不出"。
+
 ## 门槛用模型包里的推荐值,**不许为了让界面好看而调低**
 
 模型包里 `recommended_conf` = 0.95,是按"每个技术自信判错 ≤10%"反推的。
@@ -100,10 +109,20 @@ def _from_human(frames, fps, human):
 
 
 def _from_model(angles_csv, ball_csv, fps):
-    """分类器 → {帧: 记录}。没把握的拍也返回,但 sure=False。"""
+    """分类器 → {帧: 记录}。**能不能算数由 technique_cert 说了算。**
+
+    以前这里只比一个全局门槛(模型包里的 recommended_conf)。那挡不住
+    真正的问题:一个**根本没学会**的技术,只要模型碰巧给了高概率,
+    照样会被当成确定答案输出。2026-09-21 实测四个类召回 0%,而模型对
+    任何一拍都答"反手推挡" —— 那不是准确率低,是它在假装会。
+
+    现在每一拍走 `technique_cert.decide()`:类没认证过一律不答,
+    认证过的还要过**这个类自己的**阈值(按 90% 精确率反推的)。
+    """
     b = bundle()
     if not b:
         return {}, None
+    import technique_cert as TC
     from stroke_features import extract_strokes, impute
     try:
         X, times, fps2 = extract_strokes(angles_csv, ball_csv)
@@ -112,19 +131,25 @@ def _from_model(angles_csv, ball_csv, fps):
     if len(X) == 0:
         return {}, None
     classes = b["classes"]
-    thr = float(b.get("recommended_conf", 0.95))
     Xi, _ = impute(X, b["medians"])
     proba = b["model"].predict_proba(Xi)
-    out = {}
+    out, tally = {}, {"答了": 0, "没把握": 0, "素材不够": 0}
     for k in range(len(X)):
         p = proba[k]
         j = int(np.argmax(p))
         slug, conf = classes[j], float(p[j])
+        d = TC.decide(slug, conf)
+        tally[d["档"]] = tally.get(d["档"], 0) + 1
         frame = int(round(times[k] * (fps or fps2)))
-        out[frame] = {"tech": slug, "cn": SLUG2CN.get(slug, slug),
+        out[frame] = {"tech": (d["tech"] or slug),
+                      "cn": d["cn"],
                       "conf": round(conf, 3), "source": "classifier",
-                      "sure": conf >= thr}
-    return out, thr
+                      "sure": d["答了"],
+                      # 没答时,**为什么**没答要一路带到界面:
+                      # "素材不够"要引人去标缺口素材,"没把握"只是等模型变强
+                      "why": d["原因"], "档": d["档"]}
+    TC.log_batch(os.path.basename(angles_csv), tally)
+    return out, tally
 
 
 def resolve(angles_csv, frames, fps, ball_csv=None, human=None):
@@ -140,11 +165,11 @@ def resolve(angles_csv, frames, fps, ball_csv=None, human=None):
         source    'human' / 'classifier'
         sure      够不够格进统计。人工恒 True;模型看是否过推荐门槛。
     """
-    info = {"human": 0, "model": 0, "sure": 0, "thr": None}
+    info = {"human": 0, "model": 0, "sure": 0, "thr": None, "弃答": {}}
     got = _from_human(frames, fps, human)
     info["human"] = len(got)
-    m, thr = _from_model(angles_csv, ball_csv, fps)
-    info["thr"] = thr
+    m, tally = _from_model(angles_csv, ball_csv, fps)
+    info["弃答"] = tally or {}
     for f, rec in m.items():
         if f in got:            # 人工标过的拍不被模型覆盖
             continue
