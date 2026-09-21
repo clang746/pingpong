@@ -10,8 +10,14 @@
 
 ## 怎么做的(以及几条硬约束)
 
-- **用当前用户的计划任务,登录时触发**。不要管理员权限、不改系统服务:
-  这台机器是用户自己的开发机,往系统服务里塞东西,出了问题他不好收拾。
+- **登录时触发,不要管理员权限、不改系统服务**:这台机器是用户自己的
+  开发机,往系统服务里塞东西,出了问题他不好收拾。
+  两种装法,优先前者、自动退到后者:
+    ① 计划任务(`schtasks /SC ONLOGON`)—— 有"上次触发时间"可查,信息全;
+    ② **启动文件夹**里放一个 `.cmd` —— 2026-09-21 实测这台机器上 ①
+       报"拒绝访问"(注册登录触发的任务要管理员,组策略常见),
+       所以真正用上的是 ②。它是纯用户级的一个文件,
+       用户自己在资源管理器里就能看见、能删,比往注册表里塞更透明。
 - **拉起来的活交给现成的 `run_detached.py`**,这里不自己 spawn ——
   那边已经踩平了"日志不能继承父管道"「解释器要选对环境」这些坑。
   **也不要再叠一层 shell 后台**(CLAUDE.md 的硬约定:多叠一层,
@@ -163,27 +169,79 @@ def installed():
     return _schtasks(["/Query", "/TN", TASK_NAME]).returncode == 0
 
 
+def startup_path():
+    """启动文件夹里那个启动项的路径(没有 APPDATA 就返回 None)。"""
+    ap = os.environ.get("APPDATA")
+    if not ap:
+        return None
+    return os.path.join(ap, "Microsoft", "Windows", "Start Menu",
+                        "Programs", "Startup", TASK_NAME + ".cmd")
+
+
+def _launcher_cmd():
+    """拉起用的命令行。用 pythonw 避免登录时闪一个黑窗口。"""
+    import run_detached as RD
+    exe, _ok = RD.python_exe("fastapi")
+    w = os.path.join(os.path.dirname(exe), "pythonw.exe")
+    if os.path.exists(w):
+        exe = w
+    return exe, os.path.join(HERE, "autostart.py")
+
+
+def install_startup():
+    """在启动文件夹里放一个 .cmd。纯用户级,不需要任何权限。"""
+    pth = startup_path()
+    if not pth:
+        print("找不到启动文件夹(APPDATA 没设)。")
+        return 1
+    exe, script = _launcher_cmd()
+    os.makedirs(os.path.dirname(pth), exist_ok=True)
+    # 用 utf-8-sig + chcp:.cmd 里有中文路径时,不设代码页会乱码到跑不起来
+    with open(pth, "w", encoding="utf-8-sig") as f:
+        f.write("@echo off\r\n")
+        f.write("chcp 65001 >nul\r\n")
+        f.write("rem 乒乓平台开机自启。删掉这个文件即可取消。\r\n")
+        f.write('start "" "%s" "%s" run\r\n' % (exe, script))
+    print("已装(启动文件夹):%s" % pth)
+    print("  登录后会自动补齐 server / worker,已经在跑的不会重复拉。")
+    print("  取消:删掉上面那个文件,或 python backend/autostart.py uninstall")
+    return 0
+
+
 def install():
-    """注册"当前用户登录时触发"的计划任务。不需要管理员。"""
+    """装自启:先试计划任务,被拒就退到启动文件夹。"""
     import run_detached as RD
     exe, _ok = RD.python_exe("fastapi")
     cmd = '"%s" "%s" run' % (exe, os.path.join(HERE, "autostart.py"))
     r = _schtasks(["/Create", "/TN", TASK_NAME, "/TR", cmd,
                    "/SC", "ONLOGON", "/F"])
-    if r.returncode != 0:
-        print("装不上:\n%s%s" % (r.stdout, r.stderr))
-        return 1
-    print("已注册登录时自启:%s" % TASK_NAME)
-    print("  执行: %s" % cmd)
-    print("  拆掉: python backend/autostart.py uninstall")
-    return 0
+    if r.returncode == 0:
+        print("已注册登录时自启(计划任务):%s" % TASK_NAME)
+        print("  执行: %s" % cmd)
+        print("  拆掉: python backend/autostart.py uninstall")
+        return 0
+    why = ((r.stdout or "") + (r.stderr or "")).strip().splitlines()
+    print("计划任务装不上(%s)。" % (why[-1].strip() if why else "原因不明"))
+    print("  注册'登录时触发'的计划任务要管理员权限,这很常见 ——")
+    print("  **不为这个开管理员**,改用启动文件夹,效果一样。")
+    return install_startup()
 
 
 def uninstall():
-    r = _schtasks(["/Delete", "/TN", TASK_NAME, "/F"])
-    print("已拆掉自启" if r.returncode == 0 else
-          ("拆不掉:\n%s%s" % (r.stdout, r.stderr)))
-    return 0 if r.returncode == 0 else 1
+    """两种都拆掉,拆了哪个说哪个。"""
+    done = []
+    if installed():
+        r = _schtasks(["/Delete", "/TN", TASK_NAME, "/F"])
+        done.append("计划任务" if r.returncode == 0 else "计划任务(拆不掉)")
+    pth = startup_path()
+    if pth and os.path.exists(pth):
+        try:
+            os.remove(pth)
+            done.append("启动文件夹里的启动项")
+        except OSError as e:
+            done.append("启动文件夹(删不掉:%s)" % e)
+    print("已拆:" + "、".join(done) if done else "本来就没装。")
+    return 0
 
 
 def task_info():
@@ -219,8 +277,17 @@ def last_trigger():
 
 def status():
     info = task_info()
-    print("开机自启: %s" % ("已装" if info.get("装没装") else
+    pth = startup_path()
+    in_startup = bool(pth and os.path.exists(pth))
+    how = []
+    if info.get("装没装"):
+        how.append("计划任务")
+    if in_startup:
+        how.append("启动文件夹")
+    print("开机自启: %s" % ("已装(%s)" % "、".join(how) if how else
                         "**没装** —— python backend/autostart.py install"))
+    if in_startup:
+        print("    启动项: %s" % pth)
     for k in ("状态", "上次触发", "上次结果", "下次触发"):
         if info.get(k):
             print("    %s: %s" % (k, info[k]))
