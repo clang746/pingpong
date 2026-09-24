@@ -136,6 +136,18 @@ def jobs():
         line("  (自启状态读不到:%s)" % str(e)[:40])
 
 
+# --- 2.5 团队这周标了多少(只算人手标的)---------------------------------
+def team():
+    head("2.5 团队这周标了多少(只算人手标的,脚本写进去的不算)")
+    try:
+        import db as D
+        import team_activity as TA
+        for ln in TA.text(TA.summary(D.init())):
+            line(ln)
+    except Exception as e:
+        line("  (算不出来:%s)" % str(e)[:60])
+
+
 # --- 2. 标注平台 ------------------------------------------------------------
 ZH = {"accepted": "排队等分析", "processing": "正在分析",
       "processed": "分析完成,可标注", "rejected": "不合格",
@@ -375,7 +387,7 @@ def main():
     ap = argparse.ArgumentParser(description="一个入口看清系统状态")
     ap.add_argument("--net", action="store_true", help="额外测服务器连通性")
     a = ap.parse_args()
-    for fn in (jobs, platform, harvest, criteria, growth, machine):
+    for fn in (jobs, platform, team, harvest, criteria, growth, machine):
         try:
             fn()
         except Exception as e:

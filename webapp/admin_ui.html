@@ -78,7 +78,8 @@ async function refresh(){
     return;
   }
   var us = await api('/api/admin/users');
-  var h = '';
+  var ac = await api('/api/admin/activity');
+  var h = activityCard(ac.status === 200 ? ac.data : null);
 
   // 有待审时整块高亮 + 红点:管理员一眼看到"有事要办",
   // 没有时明确说"暂无",而不是留一块空白让人猜是不是没加载出来
@@ -119,6 +120,50 @@ async function refresh(){
        '身份可以随时变更,包括把工作人员降回普通用户(撤销标注权限)。' +
        '已经标注过的数据不会因为降权而删除。</div></div>';
   q('body').innerHTML = h;
+}
+
+// 团队这周标了多少。**只算人手标的** —— 脚本补进库的单独列一个数,不算进展。
+// 放在最上面:连续几天没人标时,管理员一打开就该看到,而不是翻到底下。
+function activityCard(a){
+  if (!a) return '';
+  var h = '<div class="card' + (a['该提醒'] ? ' hot' : '') + '"><h2>团队这周标了多少' +
+          '<span style="color:#888;font-size:13px;font-weight:400">' +
+          '(只算人手标的,脚本写进去的不算)</span></h2>';
+  if (a['该提醒']){
+    h += '<div class="warn" style="margin-bottom:10px">' +
+         (a['连续没人标的天数'] == null
+           ? '库里<b>从来没有</b>人工标注过。'
+           : '已经<b>连续 ' + a['连续没人标的天数'] + ' 天</b>没有任何人工标注' +
+             '(上一条是 ' + esc(a['最近一条人工标注']) + ',' +
+             esc(a['最近一条是谁']) + ')。') + '</div>';
+  }
+  var mx = Math.max.apply(null, a['每天'].map(function(d){ return d['人工标注']; }).concat([1]));
+  h += '<div style="display:flex;gap:6px;align-items:flex-end;height:70px;margin:6px 0 4px">';
+  a['每天'].forEach(function(d){
+    var ht = Math.round(60 * d['人工标注'] / mx);
+    h += '<div style="flex:1;text-align:center;font-size:11px;color:#888">' +
+         '<div style="height:' + Math.max(2, ht) + 'px;background:' +
+         (d['人工标注'] ? '#2d6cdf' : '#333') + ';border-radius:2px"></div>' +
+         d['日期'].slice(5) + '<br><b style="color:#ddd">' + d['人工标注'] + '</b></div>';
+  });
+  h += '</div><div style="color:#888;font-size:13px">最近 ' + a['天数'] + ' 天人工标注 <b>' +
+       a['这周人工'] + '</b> 条;同期脚本写入 ' + a['这周脚本写入'] + ' 条(不算进展)</div>';
+  h += '<table style="margin-top:10px"><tr><th>谁</th><th>这周</th><th>总共(仍生效)</th>' +
+       '<th>最近一次</th></tr>';
+  a['按人'].forEach(function(p){
+    h += '<tr><td>' + esc(p['人']) + '</td><td>' + p['这周'] + '</td><td>' +
+         p['总共'] + '(' + p['仍生效'] + ')</td><td style="color:#888;font-size:13px">' +
+         (p['最近一次'] ? esc(p['最近一次']) : '从来没标过') + '</td></tr>';
+  });
+  h += '</table>';
+  var nw = a['按技术'].filter(function(t){ return t['这周新增场次'] > 0; });
+  h += '<div style="margin-top:10px;font-size:13px;color:#bbb">' + (nw.length
+       ? '这周新增了场次的技术:' + nw.map(function(t){
+           return esc(t['技术']) + ' +' + t['这周新增场次'] + '(现在 ' + t['现在场次'] +
+                  ' 个,离认证还差 ' + t['离认证还差'] + ' 个)'; }).join(';')
+       : '这周<b>没有任何技术</b>新增场次(一个技术要 ' + a['要几个场次'] +
+         ' 个场次才能让模型认它)。') + '</div>';
+  return h + '</div>';
 }
 
 async function decide(id, approve){

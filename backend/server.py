@@ -325,6 +325,19 @@ async def api_admin_decide(req: Request, x_token: str = Header(default="")):
     return {"ok": bool(ok)}
 
 
+@app.get("/api/admin/activity")
+def api_admin_activity(x_token: str = Header(default="")):
+    """团队这周标了多少。**有人名,只给管理员。**
+
+    只算人手标的(labeler 不为空);脚本写进去的单独给一个数,不算进展 ——
+    2026-09-24 查出过一周库里新增 147 条、其实一个人都没动的情况。
+    """
+    if not _need(x_token, ("admin",)):
+        return _deny()
+    import team_activity as TA
+    return TA.summary(_con())
+
+
 @app.get("/api/admin/users")
 def api_admin_users(x_token: str = Header(default="")):
     if not _need(x_token, ("admin",)):
