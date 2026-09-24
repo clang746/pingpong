@@ -64,9 +64,25 @@ WHOLE_VALUE = {"border-radius": ["--radius-s", "--radius-m",
 LINK = '<link rel="stylesheet" href="/ui/tokens.css">'
 
 
-def git_show(relpath):
-    """→ 这个文件在 HEAD 里的内容。取不到返回 None。"""
-    r = subprocess.run(["git", "show", "HEAD:" + relpath.replace("\\", "/")],
+# **基线必须钉死在"抽变量之前的最后一个提交",不能用 HEAD。**
+#
+# 第一版用的是 `git show HEAD:`。提交**前**跑,HEAD 还是替换前的版本,所以是绿的;
+# 一旦提交,HEAD 就变成这一轮自己的产出(已经带着 tokens.css 那行 link),
+# 还原时去掉了 link,反而和 HEAD 对不上 —— **主干上永远是红的**。
+#
+# 后果比"数错字号种数"那次更坏:一个长期红着的检查,下一个人要么学会无视红色
+# (以后真出问题也会被无视),要么以为是自己改坏了跑去回退。
+#
+# f3d3fc2 = "界面冒烟测试扩到全部 8 页",是 b4e22fe(抽变量)的父提交,
+# 也就是**7 个页面最后一次还全是字面值**的状态。
+# 以后再动这些页面,基线**不要跟着往前挪** —— 这条检查的意义就是
+# "和引入变量之前比,外观一模一样";挪了基线就什么都证明不了了。
+BASELINE = "f3d3fc2"
+
+
+def git_show(relpath, rev=BASELINE):
+    """→ 这个文件在基线提交里的内容。取不到返回 None。"""
+    r = subprocess.run(["git", "show", "%s:%s" % (rev, relpath.replace("\\", "/"))],
                        cwd=ROOT, capture_output=True)
     if r.returncode != 0:
         return None
@@ -178,10 +194,15 @@ def verify(path, rel):
                 "%s:%s 定义是 %s,但这里的回退值写成了 %s —— "
                 "样式表加载与否会出现两种外观" % (rel, name, want, fallback))
 
-    # 关卡二:还原回字面值后,必须和 HEAD 里的原文逐字节相同
+    # 关卡二:还原回字面值后,必须和**基线提交**里的原文逐字节相同
     before = git_show("webapp/" + rel)
     if before is None:
-        problems.append("%s:git 里没有这个文件的上一版,没法做逐字节核对" % rel)
+        # **取不到基线要当失败,不能当通过。** 悄悄跳过等于这条检查没跑,
+        # 而报告还是绿的 —— 那比没有检查更糟。
+        problems.append(
+            "%s:取不到基线 %s 里的这个文件,**这一页没核对成**。\n"
+            "      (仓库是浅克隆、或者基线提交被改写了?"
+            "别把基线挪到新提交 —— 挪了就什么都证明不了。)" % (rel, BASELINE))
         return problems
     restored = RE_VAR.sub(lambda m: m.group(2).strip(), now).replace(LINK + "\n", "")
     if restored != before:
@@ -199,10 +220,50 @@ def verify(path, rel):
     return problems
 
 
+def serving_check(port=8620):
+    """正式服务到底有没有在提供 /ui/tokens.css?→ (生效了吗, 一句话)
+
+    **这是回退值的代价,必须显式查。**
+    每个 `var()` 都带回退值,好处是样式表 404 也不会白屏;坏处是
+    **404 被悄悄吞掉** —— 页面看着正常,没人知道样式表压根没加载上。
+    平时无害,**换装那天就是"改了 tokens.css 全站没变化"而且查不出为什么**。
+
+    所以这一关如实报:没生效就说没生效,**不许报通过**。
+    """
+    import urllib.error
+    import urllib.request
+    url = "http://127.0.0.1:%d/ui/tokens.css" % port
+    try:
+        with urllib.request.urlopen(url, timeout=5) as r:
+            ct = r.headers.get("content-type", "")
+            body = r.read().decode("utf-8", "replace")
+            if r.status != 200:
+                return False, "HTTP %d" % r.status
+            if "css" not in ct:
+                return False, "拿到了,但 Content-Type 是 %s,浏览器不会当样式表用" % ct
+            n = body.count("--")
+            return True, "已生效(%d 字节,约 %d 个变量)" % (len(body), n // 2)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return False, ("**路由还没生效** —— server.py 里已经加了这条路由,"
+                           "但**服务没重启**(server 没有热加载)。\n"
+                           "      现在页面走的是 var() 的回退值,外观和原来一样、"
+                           "不会白屏;但改 tokens.css 不会有任何效果。\n"
+                           "      重启后这一关才会变绿。")
+        return False, "HTTP %d" % e.code
+    except Exception as e:
+        return None, "连不上 %d 端口(%s)—— 服务没在跑,这一关没查成" % (
+            port, type(e).__name__)
+
+
 def main():
     ap = argparse.ArgumentParser(description="抽设计变量,外观零变化")
     ap.add_argument("--write-css", action="store_true", help="只生成 tokens.css")
     ap.add_argument("--apply", action="store_true", help="替换页面里的字面值")
+    ap.add_argument("--port", type=int, default=8620,
+                    help="查哪个端口的服务有没有在提供 tokens.css")
+    ap.add_argument("--skip-serving", action="store_true",
+                    help="跳过'样式表有没有被服务到'那一关(服务没在跑时用)")
     a = ap.parse_args()
 
     if a.write_css or a.apply:
@@ -229,13 +290,33 @@ def main():
             else:
                 print("   %-18s %3d 处变量  还原后和原文逐字节相同" % (name, n_var))
         print()
+        print("   基线:%s(抽变量之前的最后一个提交)" % BASELINE)
+
+        # 第二关:样式表到底有没有被服务到
+        if not a.skip_serving:
+            print()
+            live, why = serving_check(a.port)
+            if live:
+                print("   样式表(%d 端口):%s" % (a.port, why))
+            elif live is None:
+                print("   样式表(%d 端口):%s" % (a.port, why))
+                bad.append("样式表这一关没查成:" + why)
+            else:
+                print("   样式表(%d 端口):%s" % (a.port, why))
+                bad.append("样式表没被服务到:" + why.split("\n")[0])
+
+        print()
         print("=" * 68)
         if bad:
-            print("**外观可能变了,%d 个问题:**" % len(bad))
+            print("**%d 个问题:**" % len(bad))
             for b in bad[:10]:
                 print("   " + b)
             return 1
-        print("外观零变化:每处回退值都等于变量定义值,还原后和 HEAD 逐字节相同。")
+        # **跳过不等于通过。** 加了 --skip-serving 还宣布"样式表被服务到了",
+        # 就是拿一句没做过的检查去让人放心 —— 和"空报告比报错更危险"是同一类。
+        tail = ("样式表也确实被服务到了。" if not a.skip_serving
+                else "**样式表那一关跳过了,没查**(去掉 --skip-serving 才查)。")
+        print("外观零变化:每处回退值都等于变量定义值,还原后和基线逐字节相同;" + tail)
     return 0
 
 

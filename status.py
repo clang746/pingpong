@@ -255,6 +255,25 @@ class _MEM(object):
     pass
 
 
+def tokens():
+    head("4.5 界面设计变量(webapp/ui/tokens.css)")
+    # **这一节存在的唯一理由:回退值会把 404 吞掉。**
+    # 页面里写的是 `var(--text, #eee)`,样式表加载不上也不会白屏 —— 好事,
+    # 但坏处是**没人会发现它没加载**。平时无害,换装那天就是
+    # 「改了 tokens.css 全站没反应」,而且查不出为什么。
+    # 所以平时就把它显式报出来。
+    import analysis.check_tokens as CT  # noqa: F401  (放函数里,免得拖慢别的节)
+    live, why = CT.serving_check()
+    if live:
+        line("  正式服务已在提供:%s" % why)
+    elif live is None:
+        line("  没查成:%s" % why)
+    else:
+        line("  **没生效**:%s" % why.split("\n")[0])
+        line("     现在页面走 var() 的回退值,外观和原来一样、不会白屏;")
+        line("     但改 tokens.css 不会有任何效果。重启服务即可。")
+
+
 def machine():
     head("5. 机器资源")
     import ctypes
@@ -387,7 +406,7 @@ def main():
     ap = argparse.ArgumentParser(description="一个入口看清系统状态")
     ap.add_argument("--net", action="store_true", help="额外测服务器连通性")
     a = ap.parse_args()
-    for fn in (jobs, platform, team, harvest, criteria, growth, machine):
+    for fn in (jobs, platform, team, harvest, criteria, tokens, growth, machine):
         try:
             fn()
         except Exception as e:
