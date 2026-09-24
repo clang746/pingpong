@@ -2,73 +2,74 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>我的视频</title>
+<link rel="stylesheet" href="/ui/tokens.css">
 <style>
  body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
-      background:#141414;color:#eee}
+      background:var(--bg, #141414);color:var(--text, #eee)}
  .wrap{max-width:900px;margin:0 auto;padding:18px 16px 60px}
- .back{color:#8ab4f8;text-decoration:none;font-size:14px;display:inline-flex;
+ .back{color:var(--accent-text, #8ab4f8);text-decoration:none;font-size:var(--fs-m, 14px);display:inline-flex;
        align-items:center;min-height:40px}
  h1{font-size:19px;margin:4px 0 2px;word-break:break-word}
- .sub{color:#888;font-size:13px;margin-bottom:12px}
- .card{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:12px;
+ .sub{color:var(--muted, #888);font-size:var(--fs-s, 13px);margin-bottom:12px}
+ .card{background:var(--surface-4, #1c1c1c);border:1px solid var(--border, #2a2a2a);border-radius:12px;
        padding:14px 16px;margin-bottom:12px}
- .st{display:inline-block;padding:1px 9px;border-radius:20px;font-size:12px;
+ .st{display:inline-block;padding:1px 9px;border-radius:var(--radius-pill, 20px);font-size:var(--fs-xs, 12px);
      margin-left:6px;vertical-align:1px}
- .st.ok{background:#1d4a2c;color:#8fe0ab}
- .st.wait{background:#23324a;color:#9db4ea}
- .st.bad{background:#4a1d1f;color:#ffb4b8}
+ .st.ok{background:var(--ok-bg, #1d4a2c);color:var(--ok, #8fe0ab)}
+ .st.wait{background:var(--accent-bg, #23324a);color:var(--accent-text-4, #9db4ea)}
+ .st.bad{background:var(--danger-bg-2, #4a1d1f);color:var(--danger-2, #ffb4b8)}
 
  /* 质检警告。**骨架跟踪"严重"要最显眼** —— 它直接决定这个人自己的
     成长数据准不准:骨架跟错了人,那些数字量的就是别人。 */
- .warn{border-radius:10px;padding:11px 13px;font-size:14px;line-height:1.7;
+ .warn{border-radius:var(--radius-l, 10px);padding:11px 13px;font-size:var(--fs-m, 14px);line-height:1.7;
        margin-bottom:10px}
- .warn.hard{background:#3a1618;border:1px solid #6a2a2e;border-left:3px solid #e5484d;
+ .warn.hard{background:#3a1618;border:1px solid #6a2a2e;border-left:3px solid var(--danger-3, #e5484d);
             color:#ffc9cc}
- .warn.soft{background:#2a2113;border:1px solid #5a4520;border-left:3px solid #d9a441;
-            color:#e8c98a}
- .warn b{color:#fff}
+ .warn.soft{background:var(--warn-bg, #2a2113);border:1px solid var(--warn-border, #5a4520);border-left:3px solid var(--warn-4, #d9a441);
+            color:var(--warn-2, #e8c98a)}
+ .warn b{color:var(--text-strong, #fff)}
 
  /* 视频和骨架层。canvas 的像素尺寸跟视频原始分辨率走,CSS 负责缩放,
     关键点坐标直接用,不用换算。 */
- .stage{position:relative;width:100%;background:#000;border-radius:8px;
+ .stage{position:relative;width:100%;background:#000;border-radius:var(--radius-m, 8px);
         overflow:hidden;line-height:0}
  .stage video{width:100%;height:auto;display:block}
  .stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;
                pointer-events:none}
  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:9px;
-      font-size:13px;color:#999}
+      font-size:var(--fs-s, 13px);color:var(--muted-2, #999)}
  .row label{display:inline-flex;align-items:center;gap:6px;min-height:40px;cursor:pointer}
 
  /* 时间轴:绿柱 = 系统检出的挥拍,黄线 = 当前位置。
     柱子本身只有 3px 宽,手指点不中 —— 用 ::before 把可点范围撑到 22px。 */
- .tl{position:relative;height:44px;background:#222;border-radius:6px;
+ .tl{position:relative;height:44px;background:var(--surface-5, #222);border-radius:var(--radius-s, 6px);
      margin-top:10px;cursor:pointer;overflow:hidden;touch-action:manipulation}
  .tl i{position:absolute;top:8px;bottom:8px;width:3px;margin-left:-1px;
-       background:#3ba55d;border-radius:1px}
+       background:var(--ok-3, #3ba55d);border-radius:1px}
  .tl i::before{content:'';position:absolute;left:-10px;right:-10px;top:-8px;bottom:-8px}
- .tl u{position:absolute;top:0;bottom:0;width:2px;background:#ffd23f;pointer-events:none}
- .thin{color:#6f6f6f;font-size:12px;line-height:1.7}
- .msg{color:#bbb;font-size:14px}
+ .tl u{position:absolute;top:0;bottom:0;width:2px;background:var(--warn-3, #ffd23f);pointer-events:none}
+ .thin{color:#6f6f6f;font-size:var(--fs-xs, 12px);line-height:1.7}
+ .msg{color:var(--text-3, #bbb);font-size:var(--fs-m, 14px)}
 
  /* "哪个是你":颜色块和画面上的骨架是同一个色表、同一个下标(PCOL[pi]) */
  .me-row{display:flex;align-items:center;gap:10px;padding:7px 0;
-         border-bottom:1px solid #262626;font-size:14px;flex-wrap:wrap}
+         border-bottom:1px solid var(--border-2, #262626);font-size:var(--fs-m, 14px);flex-wrap:wrap}
  .me-row:last-child{border-bottom:0}
  .chip{width:14px;height:14px;border-radius:3px;flex:0 0 auto}
  .me-row .who{flex:1 1 auto;min-width:8em}
- .me-row .sub2{color:#888;font-size:12px;margin-left:6px}
- .me-row button{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid #3a3a3a;
-                background:#262626;color:#ddd;font-size:14px;cursor:pointer}
- .me-row button.on{background:#1d4a2c;border-color:#2e6b41;color:#b6f0c8;cursor:default}
- .tag2{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;
-       background:#23324a;color:#9db4ea;margin-left:6px}
+ .me-row .sub2{color:var(--muted, #888);font-size:var(--fs-xs, 12px);margin-left:6px}
+ .me-row button{min-height:40px;padding:0 14px;border-radius:var(--radius-m, 8px);border:1px solid var(--border-3, #3a3a3a);
+                background:var(--border-2, #262626);color:var(--text-2, #ddd);font-size:var(--fs-m, 14px);cursor:pointer}
+ .me-row button.on{background:var(--ok-bg, #1d4a2c);border-color:#2e6b41;color:#b6f0c8;cursor:default}
+ .tag2{display:inline-block;padding:1px 8px;border-radius:var(--radius-pill, 20px);font-size:var(--fs-xs, 12px);
+       background:var(--accent-bg, #23324a);color:var(--accent-text-4, #9db4ea);margin-left:6px}
  /* 重新分析的说明。**曲线不能无声无息地跳**:选了"这是我"数据会变,要照实说 */
- .menote{border-radius:10px;padding:10px 13px;font-size:14px;line-height:1.7;margin-bottom:10px;
+ .menote{border-radius:var(--radius-l, 10px);padding:10px 13px;font-size:var(--fs-m, 14px);line-height:1.7;margin-bottom:10px;
          background:#1f2a36;border:1px solid #2d4057;color:#b9cde3}
- .menote.done{background:#16301f;border-color:#2e6b41;color:#b6f0c8}
+ .menote.done{background:var(--ok-bg-2, #16301f);border-color:#2e6b41;color:#b6f0c8}
  .menote.bad{background:#3a1618;border-color:#6a2a2e;color:#ffc9cc}
  /* 工作人员核对后不按你选的人算 / 这段不计入(以工作人员为准) */
- .menote.amber{background:#2a2113;border-color:#5a4520;color:#e8c98a}
+ .menote.amber{background:var(--warn-bg, #2a2113);border-color:var(--warn-border, #5a4520);color:var(--warn-2, #e8c98a)}
 </style>
 <script src="/topbar.js"></script>
 <script src="/skel.js"></script>

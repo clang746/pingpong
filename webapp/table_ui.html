@@ -2,50 +2,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>球台标定</title>
+<link rel="stylesheet" href="/ui/tokens.css">
 <style>
  body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
-      background:#141414;color:#eee}
+      background:var(--bg, #141414);color:var(--text, #eee)}
  .wrap{max-width:1180px;margin:0 auto;padding:22px 16px 60px}
  h1{font-size:22px;margin:0 0 4px}
- .sub{color:#888;margin-bottom:16px;font-size:14px}
+ .sub{color:var(--muted, #888);margin-bottom:16px;font-size:var(--fs-m, 14px)}
  .cols{display:flex;gap:18px;align-items:flex-start}
  .left{flex:0 0 300px;max-height:78vh;overflow:auto}
  .right{flex:1 1 auto;min-width:0}
- .card{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:12px;
+ .card{background:var(--surface-4, #1c1c1c);border:1px solid var(--border, #2a2a2a);border-radius:12px;
        padding:14px 16px;margin-bottom:12px}
- h2{font-size:15px;margin:0 0 10px;color:#8ab4f8}
- .ss{padding:9px 11px;border:1px solid #2a2a2a;border-radius:8px;
+ h2{font-size:var(--fs-l, 15px);margin:0 0 10px;color:var(--accent-text, #8ab4f8)}
+ .ss{padding:9px 11px;border:1px solid var(--border, #2a2a2a);border-radius:var(--radius-m, 8px);
      margin-bottom:7px;cursor:pointer;background:#1a1a1a}
  .ss:hover{border-color:#3a5a8a}
- .ss.on{border-color:#5b8def;background:#1b2436}
- .ss .k{font-size:13px;color:#ddd;word-break:break-all}
- .ss .m{font-size:12px;color:#7d7d7d;margin-top:3px}
- .tag{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11px}
- .tag.ok{background:#1d4a2c;color:#8fe0ab}
- .tag.no{background:#3a2f12;color:#ffd88a}
+ .ss.on{border-color:var(--accent-2, #5b8def);background:#1b2436}
+ .ss .k{font-size:var(--fs-s, 13px);color:var(--text-2, #ddd);word-break:break-all}
+ .ss .m{font-size:var(--fs-xs, 12px);color:var(--muted-7, #7d7d7d);margin-top:3px}
+ .tag{display:inline-block;padding:1px 7px;border-radius:var(--radius-pill, 20px);font-size:11px}
+ .tag.ok{background:var(--ok-bg, #1d4a2c);color:var(--ok, #8fe0ab)}
+ .tag.no{background:var(--warn-bg-2, #3a2f12);color:var(--warn, #ffd88a)}
  /* 图和点击层。**必须按原始像素换算** —— 显示是缩放过的,
     直接把鼠标坐标存下来,整套标定就偏了。 */
  .stage{position:relative;display:inline-block;max-width:100%}
- .stage img{display:block;max-width:100%;height:auto;border-radius:8px;
+ .stage img{display:block;max-width:100%;height:auto;border-radius:var(--radius-m, 8px);
             cursor:crosshair}
  .stage svg{position:absolute;left:0;top:0;width:100%;height:100%;
             pointer-events:none}
- .btn{background:#2d6cdf;color:#fff;border:0;padding:8px 15px;border-radius:7px;
-      cursor:pointer;font-size:14px;min-height:40px}
+ .btn{background:var(--accent, #2d6cdf);color:var(--text-strong, #fff);border:0;padding:8px 15px;border-radius:7px;
+      cursor:pointer;font-size:var(--fs-m, 14px);min-height:40px}
  .btn:hover{background:#3d7cef}
- .btn.ghost{background:#2a2a2a;color:#ddd}
- .btn.ghost:hover{background:#3a3a3a}
+ .btn.ghost{background:var(--border, #2a2a2a);color:var(--text-2, #ddd)}
+ .btn.ghost:hover{background:var(--border-3, #3a3a3a)}
  .btn:disabled{opacity:.45;cursor:default}
  .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:11px}
  /* 自动提议的警告框。**做得比提议本身显眼是有意的** ——
     落点组抽查 6 个自动结果全错,其中两个置信满分。 */
- .warn{background:#2a2113;border:1px solid #5a4520;border-left:3px solid #d9a441;
-       color:#e8c98a;padding:11px 13px;border-radius:9px;font-size:13px;
+ .warn{background:var(--warn-bg, #2a2113);border:1px solid var(--warn-border, #5a4520);border-left:3px solid var(--warn-4, #d9a441);
+       color:var(--warn-2, #e8c98a);padding:11px 13px;border-radius:9px;font-size:var(--fs-s, 13px);
        line-height:1.7;margin-top:11px}
- .msg{margin-top:10px;font-size:14px;min-height:22px}
- .thin{color:#6a6a6a;font-size:12px;line-height:1.7}
- .steps{color:#bbb;font-size:13px;line-height:1.9}
- .steps b{color:#eee}
+ .msg{margin-top:10px;font-size:var(--fs-m, 14px);min-height:22px}
+ .thin{color:var(--muted-5, #6a6a6a);font-size:var(--fs-xs, 12px);line-height:1.7}
+ .steps{color:var(--text-3, #bbb);font-size:var(--fs-s, 13px);line-height:1.9}
+ .steps b{color:var(--text, #eee)}
  /* 窄屏放最后 —— 同样特异度下后面的规则才生效,插在中间等于没写。 */
  @media(max-width:820px){
    .cols{display:block}

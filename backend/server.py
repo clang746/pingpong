@@ -1416,6 +1416,18 @@ def topbar_js():
         return Response(f.read(), media_type="application/javascript")
 
 
+@app.get("/ui/tokens.css")
+def ui_tokens_css():
+    """全站设计变量(颜色/圆角/字号)。改这一个文件 = 改全站外观。
+
+    页面里写的是 `var(--text, #eee)` —— **带回退值**。所以这条路由挂了、
+    或者服务没重启,页面也只是"变量没生效",外观和原来一模一样,不会白屏。
+    改完跑 `python analysis/check_tokens.py` 核对。
+    """
+    with open(os.path.join(_W, "ui", "tokens.css"), encoding="utf-8") as f:
+        return Response(f.read(), media_type="text/css")
+
+
 @app.get("/skel.js")
 def skel_js():
     """骨架叠加的插值和绘制。标注台那套修过卡顿(rAF + 二分 + 插值),

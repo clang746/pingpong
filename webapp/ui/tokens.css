@@ -1,0 +1,75 @@
+/* 设计变量。**这一版的值全部等于各页面原来在用的值** —— 抽变量这一步
+ * 不改任何外观,只是把散在 7 个页面里的字面值集中到一处。
+ *
+ * 怎么来的:`python analysis/css_inventory.py` 盘点出每个值用在什么属性上,
+ * 按实际用法命名(`#eee` 全站 14 次都在 color,所以叫 --text;
+ * `#2a2a2a` 12 次里 9 次在 border,所以叫 --border)。
+ *
+ * 名字里带序号的(--surface-2 / --muted-3 ……)是**同一族里差几个色阶的近似值**。
+ * 它们几乎肯定该合并,但合并就是改外观,所以这轮原样保留,换装时一起定。
+ *
+ * 页面里写的是 `var(--text, #eee)` —— 带回退值。tokens.css 万一没加载上
+ * (路由没加、服务没重启),外观也和原来一模一样。
+ *
+ * 改这里的值 = 改全站外观。改完跑:python analysis/check_tokens.py
+ */
+:root{
+  --bg:            #141414;   /* 页面底色,7 页全都用它 */
+  --surface:       #1e1e1e;   /* 卡片/面板 */
+  --surface-2:     #2b2b2b;   /* 再抬一层(按钮、输入框) */
+  --surface-3:     #242424;   /* 和 --surface-2 差 7,换装时考虑合并 */
+  --surface-4:     #1c1c1c;   /* 和 --surface 差 2,换装时考虑合并 */
+  --surface-5:     #222;      /* 和 --surface-3 差 2,换装时考虑合并 */
+  --surface-6:     #333;      /* 更亮一层 */
+  --border:        #2a2a2a;   /* 默认边框,用得最多 */
+  --border-2:      #262626;   /* 和 --border 差 4,换装时考虑合并 */
+  --border-strong: #444;      /* 强调边框 */
+  --border-3:      #3a3a3a;   /* 和 --border-strong 差 10,换装时考虑合并 */
+  --text:          #eee;      /* 正文 */
+  --text-strong:   #fff;      /* 最亮 */
+  --text-2:        #ddd;      /* 次一级 */
+  --text-3:        #bbb;      /* 再次一级 */
+  --muted:         #888;      /* 弱化文字,全站用得最多的颜色 */
+  --muted-2:       #999;      /* 和 --muted 差 17 */
+  --muted-3:       #aaa;      /* 和 --muted-2 差 17 */
+  --muted-4:       #777;      /* 和 --muted 差 17 */
+  --muted-5:       #6a6a6a;   /* 更暗 */
+  --muted-6:       #7a7a7a;   /* 和 --muted-4 差 3,换装时考虑合并 */
+  --muted-7:       #7d7d7d;   /* 和 --muted-6 差 3,换装时考虑合并 */
+  --accent:        #2d6cdf;   /* 主按钮/选中态的底 */
+  --accent-text:   #8ab4f8;   /* 蓝色文字 */
+  --accent-text-2: #9ad;      /* 另一种蓝字 */
+  --accent-text-3: #7ab7ff;   /* 另一种蓝字 */
+  --accent-text-4: #9db4ea;   /* 另一种蓝字 */
+  --accent-2:      #5b8def;   /* 浅一点的主色 */
+  --accent-bg:     #23324a;   /* 蓝色块底 */
+  --ok:            #8fe0ab;   /* 成功文字 */
+  --ok-2:          #bfe6cd;   /* 浅一点的成功文字 */
+  --ok-3:          #3ba55d;   /* 成功强调 */
+  --ok-bg:         #1d4a2c;   /* 成功块底 */
+  --ok-bg-2:       #16301f;   /* 更暗的成功块底 */
+  --ok-border:     #2a6b41;   /* 成功边框 */
+  --warn:          #ffd88a;   /* 警告文字 */
+  --warn-2:        #e8c98a;   /* 和 --warn 差 23 */
+  --warn-3:        #ffd23f;   /* 高亮黄 */
+  --warn-4:        #d9a441;   /* 偏棕的黄 */
+  --warn-bg:       #2a2113;   /* 警告块底 */
+  --warn-bg-2:     #3a2f12;   /* 另一种警告块底 */
+  --warn-bg-3:     #4a3a12;   /* 另一种警告块底 */
+  --warn-border:   #5a4520;   /* 警告边框 */
+  --danger:        #f0c4c8;   /* 危险文字 */
+  --danger-2:      #ffb4b8;   /* 另一种危险文字 */
+  --danger-3:      #e5484d;   /* 危险强调 */
+  --danger-bg:     #33191b;   /* 危险块底 */
+  --danger-bg-2:   #4a1d1f;   /* 另一种危险块底 */
+  --danger-bg-3:   #3a1d20;   /* 和 --danger-bg-2 差 16 */
+  --danger-border: #7a3238;   /* 危险边框 */
+  --radius-s:      6px;       /* 小圆角 */
+  --radius-m:      8px;       /* 中圆角 */
+  --radius-l:      10px;      /* 大圆角 */
+  --radius-pill:   20px;      /* 胶囊 */
+  --fs-xs:         12px;      /* 最小,用得最多 */
+  --fs-s:          13px;      /* 小 */
+  --fs-m:          14px;      /* 中 */
+  --fs-l:          15px;      /* 正文 */
+}

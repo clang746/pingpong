@@ -2,15 +2,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>我的成长记录</title>
+<link rel="stylesheet" href="/ui/tokens.css">
 <style>
  body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
-      background:#141414;color:#eee}
+      background:var(--bg, #141414);color:var(--text, #eee)}
  .wrap{max-width:760px;margin:0 auto;padding:26px 18px 60px}
  h1{font-size:23px;margin:0 0 4px}
- .sub{color:#888;margin-bottom:20px;font-size:14px}
- .card{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:12px;
+ .sub{color:var(--muted, #888);margin-bottom:20px;font-size:var(--fs-m, 14px)}
+ .card{background:var(--surface-4, #1c1c1c);border:1px solid var(--border, #2a2a2a);border-radius:12px;
        padding:18px;margin-bottom:14px}
- h2{font-size:15px;margin:0 0 14px;color:#8ab4f8}
+ h2{font-size:var(--fs-l, 15px);margin:0 0 14px;color:var(--accent-text, #8ab4f8)}
 
  /* ---- 雷达图 ----
     **这是整页的主角。** 用户反馈"分析长得太零碎抽象人根本不想看" ——
@@ -28,70 +29,70 @@
     **名字必须 nowrap** —— "击球点固定"五个字在 4.5em 里会折成两行,
     整行变高、进度条被挤成 0 宽,手机上等于没有条。 */
  .ax{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;padding:5px 0;
-     border-bottom:1px solid #242424}
+     border-bottom:1px solid var(--surface-3, #242424)}
  .ax:last-child{border-bottom:0}
- .ax .nm{width:5.4em;color:#ddd;flex:0 0 auto;white-space:nowrap}
+ .ax .nm{width:5.4em;color:var(--text-2, #ddd);flex:0 0 auto;white-space:nowrap}
  /* 进度条封顶。技术卡比雷达图右边的轴列表宽得多,不封顶的话
     同一个 60 分,在雷达卡里是 180px 的条、在技术卡里是 588px,
     两边对不上 —— 六条用的是同一把尺子,长度也该是同一把。 */
  .ax .bar{flex:1 1 60px;min-width:60px;max-width:340px;height:6px;
-          background:#262626;border-radius:3px;overflow:hidden}
- .ax .bar i{display:block;height:100%;background:#5b8def;border-radius:3px}
+          background:var(--border-2, #262626);border-radius:3px;overflow:hidden}
+ .ax .bar i{display:block;height:100%;background:var(--accent-2, #5b8def);border-radius:3px}
  .ax .sc{width:2.6em;text-align:right;font-family:monospace;color:#9ab}
- .ax .hint{flex-basis:100%;color:#6a6a6a;font-size:12px;margin:1px 0 0 0}
+ .ax .hint{flex-basis:100%;color:var(--muted-5, #6a6a6a);font-size:var(--fs-xs, 12px);margin:1px 0 0 0}
 
  /* 一句话结论:比表格更容易被读到 */
  .lead{font-size:16px;line-height:1.75;color:#e8e8e8;margin:0 0 4px}
- .lead b{color:#8fe0ab}
+ .lead b{color:var(--ok, #8fe0ab)}
  .lead .down{color:#ffb0b0}
 
  /* 提醒:代码算出来的,不经过模型。比模型那段更显眼。 */
- .cav{background:#2a2113;border:1px solid #5a4520;border-left:3px solid #d9a441}
- .cav h2{color:#e8c98a}
- .cav ul{margin:0;padding-left:20px;color:#e8c98a;font-size:14px}
+ .cav{background:var(--warn-bg, #2a2113);border:1px solid var(--warn-border, #5a4520);border-left:3px solid var(--warn-4, #d9a441)}
+ .cav h2{color:var(--warn-2, #e8c98a)}
+ .cav ul{margin:0;padding-left:20px;color:var(--warn-2, #e8c98a);font-size:var(--fs-m, 14px)}
  .cav li{margin-bottom:4px}
  /* 模型解读:和数据区刻意不同,一个是生成的一个是测出来的 */
  .ai{background:#171a22;border:1px solid #2b3550;border-left:3px solid #5b7fd4}
- .ai h2{color:#9db4ea}
- .ai .who{color:#7d8fb5;font-size:12px;margin-bottom:9px}
- .ai .body{white-space:pre-wrap;color:#c9d4ea;font-size:14px}
+ .ai h2{color:var(--accent-text-4, #9db4ea)}
+ .ai .who{color:#7d8fb5;font-size:var(--fs-xs, 12px);margin-bottom:9px}
+ .ai .body{white-space:pre-wrap;color:#c9d4ea;font-size:var(--fs-m, 14px)}
 
  /* 明细表降级成折叠 —— 想看数字的人才展开 */
  details{margin-top:2px}
- summary{cursor:pointer;color:#8ab4f8;font-size:14px;padding:4px 0;
+ summary{cursor:pointer;color:var(--accent-text, #8ab4f8);font-size:var(--fs-m, 14px);padding:4px 0;
          min-height:40px;display:flex;align-items:center}
- table{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
- th,td{padding:7px 9px;text-align:left;border-bottom:1px solid #262626;
+ table{width:100%;border-collapse:collapse;font-size:var(--fs-s, 13px);margin-top:8px}
+ th,td{padding:7px 9px;text-align:left;border-bottom:1px solid var(--border-2, #262626);
        white-space:nowrap}
- th{color:#888;font-weight:normal;font-size:12px}
+ th{color:var(--muted, #888);font-weight:normal;font-size:var(--fs-xs, 12px)}
  td.v{font-family:monospace}
  tr.weak td{opacity:.5}
- .badge{display:inline-block;padding:1px 7px;border-radius:20px;font-size:11px;
-        background:#3a2f12;color:#ffd88a;margin-left:5px}
- .up{color:#5bd97a} .down{color:#ff8f8f} .flat{color:#777}
- .thin{color:#6a6a6a;font-size:12px}
+ .badge{display:inline-block;padding:1px 7px;border-radius:var(--radius-pill, 20px);font-size:11px;
+        background:var(--warn-bg-2, #3a2f12);color:var(--warn, #ffd88a);margin-left:5px}
+ .up{color:#5bd97a} .down{color:#ff8f8f} .flat{color:var(--muted-4, #777)}
+ .thin{color:var(--muted-5, #6a6a6a);font-size:var(--fs-xs, 12px)}
  .scroll{overflow-x:auto}
- .warn{background:#2a2113;border:1px solid #5a4520;color:#e8c98a;
-       padding:14px;border-radius:10px;font-size:14px}
+ .warn{background:var(--warn-bg, #2a2113);border:1px solid var(--warn-border, #5a4520);color:var(--warn-2, #e8c98a);
+       padding:14px;border-radius:var(--radius-l, 10px);font-size:var(--fs-m, 14px)}
  /* ---- 分技术卡片 ----
     每种技术一张,**卡片之间要能横着比**:同样的六条、同样的顺序、
     同样的刻度。用户想知道的是"我的正手和反手差在哪",
     六条排列不一致的话根本比不了。 */
- .tech{background:#1c1c1c;border:1px solid #2a2a2a;border-radius:12px;
+ .tech{background:var(--surface-4, #1c1c1c);border:1px solid var(--border, #2a2a2a);border-radius:12px;
        padding:15px 17px;margin-bottom:11px}
  .tech .hd{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;
            margin-bottom:11px}
- .tech .tn{font-size:17px;color:#eee;font-weight:600}
- .tech .cnt{color:#7d7d7d;font-size:12px}
+ .tech .tn{font-size:17px;color:var(--text, #eee);font-weight:600}
+ .tech .cnt{color:var(--muted-7, #7d7d7d);font-size:var(--fs-xs, 12px)}
  /* 来源徽章:人工标注和模型识别的可信度差着量级,**颜色必须不一样**,
     不能让用户以为两种卡片一样可靠。 */
- .src{display:inline-block;padding:1px 8px;border-radius:20px;font-size:11px}
- .src.human{background:#1d4a2c;color:#8fe0ab}
- .src.model{background:#3a2f12;color:#ffd88a}
- .src.mixed{background:#23324a;color:#9db4ea}
- .stab{margin-top:11px;padding-top:9px;border-top:1px solid #242424;
-       font-size:13px;color:#bbb}
- .tech .note{color:#7a7a7a;font-size:12px;margin-top:9px;line-height:1.65}
+ .src{display:inline-block;padding:1px 8px;border-radius:var(--radius-pill, 20px);font-size:11px}
+ .src.human{background:var(--ok-bg, #1d4a2c);color:var(--ok, #8fe0ab)}
+ .src.model{background:var(--warn-bg-2, #3a2f12);color:var(--warn, #ffd88a)}
+ .src.mixed{background:var(--accent-bg, #23324a);color:var(--accent-text-4, #9db4ea)}
+ .stab{margin-top:11px;padding-top:9px;border-top:1px solid var(--surface-3, #242424);
+       font-size:var(--fs-s, 13px);color:var(--text-3, #bbb)}
+ .tech .note{color:var(--muted-6, #7a7a7a);font-size:var(--fs-xs, 12px);margin-top:9px;line-height:1.65}
  /* ---- 我上传的视频 ----
     每一行整条可点(手机上要够大,min-height 定死不靠 padding 凑)。
     还没分析完的行不可点,但**状态和原因必须看得见** ——
@@ -100,21 +101,21 @@
     一开始是单行,375px 下"骨架可能跟错人"+日期+状态把标题挤成了"Ho…" ——
     偏偏是带警告、最需要用户认出来的那一行。 */
  .mv{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:9px 4px;
-     min-height:48px;border-bottom:1px solid #242424;text-decoration:none;color:#ddd}
+     min-height:48px;border-bottom:1px solid var(--surface-3, #242424);text-decoration:none;color:var(--text-2, #ddd)}
  .mv:last-child{border-bottom:0}
- a.mv:hover{background:#222}
+ a.mv:hover{background:var(--surface-5, #222)}
  .mv .nm{flex:1 1 100%;min-width:0;overflow:hidden;text-overflow:ellipsis;
          white-space:nowrap}
- .mv .when{color:#777;font-size:12px;white-space:nowrap}
- .mv .ms{flex:0 0 auto;padding:1px 9px;border-radius:20px;font-size:12px;
+ .mv .when{color:var(--muted-4, #777);font-size:var(--fs-xs, 12px);white-space:nowrap}
+ .mv .ms{flex:0 0 auto;padding:1px 9px;border-radius:var(--radius-pill, 20px);font-size:var(--fs-xs, 12px);
          white-space:nowrap}
- .ms.ok{background:#1d4a2c;color:#8fe0ab}
- .ms.wait{background:#23324a;color:#9db4ea}
- .ms.bad{background:#4a1d1f;color:#ffb4b8}
- .mv .tw{flex:0 0 auto;font-size:11px;padding:1px 7px;border-radius:10px;
-         background:#4a1d1f;color:#ffb4b8;white-space:nowrap}
- .mv .tw.soft{background:#3a2f12;color:#ffd88a}
- .mv .why{flex-basis:100%;color:#e0a0a4;font-size:12px}
+ .ms.ok{background:var(--ok-bg, #1d4a2c);color:var(--ok, #8fe0ab)}
+ .ms.wait{background:var(--accent-bg, #23324a);color:var(--accent-text-4, #9db4ea)}
+ .ms.bad{background:var(--danger-bg-2, #4a1d1f);color:var(--danger-2, #ffb4b8)}
+ .mv .tw{flex:0 0 auto;font-size:11px;padding:1px 7px;border-radius:var(--radius-l, 10px);
+         background:var(--danger-bg-2, #4a1d1f);color:var(--danger-2, #ffb4b8);white-space:nowrap}
+ .mv .tw.soft{background:var(--warn-bg-2, #3a2f12);color:var(--warn, #ffd88a)}
+ .mv .why{flex-basis:100%;color:#e0a0a4;font-size:var(--fs-xs, 12px)}
  .mvwrap{display:flex;flex-wrap:wrap}
  @media(max-width:620px){
    .wrap{padding:18px 12px 44px}
