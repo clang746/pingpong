@@ -253,7 +253,8 @@
       <div class="keys">
       <code>空格</code> 播放/暂停 &nbsp; <code>J</code>/<code>L</code> 退/进 0.5 秒 &nbsp;
       <code>,</code>/<code>.</code> 逐帧 &nbsp; <code>Y</code> 规范 <code>N</code> 不规范 &nbsp;
-      <code>回车</code> 记录当前这一拍 &nbsp; <code>1..9</code> 快选技术</div>
+      <code>回车</code> 记录当前这一拍 &nbsp; <code>1..9</code> 快选技术 &nbsp;
+      <code>【</code>/<code>】</code> 上/下一个视频</div>
       <div style="margin-top:6px;color:#666">
         看到要标的动作就暂停,在右边选完按回车。灰色刻度只是系统的猜测,不必跟着它走 ——
         它漏掉的、标错的,你都可以自己在任意时刻记录。</div>
@@ -387,6 +388,31 @@ async function loadVideos(){
   if (first) pick(first.name);
 }
 var VMODE = null;      // 'todo' / 'done' / null(收起)
+var LIST_TODO = [], LIST_DONE = [];   // 两栏当前的顺序(fillList 里更新)
+
+// 【 / 】切到上一个 / 下一个视频。
+// **在当前视频所在的那一栏里走**:正在标未标完的,就在未标注栏里前后切;
+// 回头核对已标完的,就在已标注栏里切 —— 不会从一栏跳到另一栏。
+// 到头了就停住并提示,不绕回开头(绕回去的话,标到最后一段的人
+// 会以为后面还有,又从第一段标起)。
+function navVideo(dir){
+  var cur = q('vid').value;
+  var inDone = LIST_DONE.some(function(v){ return v.name === cur; });
+  var arr = inDone ? LIST_DONE : LIST_TODO;
+  if (!arr.length){ toast('这一栏没有视频', false, false, true); return; }
+  var i = -1;
+  for (var k = 0; k < arr.length; k++){ if (arr[k].name === cur){ i = k; break; } }
+  // 当前这段不在任何一栏里(作废了,或被"只看有骨架"筛掉了):从第一段开始
+  var j = i < 0 ? 0 : i + dir;
+  if (j < 0){ toast('已经是这一栏的第一段了', true, true); return; }
+  if (j >= arr.length){ toast('已经是这一栏的最后一段了', true, true); return; }
+  var v = arr[j];
+  q('vid').value = v.name;
+  q('vid').dispatchEvent(new Event('change'));
+  if (VMODE) fillList();          // 列表开着的话,高亮跟着走
+  toast((inDone ? '已标注' : '未标注') + ' 第 ' + (j + 1) + ' / ' + arr.length +
+        ' 段:' + (v.title || v.orig || v.name), true, true);
+}
 
 function fillList(){
   var onlySkel = q('onlyskel').checked;
@@ -458,6 +484,9 @@ function fillList(){
   }
   var n = ALL.filter(function(v){ return v.skeleton; }).length;
   q('skelinfo').textContent = '共 ' + ALL.length + ' 段,有骨架 ' + n + ' 段';
+  // 记下两栏**排好序之后**的顺序,【 / 】切视频就按它走 ——
+  // 和左边列表看到的顺序一模一样(缺口优先、已开工的在前),不另排一套。
+  LIST_TODO = todo; LIST_DONE = done_;
   renderList(todo, done_);
 }
 
@@ -1317,7 +1346,19 @@ q('vid').onchange = function(e){
   showVideoTag();
 };
 document.addEventListener('keydown', function(e){
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' ||
+      e.target.tagName === 'TEXTAREA') return;
+  // 【 / 】切视频。**按物理键位认(e.code)**:中文输入法开着时,
+  // 同一个键 e.key 是「【」「】」,关着时是「[」「]」,有的输入法还会报 'Process' ——
+  // 只认字符的话,切一下输入法快捷键就失灵,而标注者多半开着中文输入法。
+  if (!e.ctrlKey && !e.altKey && !e.metaKey){
+    if (e.code === 'BracketLeft' || e.key === '[' || e.key === '【'){
+      e.preventDefault(); navVideo(-1); return;
+    }
+    if (e.code === 'BracketRight' || e.key === ']' || e.key === '】'){
+      e.preventDefault(); navVideo(1); return;
+    }
+  }
   var k = e.key.toLowerCase();
   if (k === ' '){ e.preventDefault(); if (V.paused) V.play(); else V.pause(); }
   else if (k === 'j') V.currentTime -= 0.5;
