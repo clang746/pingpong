@@ -241,8 +241,11 @@ def serving_check(port=8620):
                 return False, "HTTP %d" % r.status
             if "css" not in ct:
                 return False, "拿到了,但 Content-Type 是 %s,浏览器不会当样式表用" % ct
-            n = body.count("--")
-            return True, "已生效(%d 字节,约 %d 个变量)" % (len(body), n // 2)
+            # **数声明行,别数 `--` 出现几次。** 第一版用 `body.count("--") // 2`,
+            # 而注释里也有 `--`,结果 58 个变量报成"约 37 个" ——
+            # 一个没人会去核对的小数字,错了也不会被发现,但它就是错的。
+            n = sum(1 for ln in body.split("\n") if ln.strip().startswith("--"))
+            return True, "已生效(%d 字节,%d 个变量)" % (len(body), n)
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return False, ("**路由还没生效** —— server.py 里已经加了这条路由,"
