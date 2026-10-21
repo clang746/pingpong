@@ -9,8 +9,97 @@
 
   function tok(){ try { return localStorage.getItem('pp_token')||''; } catch(e){ return ''; } }
 
+  // ---- 纸张皮（宣纸米黄） ----
+  //
+  // 页面 <html> 上写了 data-skin="paper" 才走纸张这一支。**没写的页面走原来的代码，
+  // 插进页面的样式和顶栏 HTML 和以前逐字节一样**（下面 css.textContent 的后半截、
+  // bar.innerHTML 都是原样，纸张分支只在前面多一个判断）。
+  //
+  // 换皮的页面要把 <html data-skin="paper"> 写在这个脚本之前（紧跟 <!doctype html>）：
+  // 这里是边解析边执行的，写在后面就读不到，顶栏会是深色的。
+  //
+  // 纸张这一支的颜色全部从 tokens.css 的纸张皮变量取。回退值 = 纸张皮的定义值
+  // （python analysis/check_tokens.py 会逐个核对），所以 tokens.css 万一没加载上，
+  // 顶栏也还是纸张的样子，不会半深半浅。
+  //
+  // 和深色那一支的区别只有外观：
+  //   1. 站名前加球拍标志（红胶皮那面朝外，露一圈木色底板，旁边一个球）；
+  //      窄屏 ≤560px 不显示 —— 站名换成「首页」时宽度要和原来一样，
+  //      390px 宽管理员一行要放下 首页 上传 我的记录 标注 球台 + 管理台（红点） + 用户名。
+  //   2. 底边换成拍面的侧边：红胶皮 1px / 底板 2px / 黑胶皮 1px，所以下内边距多 4px。
+  //   3. 身份胶囊的规则限定在 #tb 里。深色那一支的 .r-uploader/.r-annotator/.r-admin
+  //      是不带 #tb 的全局规则，排在 <head> 最后，会盖掉账号页、管理台自己的同名胶囊；
+  //      纸张这一支不再盖，页面里的胶囊归页面自己的规则管。
+  //      胶囊的描边用 inset 阴影画，不占尺寸，顶栏高度不会因此变。
+  // 导航项、按身份补链接的顺序和时机、红点、注册按钮、窄屏规则、字体字号全部照旧。
+  var de = document.documentElement;
+  var PAPER = !!(de && de.dataset && de.dataset.skin === 'paper');
+
+  // 品牌标志。颜色由下面 #tb .brand .rk-* 的规则给（CSS 压得过 SVG 的属性）
+  var BRAND_SVG =
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+    '<circle class="rk-ball" cx="5" cy="5.4" r="2.3" stroke-width=".9"/>' +
+    '<g transform="rotate(45 12 12)">' +
+    '<ellipse class="rk-wood" cx="12" cy="8.6" rx="6.9" ry="7.4"/>' +
+    '<ellipse class="rk-red" cx="12" cy="8.6" rx="6.1" ry="6.6"/>' +
+    '<path class="rk-wood" d="M10.3 14.4h3.4l-.5 1.8h-2.4z"/>' +
+    '<path class="rk-wood" d="M10.8 15.9h2.4l.6 6.7q-1.8 .9-3.6 0z"/>' +
+    '<path class="rk-ply" d="M11.6 16.4v6.3M12.4 16.4v6.3" fill="none" stroke-width=".5"/>' +
+    '</g></svg>';
+
+  function paperCss(){
+    return '#tb{position:sticky;top:0;z-index:99;display:flex;align-items:center;' +
+     'overflow:hidden;' +
+     'justify-content:space-between;gap:14px;padding:10px 20px 14px;' +
+     'background-color:var(--surface, #f9f4e7);' +
+     'background-image:linear-gradient(var(--racket-red, #c8322b),var(--racket-red, #c8322b)),' +
+     'linear-gradient(var(--racket-wood, #c99a62),var(--racket-wood, #c99a62)),' +
+     'linear-gradient(var(--racket-black, #1c1c1e),var(--racket-black, #1c1c1e));' +
+     'background-size:100% 1px,100% 2px,100% 1px;background-repeat:no-repeat;' +
+     'background-position:0 calc(100% - 3px),0 calc(100% - 1px),0 100%;' +
+     'font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}' +
+     '#tb a{color:var(--text-3, #4f4535);text-decoration:none;margin-right:16px}' +
+     '@media (hover:hover){#tb a:hover{color:var(--accent-text-3, #244d88)}}' +
+     '#tb .brand{display:inline-flex;align-items:center;gap:6px;' +
+     'color:var(--text, #2a2419);font-weight:600;margin-right:22px}' +
+     '#tb .brand svg{width:20px;height:20px;flex:none}' +
+     '#tb .brand .rk-ball{fill:#fffdf6;stroke:var(--text-3, #4f4535)}' +
+     '#tb .brand .rk-wood{fill:var(--racket-wood, #c99a62)}' +
+     '#tb .brand .rk-red{fill:var(--racket-red, #c8322b)}' +
+     '#tb .brand .rk-ply{stroke:var(--racket-wood-2, #8c5f33)}' +
+     '#tb .left{display:flex;align-items:center;flex:0 0 auto;min-width:0}' +
+     '#tb .right{display:flex;align-items:center;gap:12px;margin-left:auto;' +
+     'flex:1 1 auto;justify-content:flex-end;min-width:0;overflow:hidden}' +
+     '#tb .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9em}' +
+     '#tb .right a{margin:0}' +
+     '#tb .btn{background:var(--accent, #2b5797);color:var(--on-accent, #ffffff);' +
+     'padding:6px 14px;border-radius:6px}' +
+     '@media (hover:hover){#tb .btn:hover{background:var(--accent-hover, #21467b);color:var(--on-accent, #ffffff)}}' +
+     '#tb .role{padding:2px 9px;border-radius:20px;font-size:12px}' +
+     '#tb .dot{display:inline-block;min-width:18px;height:18px;line-height:18px;' +
+     'text-align:center;background:var(--danger-3, #a5221c);color:var(--on-accent, #ffffff);' +
+     'border-radius:9px;font-size:11px;font-weight:700;padding:0 5px;margin-left:4px;' +
+     'vertical-align:1px}' +
+     '#tb .r-uploader{background:var(--hover, #eeebe2);color:var(--text-3, #4f4535);' +
+     'box-shadow:inset 0 0 0 1px var(--border-strong, #c8b994)}' +
+     '#tb .r-annotator{background:var(--ok-bg, #e2e8d9);color:var(--ok, #2a6637);' +
+     'box-shadow:inset 0 0 0 1px var(--ok-border, #93af91)}' +
+     '#tb .r-admin{background:var(--warn-bg-3, #e7e1d0);color:var(--warn, #6b5300);' +
+     'box-shadow:inset 0 0 0 1px var(--warn-border, #ab9c75)}' +
+     '#tb a,#tb .role{white-space:nowrap}' +
+     '#tb .brand{overflow:hidden;text-overflow:ellipsis}' +
+     '#tb .bshort{display:none}' +
+     '@media(max-width:560px){#tb{padding:8px 10px 12px;font-size:13px;gap:8px}' +
+     '#tb .bfull{display:none}#tb .bshort{display:inline}' +
+     '#tb .brand{margin-right:14px}#tb a{margin-right:12px}' +
+     '#tb .brand svg{display:none}' +
+     '#tb .role{display:none}' +
+     '#tb .btn{padding:5px 11px;min-height:40px;display:inline-flex;' +
+     'align-items:center}}';
+  }
+
   var css = document.createElement('style');
-  css.textContent =
+  css.textContent = PAPER ? paperCss() :
    '#tb{position:sticky;top:0;z-index:99;display:flex;align-items:center;' +
    'overflow:hidden;' +
    'justify-content:space-between;gap:14px;padding:10px 20px;background:#1a1a1a;' +
@@ -89,7 +178,7 @@
   // 反过来(先全显示、再删)的话,普通用户每次开页面都会看到链接闪一下又消失。
   bar.innerHTML =
     '<div class="left" id="tbl">' +
-    '<a class="brand" href="/">' +
+    '<a class="brand" href="/">' + (PAPER ? BRAND_SVG : '') +
     '<span class="bfull">乒乓动作分析</span><span class="bshort">首页</span></a>' +
     '<a href="/upload">上传</a><a href="/growth">我的记录</a>' +
     '</div><div class="right" id="tbr"></div>';
