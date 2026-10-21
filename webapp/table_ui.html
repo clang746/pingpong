@@ -1,66 +1,119 @@
 <!doctype html>
+<html lang="zh-CN" data-skin="paper">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>球台标定</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/ui/tokens.css">
 <style>
  body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
-      background:var(--bg, #141414);color:var(--text, #eee)}
+      background:var(--bg, #f2ead6);color:var(--text, #2a2419)}
  .wrap{max-width:1180px;margin:0 auto;padding:22px 16px 60px}
- h1{font-size:22px;margin:0 0 4px}
- .sub{color:var(--muted, #888);margin-bottom:16px;font-size:var(--fs-m, 14px)}
+ /* 标题照样稿：600、行高 1.5、字距 .01em（首页、上传页、账号页同一个样子） */
+ h1{font-size:22px;margin:0 0 4px;font-weight:600;line-height:1.5;letter-spacing:.01em}
+ /* 副标题和三页一样用次一级正文色（7.8:1），原来的弱化灰在纸上偏淡 */
+ .sub{color:var(--text-3, #4f4535);margin-bottom:16px;font-size:var(--fs-m, 14px)}
+ .sub b{color:var(--text, #2a2419)}
  .cols{display:flex;gap:18px;align-items:flex-start}
- .left{flex:0 0 300px;max-height:78vh;overflow:auto}
- .right{flex:1 1 auto;min-width:0}
- .card{background:var(--surface-4, #1c1c1c);border:1px solid var(--border, #2a2a2a);border-radius:12px;
+ /* 限定在 .cols 下：.left / .right 和 topbar.js 顶栏里的两块撞名，不限定的话 78vh、自身滚动也会落到顶栏上 */
+ .cols > .left{flex:0 0 300px;max-height:78vh;overflow:auto}
+ .cols > .right{flex:1 1 auto;min-width:0}
+ /* 卡片照纸张皮 .pp-card：面板底 + 1px 线分层，不用浮起来的阴影；圆角和首页、上传页、账号页的卡片一样 */
+ .card{background:var(--surface-4, #f9f4e7);border:1px solid var(--border, #e0d5bb);border-radius:var(--radius-l, 6px);
        padding:14px 16px;margin-bottom:12px}
- h2{font-size:var(--fs-l, 15px);margin:0 0 10px;color:var(--accent-text, #8ab4f8)}
- .ss{padding:9px 11px;border:1px solid var(--border, #2a2a2a);border-radius:var(--radius-m, 8px);
-     margin-bottom:7px;cursor:pointer;background:#1a1a1a}
- .ss:hover{border-color:#3a5a8a}
- .ss.on{border-color:var(--accent-2, #5b8def);background:#1b2436}
- .ss .k{font-size:var(--fs-s, 13px);color:var(--text-2, #ddd);word-break:break-all}
- .ss .m{font-size:var(--fs-xs, 12px);color:var(--muted-7, #7d7d7d);margin-top:3px}
- .tag{display:inline-block;padding:1px 7px;border-radius:var(--radius-pill, 20px);font-size:11px}
- .tag.ok{background:var(--ok-bg, #1d4a2c);color:var(--ok, #8fe0ab)}
- .tag.no{background:var(--warn-bg-2, #3a2f12);color:var(--warn, #ffd88a)}
+ h2{font-size:var(--fs-l, 15px);margin:0 0 10px;color:var(--accent-text, #244d88);font-weight:600}
+ /* 场次项：整块可点。控件底（比卡片亮一层）+ 介于分隔线和控件边框之间的线；悬停换蓝边。
+    选中：蓝色块底 + 2px 蓝框（1px 边 + 1px inset 阴影，不占尺寸），列表长，一眼要找得到选的是哪个 */
+ .ss{padding:9px 11px;border:1px solid var(--border-3, #d4c7a7);border-radius:var(--radius-m, 6px);
+     margin-bottom:7px;cursor:pointer;background:var(--surface-2, #fffcf3)}
+ /* 悬停只给有鼠标的设备：触屏上点过之后 :hover 会一直粘着（三页同一写法） */
+ @media (hover:hover){ .ss:hover{border-color:var(--accent-2, #4a72ad);background:var(--hover, #eeebe2)} }
+ .ss.on{border-color:var(--accent, #2b5797);background:var(--accent-bg, #e4e8e9);box-shadow:inset 0 0 0 1px var(--accent, #2b5797)}
+ .ss .k{font-size:var(--fs-s, 13px);color:var(--text-2, #3b3226);word-break:break-all}
+ .ss .m{font-size:var(--fs-xs, 12px);color:var(--muted-7, #6b5e4a);margin-top:3px}
+ /* 状态胶囊照纸张皮 .pp-pill：已标定绿、未标定橄榄金（纸上亮黄看不见），描边用 inset 阴影画，不占尺寸。
+    字号 11 → 12px 和上传页的胶囊一样，行高收到 1.6，胶囊高度和原来差不到 1px */
+ .tag{display:inline-block;padding:1px 7px;border-radius:var(--radius-pill, 20px);font-size:var(--fs-xs, 12px);line-height:1.6}
+ .tag.ok{background:var(--ok-bg, #e2e8d9);color:var(--ok, #2a6637);box-shadow:inset 0 0 0 1px var(--ok-border, #93af91)}
+ .tag.no{background:var(--warn-bg-2, #e3dcc9);color:var(--warn, #6b5300);box-shadow:inset 0 0 0 1px var(--warn-border, #ab9c75)}
  /* 图和点击层。**必须按原始像素换算** —— 显示是缩放过的,
     直接把鼠标坐标存下来,整套标定就偏了。 */
  .stage{position:relative;display:inline-block;max-width:100%}
- .stage img{display:block;max-width:100%;height:auto;border-radius:var(--radius-m, 8px);
+ .stage img{display:block;max-width:100%;height:auto;border-radius:var(--radius-m, 6px);
             cursor:crosshair}
  .stage svg{position:absolute;left:0;top:0;width:100%;height:100%;
             pointer-events:none}
- .btn{background:var(--accent, #2d6cdf);color:var(--text-strong, #fff);border:0;padding:8px 15px;border-radius:7px;
-      cursor:pointer;font-size:var(--fs-m, 14px);min-height:40px}
- .btn:hover{background:#3d7cef}
- .btn.ghost{background:var(--border, #2a2a2a);color:var(--text-2, #ddd)}
- .btn.ghost:hover{background:var(--border-3, #3a3a3a)}
- .btn:disabled{opacity:.45;cursor:default}
+ /* 主按钮蓝底白字。原来字色用 --text-strong（深色皮里是最亮的白），纸上它是最深的墨，压在蓝底上看不清，改用 --on-accent。
+    次按钮（.ghost）原来借边框色当底，纸上边框色很淡，按钮几乎没有轮廓 —— 改成控件底 + 控件边框 + 墨色字（同 .pp-btn-secondary）。
+    加了 1px 边，内边距各减 1px 抵掉，按钮大小和原版一样；字重 500 和三页一样。
+    限定在 .wrap 下：顶栏未登录时的「注册」也叫 .btn，原来这条的 min-height:40px 会落到它身上，
+    把顶栏撑高到 75px（别的页 45px）；限定之后顶栏和首页、上传页、账号页一样高 */
+ .wrap .btn{background:var(--accent, #2b5797);color:var(--on-accent, #ffffff);border:1px solid var(--accent, #2b5797);padding:7px 14px;
+      border-radius:var(--radius-s, 4px);cursor:pointer;font-size:var(--fs-m, 14px);font-weight:500;min-height:40px;
+      transition:background-color .16s,border-color .16s}
+ .wrap .btn.ghost{background:var(--surface-2, #fffcf3);border-color:var(--border-strong, #c8b994);color:var(--text, #2a2419)}
+ /* 悬停只给有鼠标的设备：手机上点过之后 :hover 会一直粘着，看着像按钮卡在按下状态。浅底上悬停往深里走 */
+ @media (hover:hover){
+  .wrap .btn:hover{background:var(--accent-hover, #21467b);border-color:var(--accent-hover, #21467b)}
+  .wrap .btn.ghost:hover{background:var(--hover, #eeebe2);border-color:var(--border-strong, #c8b994)}
+ }
+ /* 禁用（没点满四个角的「保存这四个角」）：原来是蓝按钮半透明，纸上半透明的蓝发糊；照上传页改成禁用底 + 弱化字。
+    写在悬停后面：同样特异度，后写的赢，鼠标移上去也不会变回蓝色 */
+ .wrap .btn:disabled{background:var(--surface-6, #e7e4da);border-color:var(--border-3, #d4c7a7);color:var(--muted, #675a46);cursor:default}
+ @media (prefers-reduced-motion:reduce){ .wrap .btn{transition:none} }
  .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:11px}
  /* 自动提议的警告框。**做得比提议本身显眼是有意的** ——
-    落点组抽查 6 个自动结果全错,其中两个置信满分。 */
- .warn{background:var(--warn-bg, #2a2113);border:1px solid var(--warn-border, #5a4520);border-left:3px solid var(--warn-4, #d9a441);
-       color:var(--warn-2, #e8c98a);padding:11px 13px;border-radius:9px;font-size:var(--fs-s, 13px);
+    落点组抽查 6 个自动结果全错,其中两个置信满分。
+    纸上照 .pp-note.is-warn：提醒底 + 一整圈 2px 橄榄金粗边，字一律墨色，加粗的用最深的墨。
+    原来的左侧 3px 色条换成整圈粗边（样稿禁用清单里有「左侧强调色竖条」），四边都重，比原来更显眼。
+    写 2px 不写 1.5px：Edge 把边框宽度向下取整，1.5px 画出来就是 1px。粗边多出的 1px 从内边距里扣（11/13 → 10/12） */
+ .warn{background:var(--warn-bg, #e7e1d0);border:2px solid var(--warn, #6b5300);
+       color:var(--text, #2a2419);padding:10px 12px;border-radius:var(--radius-m, 6px);font-size:var(--fs-s, 13px);
        line-height:1.7;margin-top:11px}
+ .warn b{color:var(--text-strong, #17120b)}
  .msg{margin-top:10px;font-size:var(--fs-m, 14px);min-height:22px}
- .thin{color:var(--muted-5, #6a6a6a);font-size:var(--fs-xs, 12px);line-height:1.7}
- .steps{color:var(--text-3, #bbb);font-size:var(--fs-s, 13px);line-height:1.9}
- .steps b{color:var(--text, #eee)}
+ .thin{color:var(--muted-5, #6f624e);font-size:var(--fs-xs, 12px);line-height:1.7}
+ /* 「N / 4」计数用数字字体，数位不跳 */
+ #cnt{font-family:var(--font-num, "Segoe UI Variable Text","Segoe UI","SF Pro Text",Roboto,"Microsoft YaHei UI",sans-serif);
+      font-variant-numeric:tabular-nums}
+ .steps{color:var(--text-3, #4f4535);font-size:var(--fs-s, 13px);line-height:1.9}
+ .steps b{color:var(--text, #2a2419)}
+ /* 读取中 / 合成背景帧 / 自动检测中：黑胶皮那一面的拍子来回挥（.pp-swing，减少动态效果时停住；同首页、账号页）。
+    颜色用类给，SVG 属性里的 var() 不可靠 */
+ .load{display:inline-flex;align-items:center;gap:8px}
+ .load .rk-wood{fill:var(--racket-wood, #c99a62)}
+ .load .rk-black{fill:var(--racket-black, #1c1c1e)}
+ .load .rk-ply{fill:none;stroke:var(--racket-wood-2, #8c5f33)}
+ /* 落点俯视图画的是一张真实颜色的球台（深蓝台面、白边、白网、黄落点），颜色一个不改。
+    四周 0.12 米留白是透明的，原来透出深色卡片；纸上白边贴着米黄几乎看不见，
+    所以给整张图垫一块放映框的暖黑（同标注台、我的视频的视频框） */
+ #landsvg{background:var(--well, #1f1b16);border-radius:var(--radius-m, 6px)}
+ /* 覆盖率说明是必须读到的实测口径（「这是抽样不是全量」），12px 小字再用最弱的灰就太淡；
+    照首页表下脚注用次一级正文色，加粗的用正文墨色 */
+ #landbox .thin{color:var(--text-3, #4f4535)}
+ #landbox .thin b{color:var(--text, #2a2419)}
  /* 窄屏放最后 —— 同样特异度下后面的规则才生效,插在中间等于没写。 */
  @media(max-width:820px){
    .cols{display:block}
-   .left{max-height:none;margin-bottom:14px}
+   .cols > .left{max-height:none;margin-bottom:14px}
+ }
+ @media(max-width:560px){
+   /* 手机页边距和三页统一：左右 16px，上 24px —— 在各页之间切换，标题的位置不跳 */
+   .wrap{padding:24px 16px 48px}
+   /* 卡片左右内边距 15px（加 1px 边 = 16px，和页边距一样）：卡片里的字和三页一样离屏幕边 32px */
+   .card{padding:14px 15px}
+   /* 「去登录」是 12px 小字链接：上下各加 11px 内边距凑够点击区。行内元素的上下内边距不占版面（同首页） */
+   #list a{padding:11px 0}
  }
 </style>
 <script src="/topbar.js"></script>
 <div class="wrap">
   <h1>球台标定</h1>
   <div class="sub">落点要先知道球台在画面里的哪四个角。
-    <b>标一次管一整个场次</b>(同一场次 = 同一机位)。</div>
+    <b>标一次管一整个场次</b>（同一场次 = 同一机位）。</div>
   <div class="cols">
     <div class="left"><div class="card"><h2>选一个场次</h2>
-      <div id="list">读取中…</div></div></div>
+      <div id="list"><span class="load"><svg class="pp-swing" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g><g transform="rotate(45 12 12)"><ellipse class="rk-wood" cx="12" cy="8.6" rx="6.9" ry="7.4"/><ellipse class="rk-black" cx="12" cy="8.6" rx="6.1" ry="6.6"/><path class="rk-wood" d="M10.3 14.4h3.4l-.5 1.8h-2.4z"/><path class="rk-wood" d="M10.8 15.9h2.4l.6 6.7q-1.8 .9-3.6 0z"/><path class="rk-ply" d="M11.6 16.4v6.3M12.4 16.4v6.3" stroke-width=".5"/></g></g></svg>读取中…</span></div></div></div>
     <div class="right"><div class="card" id="panel">
       <div class="thin">从左边选一个场次开始。</div></div></div>
   </div>
@@ -75,12 +128,17 @@ function api(u,o){ o=o||{}; o.headers=Object.assign({'X-Token':tok()},o.headers|
   return fetch(u,o); }
 
 var SS = [], CUR = null, PTS = [], PROPOSAL = null;
+// 等待时的挥拍图标（和上面「读取中…」那个同一份，同首页、账号页）。只是一段 SVG 字符串，拼在提示文字前面
+var SWING = '<svg class="pp-swing" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g><g transform="rotate(45 12 12)">' +
+  '<ellipse class="rk-wood" cx="12" cy="8.6" rx="6.9" ry="7.4"/><ellipse class="rk-black" cx="12" cy="8.6" rx="6.1" ry="6.6"/>' +
+  '<path class="rk-wood" d="M10.3 14.4h3.4l-.5 1.8h-2.4z"/><path class="rk-wood" d="M10.8 15.9h2.4l.6 6.7q-1.8 .9-3.6 0z"/>' +
+  '<path class="rk-ply" d="M11.6 16.4v6.3M12.4 16.4v6.3" stroke-width=".5"/></g></g></svg>';
 
 async function load(){
   var r = await api('/api/table/sessions');
   if (r.status === 403 || r.status === 401){
     q('list').innerHTML = '<div class="thin">要工作人员权限。' +
-      '<a href="/account" style="color:#8ab4f8">去登录</a></div>';
+      '<a href="/account" style="color:var(--accent-text-3, #244d88)">去登录</a></div>';
     return;
   }
   var d = await r.json();
@@ -109,13 +167,13 @@ function pick(i){
   });
   var c = CUR.calib;
   var h = '<h2>' + esc(CUR.session_key) + '</h2>';
-  h += '<div class="steps"><b>怎么标:</b>沿着球台边,依次点它的四个角' +
-       '(顺时针逆时针都行)。点错了按「撤一个」。<br>' +
+  h += '<div class="steps"><b>怎么标：</b>沿着球台边，依次点它的四个角' +
+       '（顺时针逆时针都行）。点错了按「撤一个」。<br>' +
        '哪条边是长边不用你判断 —— 程序按中线自己认。</div>';
   if (c)
-    h += '<div class="warn">这个场次已经标过了(' +
-         esc(c.src === 'human' ? '人工确认' : '自动') + ',' +
-         esc(c.at || '') + ')。重新点四个角会覆盖它。</div>';
+    h += '<div class="warn">这个场次已经标过了（' +
+         esc(c.src === 'human' ? '人工确认' : '自动') + '，' +
+         esc(c.at || '') + '）。重新点四个角会覆盖它。</div>';
   h += '<div class="stage" id="stage" style="margin-top:12px">' +
        '<img id="bg" alt="背景帧">' +
        '<svg id="ov" viewBox="0 0 100 100" preserveAspectRatio="none"></svg></div>';
@@ -133,10 +191,10 @@ function pick(i){
 
   var img = q('bg');
   // 背景帧要读 25 帧合成,第一次会等一两秒 —— 先说一声,免得以为卡了
-  q('msg').innerHTML = '<span class="thin">正在合成背景帧(把人抹掉)…</span>';
+  q('msg').innerHTML = '<span class="thin load">' + SWING + '正在合成背景帧（把人抹掉）…</span>';
   img.onload = function(){ q('msg').innerHTML = ''; draw(); };
   img.onerror = function(){
-    q('msg').innerHTML = '<span style="color:#f0a8ae">背景帧读不出来 —— ' +
+    q('msg').innerHTML = '<span style="color:var(--danger, #a5221c)">背景帧读不出来 —— ' +
       '这个场次的视频文件可能不在了</span>';
   };
   // ?t= 是令牌:<img> 发不出自定义头,和 /video 一个口径。
@@ -258,7 +316,7 @@ async function loadLandings(){
   var pts = d.landings || [];
   var h = '<h2 style="margin-top:18px">落点</h2>';
   if (!pts.length){
-    h += '<div class="thin">还没算,或者这个场次没解出落点。' +
+    h += '<div class="thin">还没算，或者这个场次没解出落点。' +
          '点上面的「算落点」试试。</div>';
     q('landbox').innerHTML = h;
     return;
@@ -276,12 +334,12 @@ async function loadLandings(){
   var cov = d.n_strokes ? Math.round(100 * pts.length / d.n_strokes) : null;
   h += '<div class="thin" style="margin-top:8px">' +
        '这个场次解出 <b>' + pts.length + '</b> 个落点' +
-       (cov !== null ? ',而系统检出 ' + d.n_strokes + ' 次挥拍 —— 覆盖约 ' +
-        cov + '%' : '') + '。落点按<b>真实先后</b>放出来,' +
-       '连着砸的是同一个回合,停顿是回合之间。<br>' +
-       '<b>这是抽样不是全量</b>:球被遮挡、飞得太快或离镜头太远时跟不住,' +
-       '而且常常只有近端那一次落台被检出来。所以可以看"落在哪一带",' +
-       '不能据此算"我有多少球落在某个区"。</div>';
+       (cov !== null ? '，而系统检出 ' + d.n_strokes + ' 次挥拍 —— 覆盖约 ' +
+        cov + '%' : '') + '。落点按<b>真实先后</b>放出来，' +
+       '连着砸的是同一个回合，停顿是回合之间。<br>' +
+       '<b>这是抽样不是全量</b>：球被遮挡、飞得太快或离镜头太远时跟不住，' +
+       '而且常常只有近端那一次落台被检出来。所以可以看“落在哪一带”，' +
+       '不能据此算“我有多少球落在某个区”。</div>';
   q('landbox').innerHTML = h;
   q('replay').onclick = function(){ playLandings(pts); };
   playLandings(pts);
@@ -294,11 +352,11 @@ async function compute(){
     body: JSON.stringify({session_key: CUR.session_key})});
   var d = await r.json().catch(function(){ return {}; });
   if (!r.ok || d.error){
-    q('msg').innerHTML = '<span style="color:#f0a8ae">' +
+    q('msg').innerHTML = '<span style="color:var(--danger, #a5221c)">' +
       esc(d.error || ('HTTP ' + r.status)) + '</span>';
     return;
   }
-  q('msg').innerHTML = '<span style="color:#8fe0ab">✓ ' +
+  q('msg').innerHTML = '<span style="color:var(--ok, #2a6637)">✓ ' +
     esc(d.message || '已开算') + '</span>';
 }
 
@@ -317,11 +375,14 @@ function draw(){
     g += '<polygon points="' + PTS.map(function(p){ return p[0]+','+p[1]; })
          .join(' ') + '" fill="rgba(91,141,239,.18)" stroke="#5b8def" ' +
          'stroke-width="' + s + '"/>';
+  // 序号 1~4 的浅蓝字压在照片亮处（白墙、灯光）原来就看不清：垫一圈深蓝描边（paint-order 让描边画在字底下），
+  // 亮处暗处都认得出。点、线、虚线都画在照片上，和纸张底色无关，颜色照旧
   PTS.forEach(function(p, i){
     g += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (s*3.2) +
          '" fill="#5b8def"/>' +
          '<text x="' + (p[0] + s*5) + '" y="' + (p[1] + s*2) +
-         '" fill="#cfe0ff" font-size="' + (s*7) + '">' + (i+1) + '</text>';
+         '" fill="#cfe0ff" stroke="#10203d" stroke-width="' + (s*1.4) +
+         '" stroke-linejoin="round" paint-order="stroke" font-size="' + (s*7) + '">' + (i+1) + '</text>';
   });
   ov.innerHTML = g;
   q('cnt').textContent = PTS.length + ' / 4';
@@ -329,7 +390,7 @@ function draw(){
 }
 
 async function propose(){
-  q('msg').innerHTML = '<span class="thin">自动检测中…</span>';
+  q('msg').innerHTML = '<span class="thin load">' + SWING + '自动检测中…</span>';
   var r = await api('/api/table/propose/' + CUR.ref_video_id);
   var d = await r.json().catch(function(){ return {}; });
   if (!d.corners){
@@ -339,10 +400,10 @@ async function propose(){
   }
   PROPOSAL = d.corners; draw();
   // **警告要比提议本身显眼。** 自动报"找到"的里面,抽 6 个核对 6 个全错。
-  q('msg').innerHTML = '<div class="warn">黄色虚线是<b>自动检测的提议,不是结果</b>。' +
-    '扫过 100 个视频,从自动报「找到」的里面抽 6 个逐帧核对,<b>6 个全是错的</b>,' +
-    '其中两个的置信分数还是满分 —— 所以分数不能拿来判对错,只能看图。<br>' +
-    '对得上就照着点四个角;对不上就无视它,自己点。</div>';
+  q('msg').innerHTML = '<div class="warn">黄色虚线是<b>自动检测的提议，不是结果</b>。' +
+    '扫过 100 个视频，从自动报「找到」的里面抽 6 个逐帧核对，<b>6 个全是错的</b>，' +
+    '其中两个的置信分数还是满分 —— 所以分数不能拿来判对错，只能看图。<br>' +
+    '对得上就照着点四个角；对不上就无视它，自己点。</div>';
 }
 
 async function save(){
@@ -354,21 +415,21 @@ async function save(){
                           video_id: CUR.ref_video_id, corners: PTS})});
   var d = await r.json().catch(function(){ return {}; });
   if (!r.ok || d.error){
-    q('msg').innerHTML = '<span style="color:#f0a8ae">保存失败:' +
+    q('msg').innerHTML = '<span style="color:var(--danger, #a5221c)">保存失败：' +
       esc(d.error || ('HTTP ' + r.status)) + '</span>';
     q('save').disabled = false;
     return;
   }
-  var t = '<span style="color:#8fe0ab">✓ 已保存。长边方向:' +
+  var t = '<span style="color:var(--ok, #2a6637)">✓ 已保存。长边方向：' +
           (d.flip ? '短边在上' : '长边在上') +
-          '(中线得分 ' + d.center_score + ')</span>';
+          '（中线得分 ' + d.center_score + '）</span>';
   if (d.warn) t += '<div class="warn">' + esc(d.warn) + '</div>';
   q('msg').innerHTML = t;
   await load();
 }
 
 async function del(){
-  if (!confirm('删掉这个场次的标定?这个场次的落点会跟着失效。')) return;
+  if (!confirm('删掉这个场次的标定？这个场次的落点会跟着失效。')) return;
   await api('/api/table/calib_clear', {method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({session_key: CUR.session_key})});

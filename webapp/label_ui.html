@@ -1,12 +1,28 @@
 <!doctype html>
+<html lang="zh-CN" data-skin="paper">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>乒乓逐拍标注</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/tokens.css">
 <style>
- body{margin:0;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;background:#141414;color:#eee}
- header{padding:10px 16px;background:#1e1e1e;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
- select,button,input{font:inherit;background:#2b2b2b;color:#eee;border:1px solid #444;border-radius:5px;padding:5px 9px}
- button{cursor:pointer} button:hover{background:#3a3a3a}
+ /* 纸张皮（宣纸米黄）。只换颜色：布局、尺寸、id、类名、文案、快捷键都和原版一样。
+    颜色全部取 tokens.css 的纸张皮变量，回退值是纸张值 —— 样式表万一没加载上，页面还是纸张的样子。
+    视频、「显示骨架叠加」、时间轴放进同一块深色放映框（.vwell），里面按深底调过的颜色原样不动。
+    首页、账号页、上传页是样板：卡片 = 面板底 + 1px 线，按钮 / 输入框 = 控件底 + 控件边框，
+    提示条的字是墨色、颜色只放在底和边上，悬停只给有鼠标的设备 */
+ body{margin:0;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;background:var(--bg, #f2ead6);color:var(--text, #2a2419)}
+ /* 工具条：面板底 + 下边一条线，和下面的纸面分开（顶栏下沿已经有拍面侧边） */
+ header{padding:10px 16px;background:var(--surface, #f9f4e7);border-bottom:1px solid var(--border, #e0d5bb);display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+ select,button,input{font:inherit;background:var(--surface-2, #fffcf3);color:var(--text, #2a2419);border:1px solid var(--border-strong, #c8b994);border-radius:var(--radius-s, 4px);padding:5px 9px}
+ /* 下拉框、备注框聚焦：边框换蓝、外加 1px 蓝圈（同上传页、账号页）。焦点框写透明而不是 none：
+    Windows 高对比度模式会去掉阴影、把框线换成系统色，写 none 的话那时就一点标记都没有了 */
+ select:focus,input:not([type=checkbox]):focus{outline:2px solid transparent;border-color:var(--accent, #2b5797);box-shadow:0 0 0 1px var(--accent, #2b5797)}
+ input::placeholder{color:var(--muted-5, #6f624e)}
+ button{cursor:pointer}
+ /* 悬停：浅底上往深里走（深底那套「变亮」在纸上会把字吃掉）。只给有鼠标的设备：
+    触屏上点过之后 :hover 会一直粘着，看着像按钮卡在按下状态（三页同一写法，下面的悬停都这样包） */
+ @media (hover:hover){ button:hover{background:var(--hover, #eeebe2)} }
  .main{display:flex;gap:14px;padding:14px;align-items:flex-start}
  .left{flex:1;min-width:0} .right{width:330px;flex-shrink:0}
  /* 手机:左右分栏改成上下堆叠。
@@ -14,19 +30,25 @@
     实测"请先登录"提示被挤成一个字一行的竖排,面板互相重叠。
     这个页面之前没有 viewport meta,手机按 980px 渲染再整体缩小,
     问题被"全都很小"掩盖了;补上 meta 后才暴露出来。 */
- video{width:100%;background:#000;border-radius:6px}
- .tl{position:relative;height:40px;background:#222;border-radius:5px;margin-top:8px;cursor:pointer;overflow:hidden}
+ video{width:100%;background:#000;border-radius:var(--radius-s, 4px)}
+ /* 放映框：视频、「显示骨架叠加」、时间轴三样放进同一块深色底（样稿就是这样），顺序和原版一样。
+    原版整页是深色，换成纸色后视频四周会变成亮纸 —— 组员一坐几小时盯着视频，四周发亮会刺眼。
+    里面的颜色（视频黑底、骨架绿线红点、时间轴的灰 / 绿 / 红 / 黄、批量绿框）都是按深底调的，
+    **一个都不改**，所以时间轴说明、「拖动绿框两端」「灰色刻度」这些文字也不用改。
+    别给 video 设 aspect-ratio / object-fit：骨架 canvas 靠 video 高度跟着视频比例才对得齐 */
+ .vwell{background:var(--well, #1f1b16);color:var(--well-text, #ebe4d4);border-radius:var(--radius-m, 6px);padding:8px 8px 10px}
+ .tl{position:relative;height:40px;background:var(--well-2, #2a2620);border-radius:var(--radius-s, 4px);margin-top:8px;cursor:pointer;overflow:hidden}
  .tl i{position:absolute;top:8px;bottom:8px;width:2px;background:#5a5a5a;cursor:pointer;transition:width .08s,background .08s}
  /* 和绿柱一样:视觉细,热区宽,不然点不中 */
  .tl i::before{content:'';position:absolute;left:-5px;right:-5px;top:-8px;bottom:-8px}
- .tl i:hover{width:5px;background:#aaa;z-index:1}
+ @media (hover:hover){ .tl i:hover{width:5px;background:#aaa;z-index:1} }
  /* 默认细(2px),和系统提示刻度区分靠颜色不靠粗细。
     只有鼠标移上去/选中才变粗 —— 平时一片粗条会糊成一团。 */
  .tl b{position:absolute;top:0;bottom:0;width:2px;background:#3ba55d;
       border-radius:1px;cursor:pointer;transition:width .08s,box-shadow .08s}
  /* 视觉上细,但热区左右各撑 5px,不然 2px 宽的东西根本点不中 */
  .tl b::before{content:'';position:absolute;left:-5px;right:-5px;top:0;bottom:0}
- .tl b:hover{width:6px;box-shadow:0 0 0 1px #fff6;z-index:2}
+ @media (hover:hover){ .tl b:hover{width:6px;box-shadow:0 0 0 1px #fff6;z-index:2} }
  .tl b.on{width:6px;box-shadow:0 0 0 2px #fff9;z-index:3}
  .tl b.bad{background:#e04f4f}
  .tl u{position:absolute;top:0;bottom:0;width:2px;background:#ffd23f;pointer-events:none}
@@ -39,57 +61,87 @@
       background:#3ba55d;opacity:.85}
  .tl s em.l{left:-8px;border-radius:3px 0 0 3px}
  .tl s em.r{right:-8px;border-radius:0 3px 3px 0}
- .tl s em:hover{opacity:1;box-shadow:0 0 0 2px #fff6}
- #batchbar{display:none;background:#1e2b22;border:1px solid #2f4a38;
-      border-radius:6px;padding:10px 12px;margin-top:8px;font-size:13px}
- #batchbar b{color:#8fe0ab}
- #trash{display:none;background:#1e1e1e;border:1px solid #2c2c2c;border-radius:6px;
+ @media (hover:hover){ .tl s em:hover{opacity:1;box-shadow:0 0 0 2px #fff6} }
+ /* 批量框：成功色的提示条（淡绿底 + 绿边，字是墨色），粗体照原版是绿字 */
+ #batchbar{display:none;background:var(--ok-bg-2, #ebeee1);border:1px solid var(--ok-border, #93af91);
+      border-radius:var(--radius-s, 4px);padding:10px 12px;margin-top:8px;font-size:13px}
+ #batchbar b{color:var(--ok, #2a6637)}
+ /* 「✓ 确认，整段标注」：原来是行内写的深绿底，纸上改成实心绿底白字 */
+ #btn-batch-ok{background:var(--ok, #2a6637);border-color:var(--ok, #2a6637);color:var(--on-accent, #ffffff)}
+ #trash{display:none;background:var(--surface, #f9f4e7);border:1px solid var(--border, #e0d5bb);border-radius:var(--radius-m, 6px);
         padding:10px 12px;margin-top:8px;font-size:13px;max-height:200px;overflow-y:auto}
  #trash .it{display:flex;justify-content:space-between;align-items:center;gap:12px;
-        padding:5px 0;border-bottom:1px solid #2a2a2a}
+        padding:5px 0;border-bottom:1px solid var(--border-2, #eae1cc)}
  #trash .it:last-child{border-bottom:0}
- #trash button{background:#2d6cdf;border:0;color:#fff;border-radius:4px;
+ #trash button{background:var(--accent, #2b5797);border:0;color:var(--on-accent, #ffffff);border-radius:var(--radius-s, 4px);
         padding:3px 10px;cursor:pointer;font-size:12px}
- #nodeinfo{background:#1e1e1e;border:1px solid #2c2c2c;border-radius:6px;padding:10px 12px;margin-top:8px;font-size:13px;display:none}
- #nodeinfo .k{color:#888;font-size:12px;margin-right:4px}
- #nodeinfo .v{color:#ddd;margin-right:14px}
+ #trash button:disabled{opacity:.6;cursor:default}
+ @media (hover:hover){ #trash button:hover{background:var(--accent-hover, #21467b)} }
+ #nodeinfo{background:var(--surface, #f9f4e7);border:1px solid var(--border, #e0d5bb);border-radius:var(--radius-m, 6px);padding:10px 12px;margin-top:8px;font-size:13px;display:none}
+ #nodeinfo .k{color:var(--muted, #675a46);font-size:12px;margin-right:4px}
+ #nodeinfo .v{color:var(--text, #2a2419);margin-right:14px}
  .vbtn{display:flex;gap:8px;margin-top:10px}
  .vbtn button{flex:1;padding:9px;font-size:14px}
- .vbtn .done{background:#1d4a2c;border-color:#2a6b41;color:#bfe6cd}
- .vbtn .void{background:#3a2a12;border-color:#7a5a20;color:#ffd9a0}
- .vtag{display:inline-block;padding:2px 9px;border-radius:20px;font-size:12px;margin-left:6px}
- .vtag.done{background:#1d4a2c;color:#8fe0ab}
- .vtag.void{background:#3a2a12;color:#ffd9a0}
+ /* 「标完了」绿、「作废」橄榄金（纸上亮橙看不见，提醒色和「不确定」同一个），都是淡底 + 同色系边 + 深色字 */
+ .vbtn .done{background:var(--ok-bg, #e2e8d9);border-color:var(--ok-border, #93af91);color:var(--ok, #2a6637)}
+ .vbtn .void{background:var(--warn-bg, #e7e1d0);border-color:var(--warn-border, #ab9c75);color:var(--warn, #6b5300)}
+ @media (hover:hover){
+  .vbtn .done:hover{border-color:var(--ok, #2a6637)}
+  .vbtn .void:hover{border-color:var(--warn, #6b5300)}
+ }
+ /* 状态胶囊（照纸张皮 .pp-pill）：描边用 inset 阴影画，不占尺寸 */
+ .vtag{display:inline-block;padding:2px 9px;border-radius:var(--radius-pill, 20px);font-size:12px;margin-left:6px}
+ .vtag.done{background:var(--ok-bg, #e2e8d9);color:var(--ok, #2a6637);box-shadow:inset 0 0 0 1px var(--ok-border, #93af91)}
+ .vtag.void{background:var(--warn-bg-2, #e3dcc9);color:var(--warn, #6b5300);box-shadow:inset 0 0 0 1px var(--warn-border, #ab9c75)}
  /* "按什么才算标好"的常驻说明。用户要求:标了标注不等于标好了,
-    要明明白白告诉组员按哪个按钮才算 —— 不点就一直留在未标注列表。 */
- .donehint{margin-top:6px;padding:7px 10px;border-radius:8px;font-size:13px;
-           line-height:1.6;background:#1f2a36;border:1px solid #2d4057;color:#b9cde3}
- .donehint b{color:#fff}
- .donehint.done{background:#16301f;border-color:#2e6b41;color:#b6f0c8}
- .box{background:#1e1e1e;border-radius:6px;padding:12px;margin-bottom:12px}
- .box h3{margin:0 0 8px;font-size:13px;color:#9ad}
+    要明明白白告诉组员按哪个按钮才算 —— 不点就一直留在未标注列表。
+    纸上照 .pp-note：没标完是蓝灰的说明条，标完是淡绿的成功条，字都是墨色，粗体用最深的墨 */
+ .donehint{margin-top:6px;padding:7px 10px;border-radius:var(--radius-s, 4px);font-size:13px;
+           line-height:1.6;background:var(--accent-bg, #e4e8e9);border:1px solid var(--accent-line, #87a0c2);color:var(--text, #2a2419)}
+ .donehint b{color:var(--text-strong, #17120b)}
+ .donehint.done{background:var(--ok-bg-2, #ebeee1);border-color:var(--ok-border, #93af91);color:var(--text, #2a2419)}
+ /* 右栏和快捷键的盒子照样板的卡片：面板底 + 1px 线。原版没有边框；内边距 12→11px 抵掉这 1px，里面的东西位置不变 */
+ .box{background:var(--surface, #f9f4e7);border:1px solid var(--border, #e0d5bb);border-radius:var(--radius-l, 6px);padding:11px;margin-bottom:12px}
+ .box h3{margin:0 0 8px;font-size:13px;font-weight:600;color:var(--accent-text-2, #244d88)}
  .grp{margin-bottom:6px}
- .grp span.g{display:inline-block;width:34px;color:#888;font-size:12px;vertical-align:top}
- .t{display:inline-block;padding:3px 8px;margin:2px;border:1px solid #444;border-radius:4px;cursor:pointer;font-size:13px}
- .t:hover{background:#333} .t.on{background:#2d6cdf;border-color:#2d6cdf}
- #time{font-family:monospace;font-size:20px;color:#ffd23f}
+ /* 组名往下挪 4px，和右边胶囊里的字对齐（原版组名比胶囊字高半行） */
+ .grp span.g{display:inline-block;width:34px;color:var(--muted, #675a46);font-size:12px;vertical-align:top;padding-top:4px}
+ /* 技术胶囊：控件底 + 控件边框；选中是蓝底白字（原来字色继承浅色正文，纸上要显式写 --on-accent）。
+    悬停写在选中前面：同优先级后写的赢，选中的那个悬停时还是蓝底，白字不会被浅色悬停底吃掉 */
+ .t{display:inline-block;padding:3px 8px;margin:2px;border:1px solid var(--border-strong, #c8b994);border-radius:var(--radius-s, 4px);cursor:pointer;font-size:13px;background:var(--surface-2, #fffcf3)}
+ @media (hover:hover){ .t:hover{background:var(--hover, #eeebe2)} }
+ .t.on{background:var(--accent, #2b5797);border-color:var(--accent, #2b5797);color:var(--on-accent, #ffffff)}
+ /* 时间码：原来是亮黄 + monospace（中文 Windows 上会变成带衬线的字），纸上亮黄看不见。
+    改用最深的墨 + 等宽数字字体（同首页大数字）；时间轴上「黄 = 当前位置」的光柱不变 */
+ #time{font-family:var(--font-num, "Segoe UI Variable Text","Segoe UI","SF Pro Text",Roboto,"Microsoft YaHei UI",sans-serif);
+      font-variant-numeric:tabular-nums;font-size:20px;font-weight:600;color:var(--text-strong, #17120b)}
+ /* 「我累计已标 N 条」：原来是浅橙粗体，纸上看不见。换成绿色小胶囊 —— 这页里绿色就是「你标的」。
+    没取到数（没登录、没权限）时是空的，不显示，免得留一个空胶囊 */
+ #mylabelcount{margin-left:10px;padding:1px 10px;border-radius:var(--radius-pill, 20px);font-weight:bold;
+      background:var(--ok-bg, #e2e8d9);color:var(--ok, #2a6637);box-shadow:inset 0 0 0 1px var(--ok-border, #93af91)}
+ #mylabelcount:empty{display:none}
  table{width:100%;border-collapse:collapse;font-size:12px}
- td{padding:3px 4px;border-bottom:1px solid #2a2a2a}
- .kbd{color:#888;font-size:12px;line-height:1.9}
- .kbd code{background:#2b2b2b;padding:1px 5px;border-radius:3px}
+ td{padding:3px 4px;border-bottom:1px solid var(--border-2, #eae1cc)}
+ .kbd{color:var(--muted, #675a46);font-size:12px;line-height:1.9}
+ /* 键帽：控件底 + 一圈细线（inset 阴影，不占宽度）；字体用数字字体，「空格」「回车」不会变成衬线字 */
+ .kbd code{background:var(--surface-2, #fffcf3);color:var(--text, #2a2419);padding:1px 5px;border-radius:3px;
+      box-shadow:inset 0 0 0 1px var(--border, #e0d5bb);font-family:var(--font-num, "Segoe UI Variable Text","Segoe UI","SF Pro Text",Roboto,"Microsoft YaHei UI",sans-serif)}
  /* 视频选择:两个框 + 展开列表 */
  .picks{display:flex;gap:10px;margin:0 0 8px}
- .pick{flex:1;background:#1e1e1e;border:1px solid #2c2c2c;border-radius:8px;
+ /* 选视频卡片整块可点：可点的东西用控件边框（比面板分隔线重一档），悬停 / 展开时换蓝色块底 + 蓝边（同首页入口卡） */
+ .pick{flex:1;background:var(--surface, #f9f4e7);border:1px solid var(--border-strong, #c8b994);border-radius:var(--radius-l, 6px);
       padding:10px 14px;cursor:pointer;transition:.12s;min-width:150px}
- .pick:hover{background:#252a33;border-color:#2d6cdf}
- .pick.on{background:#252a33;border-color:#2d6cdf}
- .pick .t{font-size:13px;color:#9ad}
- .pick .c{font-size:24px;font-family:monospace;color:#ffd23f;line-height:1.25}
- .pick .s{font-size:11px;color:#777}
- #vlist{max-height:260px;overflow-y:auto;background:#1a1a1a;border:1px solid #2c2c2c;
-      border-radius:8px;margin-bottom:10px;display:none}
+ @media (hover:hover){ .pick:hover{background:var(--accent-bg, #e4e8e9);border-color:var(--accent, #2b5797)} }
+ .pick.on{background:var(--accent-bg, #e4e8e9);border-color:var(--accent, #2b5797)}
+ .pick .t{font-size:13px;color:var(--accent-text-2, #244d88)}
+ /* 大数字：原来是亮黄 + monospace，纸上改用最深的墨 + 等宽数字字体（同首页） */
+ .pick .c{font-size:24px;font-family:var(--font-num, "Segoe UI Variable Text","Segoe UI","SF Pro Text",Roboto,"Microsoft YaHei UI",sans-serif);
+      font-variant-numeric:tabular-nums;font-weight:600;color:var(--text-strong, #17120b);line-height:1.25}
+ .pick .s{font-size:11px;color:var(--muted-4, #6b5e4a)}
+ #vlist{max-height:260px;overflow-y:auto;background:var(--surface-2, #fffcf3);border:1px solid var(--border, #e0d5bb);
+      border-radius:var(--radius-m, 6px);margin-bottom:10px;display:none}
  #vlist .it{padding:7px 12px;cursor:pointer;font-size:13px;
-      border-bottom:1px solid #242424;display:flex;gap:8px;align-items:baseline;
+      border-bottom:1px solid var(--border-2, #eae1cc);display:flex;gap:8px;align-items:baseline;
       /* **必须 wrap。** 缺口/质量提示用 flex-basis:100% 独占一行,
          容器不换行的话它们挤在同一行里,把标题压成一个字符宽 ——
          实测标题会竖着排成一列。JS 层查不出来,只有截图能看见。 */

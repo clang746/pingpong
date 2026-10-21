@@ -1,81 +1,139 @@
 <!doctype html>
+<html lang="zh-CN" data-skin="paper">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>我的视频</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="/ui/tokens.css">
 <style>
  body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
-      background:var(--bg, #141414);color:var(--text, #eee)}
+      background:var(--bg, #f2ead6);color:var(--text, #2a2419)}
  .wrap{max-width:900px;margin:0 auto;padding:18px 16px 60px}
- .back{color:var(--accent-text, #8ab4f8);text-decoration:none;font-size:var(--fs-m, 14px);display:inline-flex;
+ .back{color:var(--accent-text, #244d88);text-decoration:none;font-size:var(--fs-m, 14px);display:inline-flex;
        align-items:center;min-height:40px}
- h1{font-size:19px;margin:4px 0 2px;word-break:break-word}
- .sub{color:var(--muted, #888);font-size:var(--fs-s, 13px);margin-bottom:12px}
- .card{background:var(--surface-4, #1c1c1c);border:1px solid var(--border, #2a2a2a);border-radius:12px;
+ /* 文字链接（去登录、展开、撤销）：原来每个都内联写死浅蓝（深底上的色），纸上统一用纸上的蓝字（同首页、上传页、账号页） */
+ a{color:var(--accent-text-3, #244d88);text-underline-offset:3px}
+ /* 悬停只给有鼠标的设备：触屏点过之后 :hover 会一直粘着（各页同一写法） */
+ @media (hover:hover){ a:hover{color:var(--accent-hover, #21467b)} }
+ /* 标题照样稿：600、行高 1.5、字距 .01em，字号 22px（首页、上传页、账号页同一个样子）。
+    标题独占第一行：状态胶囊挪到第二行，排在上传时间前面（和成长页视频列表同一个做法），
+    读的顺序还是 视频名 → 状态 → 上传时间 */
+ h1{font-size:22px;margin:4px 0 2px;font-weight:600;line-height:1.5;letter-spacing:.01em;word-break:break-word}
+ .sub{color:var(--muted, #675a46);font-size:var(--fs-s, 13px);margin-bottom:12px}
+ /* 卡片照纸张皮 .pp-card：面板底 + 1px 线分层，不用浮起来的阴影。原版就有 1px 边，内边距不用改 */
+ .card{background:var(--surface-4, #f9f4e7);border:1px solid var(--border, #e0d5bb);border-radius:var(--radius-l, 6px);
        padding:14px 16px;margin-bottom:12px}
+ /* 状态胶囊照纸张皮 .pp-pill：完成绿、处理中蓝、不合格红三色照旧，描边用 inset 阴影画，不占尺寸 */
  .st{display:inline-block;padding:1px 9px;border-radius:var(--radius-pill, 20px);font-size:var(--fs-xs, 12px);
-     margin-left:6px;vertical-align:1px}
- .st.ok{background:var(--ok-bg, #1d4a2c);color:var(--ok, #8fe0ab)}
- .st.wait{background:var(--accent-bg, #23324a);color:var(--accent-text-4, #9db4ea)}
- .st.bad{background:var(--danger-bg-2, #4a1d1f);color:var(--danger-2, #ffb4b8)}
+     margin-right:8px;vertical-align:1px}
+ .st.ok{background:var(--ok-bg, #e2e8d9);color:var(--ok, #2a6637);box-shadow:inset 0 0 0 1px var(--ok-border, #93af91)}
+ .st.wait{background:var(--accent-bg, #e4e8e9);color:var(--accent-text-4, #244d88);box-shadow:inset 0 0 0 1px var(--accent-line, #87a0c2)}
+ .st.bad{background:var(--danger-bg-2, #f5dcd1);color:var(--danger-2, #a5221c);box-shadow:inset 0 0 0 1px var(--danger-border, #d99486)}
 
  /* 质检警告。**骨架跟踪"严重"要最显眼** —— 它直接决定这个人自己的
-    成长数据准不准:骨架跟错了人,那些数字量的就是别人。 */
- .warn{border-radius:var(--radius-l, 10px);padding:11px 13px;font-size:var(--fs-m, 14px);line-height:1.7;
-       margin-bottom:10px}
- .warn.hard{background:#3a1618;border:1px solid #6a2a2e;border-left:3px solid var(--danger-3, #e5484d);
-            color:#ffc9cc}
- .warn.soft{background:var(--warn-bg, #2a2113);border:1px solid var(--warn-border, #5a4520);border-left:3px solid var(--warn-4, #d9a441);
-            color:var(--warn-2, #e8c98a)}
- .warn b{color:var(--text-strong, #fff)}
+    成长数据准不准:骨架跟错了人,那些数字量的就是别人。
+    纸张皮：原来靠左侧 3px 色条区分，v2 禁用清单不许用左侧竖条，照样稿「质检警告」改成整框 2px 粗边
+    （1.5px 会被取整成 1px），内边距 11/13 → 10/12 抵掉多出的 1px，框的高度不变。
+    字照纸张皮 .pp-note 一律墨色，颜色放在底和边上。两级照旧：严重 = 红底红边、标题也是红字，最显眼；
+    其他 = 提醒色（橄榄金）的底和边。上面的重新分析说明条是 1px 细边，比警告轻一档（原来它也没有色条） */
+ .warn{border-radius:var(--radius-l, 6px);padding:10px 12px;font-size:var(--fs-m, 14px);line-height:1.7;
+       margin-bottom:10px;color:var(--text, #2a2419)}
+ .warn.hard{background:var(--danger-bg, #f7e3d8);border:2px solid var(--danger-3, #a5221c)}
+ .warn.soft{background:var(--warn-bg, #e7e1d0);border:2px solid var(--warn, #6b5300)}
+ /* 警告里的强调字：纸上是最深的墨（深色皮里是最亮的白，同一个用途） */
+ .warn b{color:var(--text-strong, #17120b)}
+ /* 严重那条的标题（第一个 <b>）用红字：同样是粗边框，红底红字的那条一眼就比提醒色的重 */
+ .warn.hard > b:first-child{color:var(--danger, #a5221c)}
 
+ /* 播放卡：视频、骨架开关、时间轴三样放进同一块深色放映框（照样稿标注台的放映框），铺满卡片上半截；
+    下面的说明留在纸上。放映框里原来按深底调的颜色（骨架绿线红点、时间轴绿柱黄线）原样不动，
+    说明里的「绿色」「黄色」也就照旧对得上。铺满卡片宽：手机上视频比原来还宽 20px */
+ .card.play{padding:0;overflow:hidden}
+ .well{background:var(--well, #1f1b16);color:var(--well-text, #ebe4d4);padding:8px 8px 10px}
+ /* 放映框里的键盘焦点框换成浅一点的蓝：纸上那个深蓝压在暖黑上看不清 */
+ .well :focus-visible{outline-color:var(--accent-line, #87a0c2)}
+ .play > .thin{padding:4px 16px 14px}
  /* 视频和骨架层。canvas 的像素尺寸跟视频原始分辨率走,CSS 负责缩放,
-    关键点坐标直接用,不用换算。 */
- .stage{position:relative;width:100%;background:#000;border-radius:var(--radius-m, 8px);
+    关键点坐标直接用,不用换算。
+    底色 #000 是视频画面本身的黑（两种皮都一样，样稿也是），不是纸张皮的颜色，所以不走变量 */
+ .stage{position:relative;width:100%;background:#000;border-radius:var(--radius-s, 4px);
         overflow:hidden;line-height:0}
  .stage video{width:100%;height:auto;display:block}
  .stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;
                pointer-events:none}
  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:9px;
-      font-size:var(--fs-s, 13px);color:var(--muted-2, #999)}
+      font-size:var(--fs-s, 13px);color:var(--well-text, #ebe4d4)}
  .row label{display:inline-flex;align-items:center;gap:6px;min-height:40px;cursor:pointer}
+ /* 勾选框在暗底上用浅一点的蓝（纸上那个深蓝在暖黑上发闷） */
+ .row input{accent-color:var(--accent-2, #4a72ad)}
 
  /* 时间轴:绿柱 = 系统检出的挥拍,黄线 = 当前位置。
-    柱子本身只有 3px 宽,手指点不中 —— 用 ::before 把可点范围撑到 22px。 */
- .tl{position:relative;height:44px;background:var(--surface-5, #222);border-radius:var(--radius-s, 6px);
+    柱子本身只有 3px 宽,手指点不中 —— 用 ::before 把可点范围撑到 22px。
+    纸张皮：轨道是放映框里再抬一层的暖灰（--well-2）。绿柱、黄线照旧用深底上调好的原色，写死不走变量 ——
+    纸张皮的 --ok-3 / --warn-3 是给纸上用的深绿、暗金，压在暗底上看不清 */
+ .tl{position:relative;height:44px;background:var(--well-2, #2a2620);border-radius:var(--radius-s, 4px);
      margin-top:10px;cursor:pointer;overflow:hidden;touch-action:manipulation}
  .tl i{position:absolute;top:8px;bottom:8px;width:3px;margin-left:-1px;
-       background:var(--ok-3, #3ba55d);border-radius:1px}
+       background:#3ba55d;border-radius:1px}
  .tl i::before{content:'';position:absolute;left:-10px;right:-10px;top:-8px;bottom:-8px}
- .tl u{position:absolute;top:0;bottom:0;width:2px;background:var(--warn-3, #ffd23f);pointer-events:none}
- .thin{color:#6f6f6f;font-size:var(--fs-xs, 12px);line-height:1.7}
- .msg{color:var(--text-3, #bbb);font-size:var(--fs-m, 14px)}
+ .tl u{position:absolute;top:0;bottom:0;width:2px;background:#ffd23f;pointer-events:none}
+ /* 小字说明：原来写死 #6f6f6f，纸上用最弱的小字色（页面底 5.0:1，不能再浅） */
+ .thin{color:var(--muted-5, #6f624e);font-size:var(--fs-xs, 12px);line-height:1.7}
+ .msg{color:var(--text-3, #4f4535);font-size:var(--fs-m, 14px)}
+ /* 读取中：黑胶皮那一面的拍子来回挥（.pp-swing，减少动态效果时停住；同首页、账号页）。颜色用类给，SVG 属性里的 var() 不可靠 */
+ .load{display:inline-flex;align-items:center;gap:8px}
+ .load .rk-wood{fill:var(--racket-wood, #c99a62)}
+ .load .rk-black{fill:var(--racket-black, #1c1c1e)}
+ .load .rk-ply{fill:none;stroke:var(--racket-wood-2, #8c5f33)}
 
  /* "哪个是你":颜色块和画面上的骨架是同一个色表、同一个下标(PCOL[pi]) */
+ /* 卡片标题：照上传页、账号页的卡片小标题，15px 600 纸上的蓝字 */
+ .mh{font-weight:600;margin-bottom:4px;color:var(--accent-text-2, #244d88)}
  .me-row{display:flex;align-items:center;gap:10px;padding:7px 0;
-         border-bottom:1px solid var(--border-2, #262626);font-size:var(--fs-m, 14px);flex-wrap:wrap}
+         border-bottom:1px solid var(--border-2, #eae1cc);font-size:var(--fs-m, 14px);flex-wrap:wrap}
  .me-row:last-child{border-bottom:0}
- .chip{width:14px;height:14px;border-radius:3px;flex:0 0 auto}
+ /* 色块的颜色不能改（要和画面上的骨架对得上）；纸上加一圈 1px 深色描边（照样稿标注台的选人盒），
+    1 号的黄、3 号的浅绿放在纸上才看得见。描边用 box-shadow 画，不占尺寸 */
+ .chip{width:14px;height:14px;border-radius:3px;flex:0 0 auto;box-shadow:0 0 0 1px #1e160a8c}
  .me-row .who{flex:1 1 auto;min-width:8em}
- .me-row .sub2{color:var(--muted, #888);font-size:var(--fs-xs, 12px);margin-left:6px}
- .me-row button{min-height:40px;padding:0 14px;border-radius:var(--radius-m, 8px);border:1px solid var(--border-3, #3a3a3a);
-                background:var(--border-2, #262626);color:var(--text-2, #ddd);font-size:var(--fs-m, 14px);cursor:pointer}
- .me-row button.on{background:var(--ok-bg, #1d4a2c);border-color:#2e6b41;color:#b6f0c8;cursor:default}
+ .me-row .sub2{color:var(--muted, #675a46);font-size:var(--fs-xs, 12px);margin-left:6px}
+ /* 「这是我」照纸张皮次按钮：控件底 + 控件边框 + 墨色字（原来借用 --border-2 当按钮底）。
+    已选的「✓ 这是你」是成功色：浅绿底、绿边、绿字 */
+ .me-row button{min-height:40px;padding:0 14px;border-radius:var(--radius-s, 4px);border:1px solid var(--border-strong, #c8b994);
+                background:var(--surface-2, #fffcf3);color:var(--text, #2a2419);font-family:inherit;font-size:var(--fs-m, 14px);cursor:pointer;
+                transition:background-color .16s}
+ .me-row button.on{background:var(--ok-bg, #e2e8d9);border-color:var(--ok-border, #93af91);color:var(--ok, #2a6637);font-weight:600;cursor:default}
+ @media (hover:hover){ .me-row button:not(.on):hover{background:var(--hover, #eeebe2)} }
+ @media (prefers-reduced-motion:reduce){ .me-row button{transition:none} }
+ /* 小标签照纸张皮 .pp-pill 的「说明」蓝：描边用 inset 阴影画，不占尺寸 */
  .tag2{display:inline-block;padding:1px 8px;border-radius:var(--radius-pill, 20px);font-size:var(--fs-xs, 12px);
-       background:var(--accent-bg, #23324a);color:var(--accent-text-4, #9db4ea);margin-left:6px}
- /* 重新分析的说明。**曲线不能无声无息地跳**:选了"这是我"数据会变,要照实说 */
- .menote{border-radius:var(--radius-l, 10px);padding:10px 13px;font-size:var(--fs-m, 14px);line-height:1.7;margin-bottom:10px;
-         background:#1f2a36;border:1px solid #2d4057;color:#b9cde3}
- .menote.done{background:var(--ok-bg-2, #16301f);border-color:#2e6b41;color:#b6f0c8}
- .menote.bad{background:#3a1618;border-color:#6a2a2e;color:#ffc9cc}
+       background:var(--accent-bg, #e4e8e9);color:var(--accent-text-4, #244d88);margin-left:6px;
+       box-shadow:inset 0 0 0 1px var(--accent-line, #87a0c2)}
+ /* 重新分析的说明。**曲线不能无声无息地跳**:选了"这是我"数据会变,要照实说
+    纸张皮照 .pp-note：字一律墨色，状态放在底和 1px 边上 —— 进行中 = 说明蓝灰、完成 = 绿、失败 = 红、
+    工作人员排除 = 提醒色，四种意思照旧 */
+ .menote{border-radius:var(--radius-l, 6px);padding:10px 13px;font-size:var(--fs-m, 14px);line-height:1.7;margin-bottom:10px;
+         background:var(--accent-bg, #e4e8e9);border:1px solid var(--accent-line, #87a0c2);color:var(--text, #2a2419)}
+ .menote.done{background:var(--ok-bg-2, #ebeee1);border-color:var(--ok-border, #93af91)}
+ .menote.bad{background:var(--danger-bg, #f7e3d8);border-color:var(--danger-border, #d99486)}
  /* 工作人员核对后不按你选的人算 / 这段不计入(以工作人员为准) */
- .menote.amber{background:var(--warn-bg, #2a2113);border-color:var(--warn-border, #5a4520);color:var(--warn-2, #e8c98a)}
+ .menote.amber{background:var(--warn-bg, #e7e1d0);border-color:var(--warn-border, #ab9c75)}
+
+ /* 手机（媒体查询放在样式表最后，同优先级后写的赢） */
+ @media (max-width:560px){
+  /* 卡片左右内边距 15px（加 1px 边 = 16px，和页边距一样；同首页、上传页、账号页） */
+  .card{padding:14px 15px}
+  .play > .thin{padding:4px 15px 14px}
+  .well{padding:6px 6px 8px}
+  /* 文字链接（去登录、撤销）：上下各加 11px 内边距凑够 40px 高。行内元素的上下内边距不占版面，只扩点击区（同首页、上传页） */
+  .msg a,#me-undo{padding:11px 0}
+ }
 </style>
 <script src="/topbar.js"></script>
 <script src="/skel.js"></script>
 <div class="wrap">
   <a class="back" href="/growth">← 我的记录</a>
-  <div id="box"><div class="msg">读取中…</div></div>
+  <div id="box"><div class="msg"><span class="load"><svg class="pp-swing" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g><g transform="rotate(45 12 12)"><ellipse class="rk-wood" cx="12" cy="8.6" rx="6.9" ry="7.4"/><ellipse class="rk-black" cx="12" cy="8.6" rx="6.1" ry="6.6"/><path class="rk-wood" d="M10.3 14.4h3.4l-.5 1.8h-2.4z"/><path class="rk-wood" d="M10.8 15.9h2.4l.6 6.7q-1.8 .9-3.6 0z"/><path class="rk-ply" d="M11.6 16.4v6.3M12.4 16.4v6.3" stroke-width=".5"/></g></g></svg>读取中…</span></div></div>
 </div>
 <script>
 function q(i){ return document.getElementById(i); }
@@ -107,11 +165,11 @@ function warnHtml(w){
     return '<div class="warn ' + cls + '"><b>' +
       (hard ? '骨架很可能跟错了人' : '骨架可能在人之间跳过') + '</b><br>' +
       '你的成长数据用的就是这副骨架。播放时看一眼<b>绿色骨架是不是一直画在你身上</b> —— ' +
-      '如果中途跳到了别人身上,这段视频算出来的数字量的有一部分是别人。' +
-      '<div class="thin" style="color:inherit;opacity:.75;margin-top:4px">系统记录:' +
+      '如果中途跳到了别人身上，这段视频算出来的数字量的有一部分是别人。' +
+      '<div class="thin" style="color:inherit;opacity:.75;margin-top:4px">系统记录：' +
       esc(w.detail) + '</div></div>';
   }
-  return '<div class="warn ' + cls + '"><b>' + esc(w.name) + '</b>:' + esc(w.detail) + '</div>';
+  return '<div class="warn ' + cls + '"><b>' + esc(w.name) + '</b>：' + esc(w.detail) + '</div>';
 }
 
 async function load(){
@@ -119,7 +177,7 @@ async function load(){
   var r = await api('/api/my/video/' + VID);
   if (r.status === 401){
     q('box').innerHTML = '<div class="card msg">要先登录才能看。' +
-      '<a href="/account" style="color:#8ab4f8">去登录</a></div>';
+      '<a href="/account">去登录</a></div>';
     return;
   }
   if (r.status === 403){
@@ -127,22 +185,23 @@ async function load(){
     return;
   }
   if (!r.ok){
-    q('box').innerHTML = '<div class="card msg">这段视频读不出来(' + r.status + ')。</div>';
+    q('box').innerHTML = '<div class="card msg">这段视频读不出来（' + r.status + '）。</div>';
     return;
   }
   D = await r.json();
   var st = D.status === 'processed' ? 'ok' :
            (D.status === 'rejected' || D.status === 'failed') ? 'bad' : 'wait';
-  var h = '<h1>' + esc(D.name) + '<span class="st ' + st + '">' + esc(D.status_cn) +
-          '</span></h1><div class="sub">上传于 ' + esc(D.uploaded_at || '—') +
+  // 标题独占第一行;状态胶囊放第二行、排在上传时间前面(读的顺序不变)
+  var h = '<h1>' + esc(D.name) + '</h1><div class="sub"><span class="st ' + st + '">' +
+          esc(D.status_cn) + '</span>上传于 ' + esc(D.uploaded_at || '—') +
           (D.duration ? ' · ' + Math.round(D.duration) + ' 秒' : '') + '</div>';
 
   // 还没分析完 / 不合格:说清楚状态和原因,不放播放器(没有骨架可看)
   if (D.status !== 'processed'){
     h += '<div class="card msg">' +
       (st === 'bad'
-        ? '这段视频没能用上。' + (D.reason ? '原因:<b>' + esc(D.reason) + '</b>' : '')
-        : '还在' + esc(D.status_cn) + ',分析完了这里会出现骨架和检出的挥拍。') +
+        ? '这段视频没能用上。' + (D.reason ? '原因：<b>' + esc(D.reason) + '</b>' : '')
+        : '还在' + esc(D.status_cn) + '，分析完了这里会出现骨架和检出的挥拍。') +
       '</div>';
     q('box').innerHTML = h;
     return;
@@ -150,15 +209,16 @@ async function load(){
 
   h += '<div id="menote"></div>';
   (D.warnings || []).forEach(function(w){ h += warnHtml(w); });
-  h += '<div class="card">' +
+  // 视频、骨架开关、时间轴放进同一块深色放映框(.well),说明留在纸上
+  h += '<div class="card play"><div class="well">' +
        '<div class="stage"><video id="v" controls playsinline preload="metadata"></video>' +
        '<canvas id="ov"></canvas></div>' +
        '<div class="row"><label><input type="checkbox" id="showskel" checked> 显示骨架</label>' +
        '<span id="skst"></span></div>' +
-       '<div class="tl" id="tl" title="绿色 = 系统检出的挥拍,点一下跳过去;黄色 = 当前位置"></div>' +
-       '<div class="thin" style="margin-top:8px">绿色竖线是<b>系统自动检出的挥拍位置</b>,' +
-       '共 ' + (D.strokes || []).length + ' 拍。点一下跳过去看;点空白处跳到那个时刻。<br>' +
-       '这只是"哪里挥了拍",不代表对技术或动作好坏的判断。</div></div>' +
+       '<div class="tl" id="tl" title="绿色 = 系统检出的挥拍，点一下跳过去；黄色 = 当前位置"></div></div>' +
+       '<div class="thin" style="margin-top:8px">绿色竖线是<b>系统自动检出的挥拍位置</b>，' +
+       '共 ' + (D.strokes || []).length + ' 拍。点一下跳过去看；点空白处跳到那个时刻。<br>' +
+       '这只是“哪里挥了拍”，不代表对技术或动作好坏的判断。</div></div>' +
        '<div class="card" id="mebox" style="display:none"></div>';
   q('box').innerHTML = h;
   showMeNote(D.me);
@@ -206,11 +266,11 @@ function renderMe(){
   var box = q('mebox');
   if (!box || !PERS) return;
   var me = PERS.me && PERS.me.track;
-  var h = '<div style="font-weight:600;margin-bottom:4px">画面里哪个是你?</div>' +
+  var h = '<div class="mh">画面里哪个是你？</div>' +
     '<div class="thin" style="margin-bottom:6px">系统检出了 ' + PERS.persons.length +
-    ' 个人,颜色和画面上的骨架对应(加粗实线的是现在用来算你数据的那个)。' +
-    (PERS.can_pick ? '如果系统分析的不是你,点你自己那一行的「这是我」,' +
-      '之后你的成长数据就按你本人的动作算。' : '这段视频不是用户上传的,没有"本人"可选。') +
+    ' 个人，颜色和画面上的骨架对应（加粗实线的是现在用来算你数据的那个）。' +
+    (PERS.can_pick ? '如果系统分析的不是你，点你自己那一行的「这是我」，' +
+      '之后你的成长数据就按你本人的动作算。' : '这段视频不是用户上传的，没有“本人”可选。') +
     '</div>';
   // 按人在画面里的大小排,大的在前 —— 拍自己的人通常离镜头近。检出二十几个人
   // (背景里的观众)时手机上翻不完,默认只列前 SHOW_N 个,其余收起;
@@ -234,7 +294,7 @@ function renderMe(){
       '<span class="sub2">高' + Math.round((f['人高占画面'] || 0) * 100) + '%</span>' +
       (isAuto && me == null
         ? '<span class="tag2">' + (PERS.me && PERS.me.status === 'uncounted'
-            ? '系统原来分析的是这个人(工作人员标为不分析)' : '系统现在分析的是这个人') + '</span>'
+            ? '系统原来分析的是这个人（工作人员标为不分析）' : '系统现在分析的是这个人') + '</span>'
         : '') +
       (isMe && PERS.me.status === 'blocked' ? '<span class="tag2">工作人员标为不分析</span>' : '') +
       '</span>' +
@@ -246,10 +306,10 @@ function renderMe(){
   });
   if (hidden)
     h += '<a href="#" id="me-more" class="thin" style="display:inline-flex;align-items:center;' +
-         'min-height:40px;color:#8ab4f8">还有 ' + hidden + ' 个人(画面里较小的),展开</a>';
+         'min-height:40px">还有 ' + hidden + ' 个人（画面里较小的），展开</a>';
   if (PERS.can_pick && me != null)
-    h += '<div class="thin" style="margin-top:6px">选错了?点对的那一行就行;' +
-         '<a href="#" id="me-undo" style="color:#8ab4f8">撤销,改回系统自动挑的</a></div>';
+    h += '<div class="thin" style="margin-top:6px">选错了？点对的那一行就行；' +
+         '<a href="#" id="me-undo">撤销，改回系统自动挑的</a></div>';
   h += '<div id="me-msg" class="thin" style="margin-top:4px"></div>';
   box.innerHTML = h;
   box.style.display = '';
@@ -280,7 +340,7 @@ async function setMe(tid){
       body: JSON.stringify({track_id: tid})});
     var d = await r.json().catch(function(){ return {}; });
     if (!r.ok || !d.ok){
-      if (m) m.innerHTML = '<span style="color:#ffb4b8">没保存上:' +
+      if (m) m.innerHTML = '<span style="color:var(--danger, #a5221c)">没保存上：' +
         esc(d.error || ('HTTP ' + r.status)) + '</span>';
       return;
     }
@@ -291,12 +351,12 @@ async function setMe(tid){
                                 function(t){ return t === focusTrack(); }, PCOL,
                                 q('showskel').checked);
     var m2 = q('me-msg');
-    if (m2) m2.innerHTML = '<span style="color:#8fe0ab">已保存。' + esc(d.me.note || '已改回系统自动挑的人') + '</span>';
+    if (m2) m2.innerHTML = '<span style="color:var(--ok, #2a6637)">已保存。' + esc(d.me.note || '已改回系统自动挑的人') + '</span>';
     // 灰柱跟着换(立刻生效时用"我"的骨架检出的挥拍);只重画时间轴,视频不重载
     var r2 = await api('/api/my/video/' + VID);
     if (r2.ok){ D = await r2.json(); renderTl(); }
   } catch(e){
-    if (m) m.innerHTML = '<span style="color:#ffb4b8">没保存上:连不上服务器</span>';
+    if (m) m.innerHTML = '<span style="color:var(--danger, #a5221c)">没保存上：连不上服务器</span>';
   }
 }
 
