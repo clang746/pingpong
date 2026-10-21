@@ -191,9 +191,11 @@
    .cav{padding:15px 14px}
    .tech{padding:15px}
    .radarbox{gap:12px;justify-content:center}
-   /* 文字链接（去登录、去上传）：上下各加 11px 内边距凑够 40px 高的点击区。
-      行内元素的上下内边距不占版面，只扩点击区（同首页、上传页） */
-   .warn a,#mine .thin a{padding:11px 0}
+   /* 文字链接（去登录、去上传、重新分析提醒里的视频名）：上下加内边距凑够 40px 高的点击区。
+      行内元素的上下内边距不占版面，只扩点击区（同首页、上传页）。
+      14px 的字加 11px；「去上传」在 12px 的小字里，字框矮 3px，加 13px 才够 40px（实测 37px → 41px） */
+   .warn a,.cav li a{padding:11px 0}
+   #mine .thin a{padding:13px 0}
  }
 </style>
 <script src="/topbar.js"></script>
