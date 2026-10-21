@@ -239,6 +239,16 @@ CREATE TABLE IF NOT EXISTS landings (
 );
 CREATE INDEX IF NOT EXISTS idx_landing_video ON landings(video_id);
 
+-- 视频级占用锁:一个工作人员打开某段视频标注时,别人不能同时标。
+-- 防的是两个人同时标同一段,互相覆盖/冲突。锁带超时,离开页面一段时间后自动失效。
+CREATE TABLE IF NOT EXISTS label_locks (
+    video_id    INTEGER PRIMARY KEY,
+    user_id     INTEGER NOT NULL,
+    username    TEXT NOT NULL,
+    locked_at   TEXT NOT NULL,
+    expires_at  TEXT NOT NULL
+);
+
 CREATE INDEX IF NOT EXISTS idx_labels_video ON labels(video_id);
 CREATE INDEX IF NOT EXISTS idx_videos_status ON videos(status);
 CREATE INDEX IF NOT EXISTS idx_videos_session ON videos(session_key);
@@ -610,6 +620,53 @@ def delete_label(con, label_id, user_id=None):
         # 不再硬删。标注是几个月积累的资产,误删要能恢复、也要留下痕迹。
         con.execute("UPDATE labels SET deleted_at=?, deleted_by=?"
                     " WHERE id=?", (now(), user_id, label_id))
+
+
+# ---------------------------------------------------------------- 占用锁 -----
+# 视频级锁:一个工作人员打开某段视频标注时,别人不能同时标。超时自动失效。
+LOCK_MINUTES = 30
+
+
+def _lock_expiry():
+    return time.strftime("%Y-%m-%d %H:%M:%S",
+                         time.localtime(time.time() + LOCK_MINUTES * 60))
+
+
+def video_lock(con, video_id):
+    """当前这个视频被谁锁着。→ username 或 None。过期锁顺手清掉。"""
+    con.execute("DELETE FROM label_locks WHERE expires_at < ?", (now(),))
+    r = con.execute("SELECT username FROM label_locks WHERE video_id=?",
+                    (video_id,)).fetchone()
+    return r["username"] if r else None
+
+
+def lock_video(con, video_id, user_id, username):
+    """锁视频。→ (ok, 占用者)。ok=False 表示被别人占着。"""
+    with con:
+        con.execute("DELETE FROM label_locks WHERE expires_at < ?", (now(),))
+        r = con.execute("SELECT user_id, username FROM label_locks WHERE video_id=?",
+                        (video_id,)).fetchone()
+        if r and r["user_id"] != user_id:
+            return False, r["username"]
+        con.execute("INSERT OR REPLACE INTO label_locks"
+                    " (video_id,user_id,username,locked_at,expires_at)"
+                    " VALUES(?,?,?,?,?)",
+                    (video_id, user_id, username, now(), _lock_expiry()))
+        return True, None
+
+
+def unlock_video(con, video_id, user_id):
+    """释放锁。只能释放自己锁的。"""
+    with con:
+        con.execute("DELETE FROM label_locks WHERE video_id=? AND user_id=?",
+                    (video_id, user_id))
+
+
+def label_count(con, user_id):
+    """这个工作人员的有效标注总数(奖励兑换用)。软删的不算。"""
+    return con.execute(
+        "SELECT COUNT(*) c FROM labels WHERE labeler_id=? AND deleted_at IS NULL",
+        (user_id,)).fetchone()["c"]
 
 
 # ------------------------------------------------------------ 训练触发 -----

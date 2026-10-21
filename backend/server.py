@@ -685,6 +685,10 @@ def api_videos(x_token: str = Header(default="")):
         hints = TH.video_hints(con, rows)
     except Exception:
         hints = {}          # 提示是锦上添花,算不出不该让整个列表挂掉
+    # 占用锁:一次性查所有未过期的锁,别每个视频查一遍
+    locks = {r["video_id"]: r["username"] for r in con.execute(
+        "SELECT video_id, username FROM label_locks WHERE expires_at >= ?",
+        (D.now(),)).fetchall()}
     out = []
     for r in rows:
         # 以前这里写死 True,不管有没有关键点都说"有骨架" ——
@@ -724,18 +728,25 @@ def api_videos(x_token: str = Header(default="")):
                     # prio:该标红置顶。门槛在 title_hint.PRIO_MIN,
                     # **别在前端再判一次分数**,两处的门槛早晚会对不上。
                     "prio": bool(hints.get(r["id"], {}).get("prio")),
-                    "quality": (hints.get(r["id"], {}).get("quality") or "")})
+                    "quality": (hints.get(r["id"], {}).get("quality") or ""),
+                    "locked_by": locks.get(r["id"])})
     return out
 
 
 @app.get("/api/meta/{vid}")
 def api_meta(vid: str, x_token: str = Header(default="")):
-    if not _need(x_token, ("annotator", "admin")):
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
         return _deny()
     con = _con()
     v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
     if not v:
         return JSONResponse({"error": "找不到该视频"}, status_code=404)
+    # 占用锁:别人正在标这段就不让打开;自己打开不拦(锁在 /api/label_lock 里续期)。
+    holder = D.video_lock(con, int(vid))
+    if holder and holder != u["username"]:
+        return JSONResponse({"error": "这段视频正在被 %s 标注,暂时不能打开。" % holder,
+                             "locked_by": holder}, status_code=409)
     from technique_taxonomy import TAXONOMY
     import build_label_batch as blb
     return {
@@ -758,6 +769,40 @@ def api_meta(vid: str, x_token: str = Header(default="")):
             "SELECT name,detail FROM intake_checks WHERE video_id=? AND passed=0",
             (v["id"],)).fetchall()],
     }
+
+
+# ---------------------------------------------------------------- 占用锁 -----
+@app.post("/api/label_lock")
+async def api_label_lock(req: Request, x_token: str = Header(default="")):
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    con = _con()
+    ok, holder = D.lock_video(con, int(b["video"]), u["id"], u["username"])
+    if not ok:
+        return JSONResponse({"error": "这段视频正在被 %s 标注。" % holder,
+                             "locked_by": holder}, status_code=409)
+    return {"ok": True}
+
+
+@app.delete("/api/label_lock/{vid}")
+def api_label_unlock(vid: str, x_token: str = Header(default="")):
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    con = _con()
+    D.unlock_video(con, int(vid), u["id"])
+    return {"ok": True}
+
+
+@app.get("/api/label_count")
+def api_label_count(x_token: str = Header(default="")):
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    con = _con()
+    return {"count": D.label_count(con, u["id"]), "username": u["username"]}
 
 
 def _work_dir(v):
