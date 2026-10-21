@@ -27,6 +27,9 @@
   和标注台上「我累计已标 N 条」差一条,组员就会以为平台少记了他的。
 - **先写临时文件再 os.replace**:写一半断电或崩溃,原来那份还是完整的,
   不会留下一个打不开的半截文件。
+  进程被硬杀(taskkill /F、断电)时临时文件来不及删 —— 对抗测试里杀 3 次
+  就剩 3 个 `~写入中_*.tmp`,以后也没人收拾。所以每次写之前顺手清掉
+  同目录里 10 分钟以前的(更新的可能是另一个进程正在写的,不碰)。
 - **用户可能正开着 Excel 看这个文件。** Windows 会锁住它,os.replace 报
   PermissionError。这时不报错退出,改写到「标注总表(Excel 正开着时写的新版).xlsx」,
   返回值里说明。等哪次主文件又能写了,顺手删掉那份备用的 ——
@@ -58,6 +61,8 @@ sys.path.insert(0, HERE)
 MAIN_NAME = "标注总表.xlsx"
 BUSY_SUFFIX = "(Excel 正开着时写的新版)"
 DAILY_DIR = "标注表"
+TMP_PREFIX = "~写入中_"
+STALE_TMP_SECS = 600            # 比这更老的临时文件 = 上次写到一半被杀留下的
 NOTE = "这份表是数据库的只读导出,每 30 分钟更新一次;在这里改不会改平台里的标注。"
 NO_USER = "脚本/迁移"          # labeler_id 为空:迁移进来的历史标注、脚本补的
 
@@ -265,7 +270,12 @@ def _replace(src, dst):
 
     杀毒软件扫新文件也会短暂锁住它 —— 那种半秒就放开,不该当成"Excel 开着"。
     三次都不行才认定被占用。
+
+    目标是个**文件夹**时 Windows 也报 PermissionError —— 那不是"被占用",
+    走备用名只会每次都写一份备用的、提示还说"多半是 Excel"。当普通错误抛。
     """
+    if os.path.isdir(dst):
+        raise IsADirectoryError("%s 是个文件夹,不是文件" % dst)
     for k in range(3):
         try:
             os.replace(src, dst)
@@ -276,11 +286,30 @@ def _replace(src, dst):
             time.sleep(0.3)
 
 
+def _sweep_tmp(d):
+    """清掉 d 里上次写到一半被硬杀留下的临时文件(见文件头)。清不掉就算了。"""
+    try:
+        names = os.listdir(d)
+    except OSError:
+        return
+    old = time.time() - STALE_TMP_SECS
+    for n in names:
+        if not (n.startswith(TMP_PREFIX) and n.endswith(".tmp")):
+            continue
+        p = os.path.join(d, n)
+        try:
+            if os.path.getmtime(p) < old:
+                os.remove(p)
+        except OSError:
+            pass
+
+
 def _write_atomic(path, data):
     """先写同目录的临时文件、落盘,再一步换过去。中途出任何事,原文件都不动。"""
     d = os.path.dirname(path)
     os.makedirs(d, exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=d, prefix="~写入中_", suffix=".tmp")
+    _sweep_tmp(d)
+    fd, tmp = tempfile.mkstemp(dir=d, prefix=TMP_PREFIX, suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as f:
             f.write(data)

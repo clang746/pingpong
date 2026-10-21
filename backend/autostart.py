@@ -68,8 +68,8 @@ except Exception:
 TASK_NAME = "乒乓平台自启"
 JOBS = ("server", "worker", "tunnel")
 SCRIPTS = {"server": "server.py", "worker": "worker.py", "tunnel": "tunnel.py"}
-# 起完以后等多久再确认"起来了"(秒)。ngrok 要连外网、握手,几秒钟不够
-WAIT = {"tunnel": 30}
+# 隧道起完以后最多等多久再确认"通了"(秒)。ngrok 要连外网、握手,几秒钟不够
+TUNNEL_WAIT = 30
 
 
 def _log_path():
@@ -153,11 +153,14 @@ def run(jobs=JOBS, quiet=False):
     import run_detached as RD
     started, already = [], []
     dup = duplicates()
+    why = {"worker": "两个 worker 会互相抢库抢 GPU",
+           "server": "两个 server 抢同一个端口,真在服务的只有一个",
+           "tunnel": "两个 tunnel.py 会轮流去连同一个域名"}
     for j, pids in dup.items():
         print("**%s 已经在跑 %d 份**(pid %s)—— 这次不再拉起它。"
               % (j, len(pids), "、".join(map(str, pids))))
-        print("   两个 worker 会互相抢库抢 GPU,先停掉多余的:"
-              "taskkill /PID <多余的> /F")
+        print("   %s,先停掉多余的:taskkill /PID <多余的> /F"
+              % why.get(j, "同一个任务跑几份只会互相抢"))
     for j in jobs:
         if alive(j):
             already.append(j)
@@ -169,10 +172,17 @@ def run(jobs=JOBS, quiet=False):
             continue
         RD.start(j, [])
         # 起完再确认一次,免得把"起失败"记成"起好了"(端口占用就会这样)
-        for _ in range(WAIT.get(j, 5) * 2):
-            time.sleep(0.5)
-            if alive(j):
-                break
+        if j == "tunnel":
+            # 隧道按截止时间等、不按次数:没通时问一次 4040 就要 2 秒
+            # (见 tunnel.online),数 60 次实测要 150 秒,登录时自启就卡在这里两分半
+            end = time.time() + TUNNEL_WAIT
+            while time.time() < end and not alive(j):
+                time.sleep(1)
+        else:
+            for _ in range(10):
+                time.sleep(0.5)
+                if alive(j):
+                    break
         started.append(j if alive(j) else j + "(**没起来,看日志**)")
     line = "%s  拉起: %s | 本来就在跑: %s" % (
         time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -341,7 +351,8 @@ def status():
 def _tunnel_status(pids):
     """隧道那一行:以"通没通"为准,再说是谁起的。"""
     import tunnel
-    t = tunnel.online(want_port=_port())
+    rows = tunnel.status()          # 只问一次 4040:没开时每问一次要 2 秒
+    t = tunnel.online(want_port=_port(), rows=rows)
     if len(pids) > 1:
         print("    %-8s **tunnel.py 跑了 %d 份**(pid %s)—— 该停掉多余的"
               % ("tunnel", len(pids), "、".join(map(str, pids))))
@@ -355,11 +366,11 @@ def _tunnel_status(pids):
         print("    %-8s **没通** —— tunnel.py 在跑(pid %s)但 4040 上没有 %s → 本机 %d,"
               "看 logs/tunnel.log" % ("tunnel", "、".join(map(str, pids)),
                                      tunnel.target_url(), _port()))
-    elif tunnel.status():
+    elif rows:
         # ngrok 开着,但不是这个地址、或者指到了别的端口。自启会去起 tunnel.py;
         # 要是那个 ngrok 占的正是这个域名,tunnel.py 会被拒(334)一直退避 —— 要人看一眼
         print("    %-8s **没指向平台** —— 4040 上的是 %s(要的是 %s → 本机 %d)"
-              % ("tunnel", "、".join("%s → %s" % x for x in tunnel.status()),
+              % ("tunnel", "、".join("%s → %s" % x for x in rows),
                  tunnel.target_url(), _port()))
     else:
         print("    %-8s **没开** —— 外网 %s 打不开平台;开:python backend/run_detached.py tunnel"

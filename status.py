@@ -138,17 +138,16 @@ def jobs():
     # **看行为不看进程**(问 ngrok 本机的 4040 接口)—— 手动开的 ngrok 也算通。
     try:
         import tunnel as TN
-        t = TN.online()
+        rows = TN.status()          # 只问一次 4040:没开时每问一次要 2 秒
+        t = TN.online(rows=rows)
         if t:
             line("  外网隧道:%s → %s" % t)
+        elif rows:
+            line("  外网隧道:**没指向平台** —— 4040 上的是 %s(要的是 %s → 本机 %d)"
+                 % ("、".join("%s → %s" % x for x in rows), TN.target_url(), TN.port()))
         else:
-            rows = TN.status()
-            if rows:
-                line("  外网隧道:**没指向平台** —— 4040 上的是 %s(要的是 %s → 本机 %d)"
-                     % ("、".join("%s → %s" % x for x in rows), TN.target_url(), TN.port()))
-            else:
-                line("  外网隧道:**没开** —— 组员在外网打不开平台(%s)" % TN.target_url())
-                line("      开: python backend/run_detached.py tunnel")
+            line("  外网隧道:**没开** —— 组员在外网打不开平台(%s)" % TN.target_url())
+            line("      开: python backend/run_detached.py tunnel")
     except Exception as e:
         line("  (隧道状态读不到:%s)" % str(e)[:40])
 

@@ -24,6 +24,9 @@ https://yeah-lagoon-mop.ngrok-free.dev 。以前 ngrok 是手动在终端里开�
   ngrok,第二个会被服务端拒掉(ERR_NGROK_334)。所以起之前先问 4040:
   那个地址已经通着、指向本机平台端口(比如用户手动开的那个),就不起,
   每分钟看一眼,它停了再接手;起了以后还是被拒(334),也按退避等。
+  免费账号同时只能开一个 ngrok(ERR_NGROK_108):开着的那个连的要是别的
+  地址/端口,4040 上就看不到目标隧道,这里会去起、被拒,也是按退避等,
+  日志里单独说清是 108,不和"ngrok 自己退出了"混在一起。
 - 判活**直接测行为**(autostart.py 用 online()):问 ngrok 本机的
   http://127.0.0.1:4040/api/tunnels,有这个外网地址、而且 addr 指向本机平台端口
   的隧道才算通。**不认进程名** —— 用户手动开的 ngrok 也是通的,
@@ -63,6 +66,9 @@ BACKOFF_MIN, BACKOFF_MAX = 5, 300       # 秒:5 秒起翻倍,5 分钟封顶
 HEALTHY_SECS = 600                      # 一次连续跑够这么久,退避回到起点
 OTHERS_POLL = 60                        # 别的 ngrok 占着这个地址时,多久看一眼
 DUP_MARKS = ("ERR_NGROK_334", "is already online")
+# 免费账号同时只能有 1 个 ngrok 在线(不管连的是哪个地址)。用户手动开着一个
+# 连别的端口/别的地址的、或者别的电脑上用同一个账号开着,这里起的就会被拒
+ONE_SESSION_MARKS = ("ERR_NGROK_108", "simultaneous ngrok agent sessions")
 
 _child = None                           # 正在跑的 ngrok(Ctrl+C 时要带走它)
 
@@ -101,7 +107,13 @@ def command(exe=None):
 # ------------------------------------------------------------ 判活 -----
 
 def status(timeout=2):
-    """问 ngrok 本机接口现在有哪些隧道。→ [(public_url, addr)];4040 不通返回 []。"""
+    """问 ngrok 本机接口现在有哪些隧道。→ [(public_url, addr)];4040 不通返回 []。
+
+    **回的东西长得不对也返回 [],不抛异常。** 4040 不是 ngrok 专用的端口
+    (别的开发工具也爱用它),对抗测试里回一个 JSON 数组就让这里抛
+    AttributeError —— 它会顺着 autostart.run() 往上冒,整次自启半路崩掉、
+    连 autostart.log 那一行都记不上;tunnel.py 的常驻循环也会跟着退出。
+    """
     # ProxyHandler({}):不走系统代理(见文件头)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
@@ -109,10 +121,14 @@ def status(timeout=2):
             d = json.loads(r.read().decode("utf-8", "replace"))
     except Exception:
         return []
+    tunnels = d.get("tunnels") if isinstance(d, dict) else None
     out = []
-    for t in d.get("tunnels") or []:
-        out.append((t.get("public_url") or "",
-                    str((t.get("config") or {}).get("addr") or "")))
+    for t in tunnels if isinstance(tunnels, list) else []:
+        if not isinstance(t, dict):
+            continue
+        cfg = t.get("config")
+        addr = cfg.get("addr") if isinstance(cfg, dict) else None
+        out.append((str(t.get("public_url") or ""), str(addr or "")))
     return out
 
 
@@ -147,10 +163,15 @@ def local_port(addr):
     return {"http": 80, "https": 443}.get(scheme.lower())
 
 
-def online(url=None, want_port=None):
-    """目标地址的隧道通着、而且指向本机平台端口吗?→ (public_url, addr) / None"""
+def online(url=None, want_port=None, rows=None):
+    """目标地址的隧道通着、而且指向本机平台端口吗?→ (public_url, addr) / None
+
+    rows:已经问过的 status() 结果,给了就不再问一遍。**4040 没人听时 Windows
+    要 2 秒才报"连不上"**(实测 127.0.0.1 上拒绝连接也是 2.0 秒),
+    一屏状态里问三遍就是 6 秒。
+    """
     url, want_port = _norm(url or target_url()), want_port or port()
-    for pub, addr in status():
+    for pub, addr in (status() if rows is None else rows):
         if _norm(pub) == url and local_port(addr) == want_port:
             return pub, addr
     return None
@@ -163,8 +184,13 @@ def say(msg):
 
 
 def _announce(p, wait=30):
-    """ngrok 起来以后看它通了没有,记一行(warn 级日志不会说"通了")。"""
-    for _ in range(wait):
+    """ngrok 起来以后看它通了没有,记一行(warn 级日志不会说"通了")。
+
+    按截止时间等,不按次数:4040 还没起来时每问一次要 2 秒(见 online),
+    数 30 次实际是 90 秒,提示里的"起了 30 秒"就不对了。
+    """
+    end = time.time() + wait
+    while time.time() < end:
         if p.poll() is not None:
             return
         t = online()
@@ -178,21 +204,33 @@ def _announce(p, wait=30):
 
 
 def _run_once(cmd):
-    """起一次 ngrok,把它的输出转进日志,直到它退出。→ (退出码, 是不是被"地址已在线"拒的)"""
+    """起一次 ngrok,把它的输出转进日志,直到它退出。
+
+    → (退出码, 被拒的原因:"334" 地址已在线 / "108" 账号只能开一个 / None)
+    """
     global _child
     _child = p = subprocess.Popen(
         cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace")
     threading.Thread(target=_announce, args=(p,), daemon=True).start()
-    dup = False
-    for ln in p.stdout:
-        ln = ln.rstrip()
-        if not ln:
-            continue
-        print(ln, flush=True)
-        if any(m in ln for m in DUP_MARKS):
-            dup = True
-    return p.wait(), dup
+    why = None
+    try:
+        for ln in p.stdout:
+            ln = ln.rstrip()
+            if not ln:
+                continue
+            print(ln, flush=True)
+            if any(m in ln for m in DUP_MARKS):
+                why = "334"
+            elif why is None and any(m in ln for m in ONE_SESSION_MARKS):
+                why = "108"
+    except Exception:
+        # 这边读日志出了事(比如日志盘写满了),ngrok 本身可能还活着。
+        # 不带走它的话,下一轮会再起一个 —— 两个抢同一个域名
+        if p.poll() is None:
+            p.kill()
+        raise
+    return p.wait(), why
 
 
 def loop(cmd=None, rounds=None, sleep=time.sleep, run_once=None):
@@ -223,14 +261,22 @@ def loop(cmd=None, rounds=None, sleep=time.sleep, run_once=None):
         say("起 ngrok:%s" % subprocess.list2cmdline(c))
         t0 = time.time()
         try:
-            code, dup = run_once(c)
+            code, why = run_once(c)
         except OSError as e:          # ngrok.exe 找不到 / 起不来
-            code, dup = "起不来:%s" % e, False
+            code, why = "起不来:%s" % e, None
+        except Exception as e:
+            # 别的意外也只算这一轮失败。这个脚本没人看着:一个没接住的异常
+            # 就是整个隧道停掉,直到下次开机才有人把它拉起来
+            code, why = "出错:%s: %s" % (type(e).__name__, e), None
         ran = time.time() - t0
         if ran >= HEALTHY_SECS:
             wait = BACKOFF_MIN
-        if dup:
+        if why == "334":
             say("同一个地址已经有别的 ngrok 在线(ERR_NGROK_334)—— 不抢,%d 秒后再看" % wait)
+        elif why == "108":
+            say("这个 ngrok 账号同时只能开一个(ERR_NGROK_108)—— 这台或别的电脑上"
+                "已经开着一个(可能连的不是 %s → 本机 %d),%d 秒后再看"
+                % (target_url(), port(), wait))
         else:
             say("ngrok 退出了(%s,跑了 %.0f 秒),%d 秒后重启" % (code, ran, wait))
         sleep(wait)
@@ -251,7 +297,7 @@ def main():
         if not rows:
             print("4040 不通 —— 这台机器上没有 ngrok 在跑(外网访问不了平台)")
             return 1
-        mine = online()
+        mine = online(rows=rows)
         for pub, addr in rows:
             print("%s → %s%s" % (pub, addr, "   <- 平台的外网地址"
                                  if mine and (pub, addr) == mine else ""))
@@ -267,7 +313,7 @@ def main():
                             else "没通,真跑时会起上面这条"))
         return 0
     if not exe:
-        say("找不到 ngrok(PATH 里没有,%%LOCALAPPDATA%%\\Microsoft\\WindowsApps 也没有)"
+        say("找不到 ngrok(PATH 里没有,%LOCALAPPDATA%\\Microsoft\\WindowsApps 也没有)"
             "—— 照样按退避重试,装好以后会自己接上")
     try:
         loop()
