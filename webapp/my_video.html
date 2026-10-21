@@ -92,9 +92,9 @@
  .me-row{display:flex;align-items:center;gap:10px;padding:7px 0;
          border-bottom:1px solid var(--border-2, #eae1cc);font-size:var(--fs-m, 14px);flex-wrap:wrap}
  .me-row:last-child{border-bottom:0}
- /* 色块的颜色不能改（要和画面上的骨架对得上）；纸上加一圈 1px 深色描边（照样稿标注台的选人盒），
-    1 号的黄、3 号的浅绿放在纸上才看得见。描边用 box-shadow 画，不占尺寸 */
- .chip{width:14px;height:14px;border-radius:3px;flex:0 0 auto;box-shadow:0 0 0 1px #1e160a8c}
+ /* 色块的颜色不能改（要和画面上的骨架对得上）；纸上加一圈 1px 深色描边（和标注台人员列表的色块同一种：
+    --text-3 的深墨），1 号的黄、3 号的浅绿放在纸上才看得见。描边用 box-shadow 画，不占尺寸 */
+ .chip{width:14px;height:14px;border-radius:3px;flex:0 0 auto;box-shadow:0 0 0 1px var(--text-3, #4f4535)}
  .me-row .who{flex:1 1 auto;min-width:8em}
  .me-row .sub2{color:var(--muted, #675a46);font-size:var(--fs-xs, 12px);margin-left:6px}
  /* 「这是我」照纸张皮次按钮：控件底 + 控件边框 + 墨色字（原来借用 --border-2 当按钮底）。
@@ -125,8 +125,13 @@
   .card{padding:14px 15px}
   .play > .thin{padding:4px 15px 14px}
   .well{padding:6px 6px 8px}
-  /* 文字链接（去登录、撤销）：上下各加 11px 内边距凑够 40px 高。行内元素的上下内边距不占版面，只扩点击区（同首页、上传页） */
-  .msg a,#me-undo{padding:11px 0}
+  /* 文字链接（去登录、撤销）：上下加内边距凑够 40px 高。行内元素的上下内边距不占版面，只扩点击区（同首页、上传页）。
+     「去登录」是 14px 字，加 11px 就够；「撤销」在 12px 小字里，字框矮 3px，加 11px 只有 37px。
+     「撤销」正上方紧挨着「还有 N 个人…展开」（40px 高），上下平分会把撤销的点击区伸进展开链接底下 3~5px，
+     点展开的下沿会变成撤销（实测）。所以上面只加 7px、下面加 19px（下面只有保存提示的小字，不能点），
+     实测 41px 高，和展开链接不重叠 */
+  .msg a{padding:11px 0}
+  #me-undo{padding:7px 0 19px}
  }
 </style>
 <script src="/topbar.js"></script>
