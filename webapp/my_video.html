@@ -8,7 +8,8 @@
 <style>
  body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
       background:var(--bg, #f2ead6);color:var(--text, #2a2419)}
- .wrap{max-width:900px;margin:0 auto;padding:18px 16px 60px}
+ /* 左右边距 16→20px：和首页、上传、我的记录、管理台统一，切页时左边缘不跳（手机上照旧 16px，见文末） */
+ .wrap{max-width:900px;margin:0 auto;padding:18px 20px 60px}
  .back{color:var(--accent-text, #244d88);text-decoration:none;font-size:var(--fs-m, 14px);display:inline-flex;
        align-items:center;min-height:40px}
  /* 文字链接（去登录、展开、撤销）：原来每个都内联写死浅蓝（深底上的色），纸上统一用纸上的蓝字（同首页、上传页、账号页） */
@@ -35,8 +36,9 @@
     纸张皮：原来靠左侧 3px 色条区分，v2 禁用清单不许用左侧竖条，照样稿「质检警告」改成整框 2px 粗边
     （1.5px 会被取整成 1px），内边距 11/13 → 10/12 抵掉多出的 1px，框的高度不变。
     字照纸张皮 .pp-note 一律墨色，颜色放在底和边上。两级照旧：严重 = 红底红边、标题也是红字，最显眼；
-    其他 = 提醒色（橄榄金）的底和边。上面的重新分析说明条是 1px 细边，比警告轻一档（原来它也没有色条） */
- .warn{border-radius:var(--radius-l, 6px);padding:10px 12px;font-size:var(--fs-m, 14px);line-height:1.7;
+    其他 = 提醒色（橄榄金）的底和边。上面的重新分析说明条是 1px 细边，比警告轻一档（原来它也没有色条）。
+    圆角用警告块那档 --radius-m（纸上和卡片一样是 6px），和标注台的质检提醒同一个变量 */
+ .warn{border-radius:var(--radius-m, 6px);padding:10px 12px;font-size:var(--fs-m, 14px);line-height:1.7;
        margin-bottom:10px;color:var(--text, #2a2419)}
  .warn.hard{background:var(--danger-bg, #f7e3d8);border:2px solid var(--danger-3, #a5221c)}
  .warn.soft{background:var(--warn-bg, #e7e1d0);border:2px solid var(--warn, #6b5300)}
@@ -100,7 +102,7 @@
  /* 「这是我」照纸张皮次按钮：控件底 + 控件边框 + 墨色字（原来借用 --border-2 当按钮底）。
     已选的「✓ 这是你」是成功色：浅绿底、绿边、绿字 */
  .me-row button{min-height:40px;padding:0 14px;border-radius:var(--radius-s, 4px);border:1px solid var(--border-strong, #c8b994);
-                background:var(--surface-2, #fffcf3);color:var(--text, #2a2419);font-family:inherit;font-size:var(--fs-m, 14px);cursor:pointer;
+                background:var(--surface-2, #fffcf3);color:var(--text, #2a2419);font-family:inherit;font-size:var(--fs-m, 14px);font-weight:500;cursor:pointer;
                 transition:background-color .16s}
  .me-row button.on{background:var(--ok-bg, #e2e8d9);border-color:var(--ok-border, #93af91);color:var(--ok, #2a6637);font-weight:600;cursor:default}
  @media (hover:hover){ .me-row button:not(.on):hover{background:var(--hover, #eeebe2)} }
@@ -121,6 +123,8 @@
 
  /* 手机（媒体查询放在样式表最后，同优先级后写的赢） */
  @media (max-width:560px){
+  /* 手机页边距左右 16px，和其他页一样（上边距照旧 18px：最上面是「← 我的记录」，它自己有 40px 高） */
+  .wrap{padding-left:16px;padding-right:16px}
   /* 卡片左右内边距 15px（加 1px 边 = 16px，和页边距一样；同首页、上传页、账号页） */
   .card{padding:14px 15px}
   .play > .thin{padding:4px 15px 14px}

@@ -31,7 +31,9 @@
   //      是不带 #tb 的全局规则，排在 <head> 最后，会盖掉账号页、管理台自己的同名胶囊；
   //      纸张这一支不再盖，页面里的胶囊归页面自己的规则管。
   //      胶囊的描边用 inset 阴影画，不占尺寸，顶栏高度不会因此变。
-  // 导航项、按身份补链接的顺序和时机、红点、注册按钮、窄屏规则、字体字号全部照旧。
+  //   4. 窄屏 ≤560px：文字链接的点击区扩到 40px 高（样子和位置不变，见 paperCss 末尾）；
+  //      注册按钮按边框盒算 40px 高（原来实际 50px），未登录时顶栏从 70px 回到 60px。
+  // 导航项、按身份补链接的顺序和时机、红点、窄屏规则、字体字号全部照旧。
   var de = document.documentElement;
   var PAPER = !!(de && de.dataset && de.dataset.skin === 'paper');
 
@@ -94,8 +96,23 @@
      '#tb .brand{margin-right:14px}#tb a{margin-right:12px}' +
      '#tb .brand svg{display:none}' +
      '#tb .role{display:none}' +
+     // 注册按钮：原来的本意是「点击区做到 40px」（见深色那一支的注释），但 min-height 只管内容区，
+     // 再加上下各 5px 内边距实际是 50px 高，未登录时顶栏被撑到 70px。纸张这一支按边框盒算，正好 40px
      '#tb .btn{padding:5px 11px;min-height:40px;display:inline-flex;' +
-     'align-items:center}}';
+     'align-items:center;box-sizing:border-box}' +
+     // 手机上文字链接的点击区扩到 40px 高，**样子和位置一像素都不动**：
+     // 链接自己加内边距、再用同样大的负外边距抵掉，占的位置不变，能点的范围变大。
+     // 上 8px 正好够到顶栏顶边（顶栏上内边距 8px），下 12.5px：登录后顶栏只有 39.5px 高，
+     // 要到 40px 得伸出顶栏底边 0.5px，所以顶栏和右块竖直方向不再裁切，横向照旧裁（clip）。
+     // 左右各 6px 正好填满链接之间 12px 的空隙，相邻两个不重叠。
+     // 不认识 overflow:clip 的旧浏览器整段跳过，和原来一样。
+     '@supports (overflow:clip){' +
+     '#tb,#tb .right{overflow-x:clip;overflow-y:visible}' +
+     '#tb .left a,#tb .right a:not(.btn){padding:8px 6px 12.5px;' +
+     'margin-top:-8px;margin-bottom:-12.5px}' +
+     '#tb .left a{margin-left:-6px;margin-right:6px}' +
+     '#tb .left .brand{margin-right:8px}' +
+     '#tb .right a:not(.btn){margin-left:-6px;margin-right:-6px}}}';
   }
 
   var css = document.createElement('style');

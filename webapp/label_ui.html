@@ -22,7 +22,9 @@
  /* 备注框写的是 width:100%，原版按内容盒算，加上内边距和边框会比盒子宽 20px 左右。
     原版盒子没边框看不出来；纸上盒子有 1px 线，框就明显戳出盒子右边。按边框盒算，宽度正好贴齐 */
  .box input:not([type=checkbox]){box-sizing:border-box}
- button{cursor:pointer}
+ /* 按钮字重 500：和首页、上传、账号、球台、管理台的按钮一个样（纸张皮 .pp-btn 也是 500）。
+    中文 Windows 上雅黑没有 500 这一档，显示和 400 一样；手机上的中文字体有，会稍微实一点 */
+ button{cursor:pointer;font-weight:500}
  /* 悬停：浅底上往深里走（深底那套「变亮」在纸上会把字吃掉）。只给有鼠标的设备：
     触屏上点过之后 :hover 会一直粘着，看着像按钮卡在按下状态（三页同一写法，下面的悬停都这样包） */
  @media (hover:hover){ button:hover{background:var(--hover, #eeebe2)} }
@@ -281,9 +283,10 @@
       </div>
     </div>
     <div id="vlist"></div>
-    <!-- 纸上照提示条的「提醒」：淡橄榄金底 + 2px 边（粗边多出的 1px 从内边距里扣），字是墨色 -->
+    <!-- 纸上照提示条的「提醒」：淡橄榄金底 + 2px 边（粗边多出的 1px 从内边距里扣），字是墨色。
+         圆角用警告块那档（6px，原版也是 6px），和「我的视频」里骨架跟错人的警告一个样 -->
     <div id="warn" style="display:none;background:var(--warn-bg, #e7e1d0);border:2px solid var(--warn, #6b5300);
-         color:var(--text, #2a2419);border-radius:var(--radius-s, 4px);padding:9px 11px;margin-bottom:10px;
+         color:var(--text, #2a2419);border-radius:var(--radius-m, 6px);padding:9px 11px;margin-bottom:10px;
          font-size:13px;line-height:1.6"></div>
     <!-- 放映框：视频 + 骨架开关 + 时间轴放在同一块深色底里，见样式表 .vwell 的说明。
          只是外面多包了一层，里面三样的结构、顺序、id 都和原版一样 -->
