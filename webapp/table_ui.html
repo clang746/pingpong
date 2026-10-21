@@ -102,8 +102,9 @@
    .wrap{padding:24px 16px 48px}
    /* 卡片左右内边距 15px（加 1px 边 = 16px，和页边距一样）：卡片里的字和三页一样离屏幕边 32px */
    .card{padding:14px 15px}
-   /* 「去登录」是 12px 小字链接：上下各加 11px 内边距凑够点击区。行内元素的上下内边距不占版面（同首页） */
-   #list a{padding:11px 0}
+   /* 「去登录」是 12px 小字链接：上下加内边距凑够点击区。行内元素的上下内边距不占版面（同首页）。
+      12px 的字框比 14px 矮 3px，加 11px 只有 37px 高，要加 13px 才够 40px（实测 37px → 41px，同成长页的「去上传」） */
+   #list a{padding:13px 0}
  }
 </style>
 <script src="/topbar.js"></script>
