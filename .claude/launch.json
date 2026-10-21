@@ -3,14 +3,17 @@
   "configurations": [
     {
       "name": "平台",
+      "url": "http://127.0.0.1:8620",
+      "port": 8620
+    },
+    {
+      "name": "样稿",
       "runtimeExecutable": "C:\\Users\\23108\\Miniconda3\\envs\\Pose2Sim\\python.exe",
       "runtimeArgs": [
-        "E:\\乒乓球动作识别\\backend\\server.py"
+        "E:\\乒乓球动作识别\\design\\样稿\\serve.py",
+        "8630"
       ],
-      "port": 8620,
-      "env": {
-        "PINGPONG_PORT": "8620"
-      }
+      "port": 8630
     }
   ]
 }
