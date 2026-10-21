@@ -192,6 +192,7 @@
   <label style="color:#888;font-size:12px"><input type="checkbox" id="onlyskel" checked
     onchange="fillList()" style="vertical-align:-2px"> 只看已画骨架的</label>
   <span id="skelinfo" style="color:#888;font-size:12px"></span>
+  <span id="mylabelcount" style="color:#ffd9a0;font-weight:bold;margin-left:10px"></span>
   <span id="time">0.00s</span>
   <button onclick="jump(-1)">← 上一个疑似挥拍</button>
   <button onclick="jump(1)">下一个疑似挥拍 →</button>
@@ -384,6 +385,7 @@ async function loadVideos(){
   var got = await (await api('/api/videos')).json();
   ALL = Array.isArray(got) ? got : [];
   fillList();
+  loadMyCount();          // 个人累计计数
   var first = ALL.filter(function(v){ return v.skeleton; })[0] || ALL[0];
   if (first) pick(first.name);
 }
@@ -529,7 +531,8 @@ function renderList(todo, done){
       '<span class="meta">' + esc(v.subset) +
       (v.labeled ? ' · ' + prog(v) : '') +
       (v.lstatus === 'done' ? ' · ✓标完' : '') +
-      (v.skeleton ? '' : ' · 无骨架') + '</span>' +
+      (v.skeleton ? '' : ' · 无骨架') +
+      (v.locked_by ? ' · 被' + esc(v.locked_by) + '占用' : '') + '</span>' +
       // 缺口提示:为什么该先标这个。**只出现在选视频这一步** ——
       // 绝不放到技术按钮旁边,那会诱导标注者顺着提示误标,
       // 而错标比不标有害得多(不标只是慢,错标污染训练集且极难发现)。
@@ -572,13 +575,48 @@ function remindDone(vid){
         '标完了记得回去点。', true, false, true);
 }
 
+async function unlockVideo(vid){
+  try {
+    await api('/api/label_lock/' + encodeURIComponent(vid), {method: 'DELETE'});
+  } catch(e){ /* 释放是尽力而为,锁本身有超时兜底 */ }
+}
+
+async function loadMyCount(){
+  // 我累计标了多少条(奖励兑换用)。标注页加载时取一次。
+  try {
+    var r = await api('/api/label_count');
+    var d = await r.json();
+    if (d && d.count !== undefined) q('mylabelcount').textContent = '我累计已标 ' + d.count + ' 条';
+  } catch(e){}
+}
+
+// 关页面/刷新时释放当前锁。锁有 30 分钟超时兜底,这里只是尽量及时。
+window.addEventListener('beforeunload', function(){
+  if (PICKED){
+    try {
+      fetch('/api/label_lock/' + encodeURIComponent(PICKED),
+            {method: 'DELETE', headers: {'X-Token': tok()}, keepalive: true});
+    } catch(e){}
+  }
+});
+
 async function pick(name){
   // 这里 q('vid').value 往往已经是新的了(列表点选先改值再触发 change),
   // 所以"上一段"用 PICKED 记,不读 select
-  if (PICKED && PICKED !== name) remindDone(PICKED);
+  if (PICKED && PICKED !== name){
+    remindDone(PICKED);
+    unlockVideo(PICKED);       // 释放上一个视频的锁
+  }
+  // 加锁:别人正在标就拦住,不打开、也不切走当前正在看的
+  var lk = await post('/api/label_lock', {video: parseInt(name, 10)});
+  if (!lk.ok){
+    alert(lk.why || '这段视频正在被占用,暂时不能打开。');
+    if (PICKED) q('vid').value = PICKED;
+    return;
+  }
   PICKED = name;
   meta = await (await api('/api/meta/' + encodeURIComponent(name))).json();
-  if (meta.error){ alert(meta.error); return; }
+  if (meta.error){ alert(meta.error); unlockVideo(name); return; }
   // <video src> 发不出自定义头,所以令牌走查询参数。
   // 视频接口现在是要鉴权的 —— 不挡的话按 id 数一遍就能把别人的视频全拉走。
   V.src = '/video/' + encodeURIComponent(name) + '?t=' + encodeURIComponent(tok());
@@ -954,6 +992,7 @@ function drawSkel(){
 function bumpLabeled(name, delta){
   var v = ALL.filter(function(x){ return x.name === name; })[0];
   setLabeled(name, ((v && v.labeled) || 0) + delta);
+  loadMyCount();          // 标一条,个人累计刷新
 }
 function setLabeled(name, n){
   for (var i = 0; i < ALL.length; i++){
