@@ -147,7 +147,8 @@
   /* ── 提醒：橄榄金（纸上亮黄亮橙都看不见，和「不确定」同色） ── */
   --warn:          #6b5300;   /* 提醒文字、管理员胶囊、模型来源胶囊 */
   --warn-2:        #6b5300;   /* 提醒框里的字 */
-  --warn-3:        #7a5c00;   /* 高亮：首页大数字、拍摄要求关键词、我的视频当前位置（页面底 5.2:1） */
+  --warn-3:        #7a5c00;   /* 高亮：我的视频当前位置（页面底 5.2:1）。深色皮里首页大数字、拍摄要求关键词也用它，
+                                 纸上这两处改用 --text-strong：金色在纸上等于「提醒 / 不确定」，涂在计数和要点上会被读成警告 */
   --warn-4:        #8a6d00;   /* 提醒框左边的色条（只当线用） */
   --warn-bg:       #e7e1d0;   /* 提醒块底 */
   --warn-bg-2:     #e3dcc9;   /* 提醒胶囊底 */
@@ -215,8 +216,11 @@
  */
 html[data-skin="paper"]{color-scheme:light;background-color:var(--bg)}
 :where([data-skin="paper"] body){background-color:var(--bg);color:var(--text)}
-:where([data-skin="paper"] a){color:var(--accent-text-3)}
-:where([data-skin="paper"] a:hover){color:var(--accent-hover)}
+:where([data-skin="paper"] a){color:var(--accent-text-3);text-underline-offset:3px}
+/* 悬停一律只给有鼠标的设备：触屏上点过之后 :hover 会一直粘着，看着像卡在按下状态 */
+@media (hover:hover){
+  :where([data-skin="paper"] a:hover){color:var(--accent-hover)}
+}
 :where([data-skin="paper"]) :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 :where([data-skin="paper"] :is(button,input,select,textarea)){color:var(--text);background-color:var(--surface-2);border-color:var(--border-strong)}
 :where([data-skin="paper"] :is(button,select,summary)){cursor:pointer}
@@ -230,24 +234,30 @@ html[data-skin="paper"]{color-scheme:light;background-color:var(--bg)}
 :where([data-skin="paper"] th){color:var(--muted)}
 :where([data-skin="paper"] :is(code,kbd)){background-color:var(--surface-2);color:var(--text)}
 
-/* 按钮：主按钮 / 次按钮 / 文字按钮 / 危险按钮。高度用 min-height 定死，不靠 padding 凑 */
-:where([data-skin="paper"]) .pp-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+/* 按钮：主按钮 / 次按钮 / 文字按钮 / 危险按钮。高度用 min-height 定死，不靠 padding 凑。
+   border-box：36px（手机 40px）是连边框在内的外框高度，和样稿一样；不写的话 1px 上下边会再加 2px */
+:where([data-skin="paper"]) .pp-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box;
   min-height:36px;padding:0 16px;border:1px solid transparent;border-radius:var(--radius-s);
   font:inherit;font-size:var(--fs-m);font-weight:500;line-height:1.2;white-space:nowrap;text-decoration:none;
   cursor:pointer;transition:background-color .16s,border-color .16s,color .16s}
 :where([data-skin="paper"]) .pp-btn-primary{background-color:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-:where([data-skin="paper"]) .pp-btn-primary:hover{background-color:var(--accent-hover);border-color:var(--accent-hover);color:var(--on-accent)}
 :where([data-skin="paper"]) .pp-btn-secondary{background-color:var(--surface-2);border-color:var(--border-strong);color:var(--text)}
-:where([data-skin="paper"]) .pp-btn-secondary:hover{background-color:var(--hover);color:var(--text)}
 :where([data-skin="paper"]) .pp-btn-danger{background-color:var(--danger-3);border-color:var(--danger-3);color:var(--on-accent)}
 :where([data-skin="paper"]) .pp-btn-text{padding:2px 0;border:0;background:none;color:var(--accent-text-3)}
-:where([data-skin="paper"]) .pp-btn-text:hover{text-decoration:underline;text-underline-offset:4px}
 :where([data-skin="paper"]) .pp-btn:disabled{opacity:.6;cursor:default}
+/* 悬停只给有鼠标的设备（同上面的链接）：手机上点完不会一直停在悬停色 */
+@media (hover:hover){
+  :where([data-skin="paper"]) .pp-btn-primary:hover{background-color:var(--accent-hover);border-color:var(--accent-hover);color:var(--on-accent)}
+  :where([data-skin="paper"]) .pp-btn-secondary:hover{background-color:var(--hover);color:var(--text)}
+  :where([data-skin="paper"]) .pp-btn-text:hover{text-decoration:underline;text-underline-offset:4px}
+}
 /* 输入框 */
 :where([data-skin="paper"]) .pp-input{width:100%;min-height:36px;padding:0 12px;box-sizing:border-box;
   border:1px solid var(--border-strong);border-radius:var(--radius-s);background-color:var(--surface-2);
   color:var(--text);font:inherit;font-size:var(--fs-m)}
-:where([data-skin="paper"]) .pp-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+/* 焦点框写透明而不是 none：平时看不见；Windows 高对比度模式会去掉阴影、把框线换成系统色，
+   写 none 的话那时聚焦的输入框就一点标记都没有了（账号页、上传页同样写法） */
+:where([data-skin="paper"]) .pp-input:focus{outline:2px solid transparent;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 /* 卡片：靠 1px 线和底色分层，不用浮起来的阴影 */
 :where([data-skin="paper"]) .pp-card{background-color:var(--surface);border:1px solid var(--border);
   border-radius:var(--radius-l);padding:16px}
@@ -258,13 +268,15 @@ html[data-skin="paper"]{color-scheme:light;background-color:var(--bg)}
   color:var(--muted);white-space:nowrap;border-bottom:1px solid var(--border)}
 :where([data-skin="paper"]) .pp-table td{padding:6px 8px;border-bottom:1px solid var(--border-2);vertical-align:baseline}
 :where([data-skin="paper"]) .pp-table tbody tr:last-child td{border-bottom:0}
-/* 提示条：说明 / 成功 / 提醒 / 失败。字一律是墨色，颜色只放在底和边上；提醒、失败用 1.5px 粗边 */
+/* 提示条：说明 / 成功 / 提醒 / 失败。字一律是墨色，颜色只放在底和边上；提醒、失败用 2px 粗边。
+   不写 1.5px：Edge/Chrome 把边框宽度向下取整到整像素（实测 1x、2x、3x 屏都是），1.5px 画出来就是 1px，
+   和普通框一样细，「加粗」等于没做。粗边多出的 1px 从内边距里扣（10/12 → 9/11），框的大小不变（账号页、上传页同样做法） */
 :where([data-skin="paper"]) .pp-note{padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius-s);
   background-color:var(--surface-2);color:var(--text);font-size:var(--fs-m);line-height:1.7}
 :where([data-skin="paper"]) .pp-note.is-info{background-color:var(--accent-bg);border-color:var(--accent-line)}
 :where([data-skin="paper"]) .pp-note.is-ok{background-color:var(--ok-bg-2);border-color:var(--ok-border)}
-:where([data-skin="paper"]) .pp-note.is-warn{background-color:var(--warn-bg);border:1.5px solid var(--warn)}
-:where([data-skin="paper"]) .pp-note.is-danger{background-color:var(--danger-bg);border:1.5px solid var(--danger-3)}
+:where([data-skin="paper"]) .pp-note.is-warn{background-color:var(--warn-bg);border:2px solid var(--warn);padding:9px 11px}
+:where([data-skin="paper"]) .pp-note.is-danger{background-color:var(--danger-bg);border:2px solid var(--danger-3);padding:9px 11px}
 /* 状态胶囊：边框用 inset 阴影画，不占尺寸 */
 :where([data-skin="paper"]) .pp-pill{display:inline-block;padding:0 9px;border-radius:var(--radius-pill);
   font-size:var(--fs-xs);line-height:1.7;white-space:nowrap;background-color:var(--hover);color:var(--text-3);
@@ -273,9 +285,11 @@ html[data-skin="paper"]{color-scheme:light;background-color:var(--bg)}
 :where([data-skin="paper"]) .pp-pill.is-warn{background-color:var(--warn-bg-2);color:var(--warn);box-shadow:inset 0 0 0 1px var(--warn-border)}
 :where([data-skin="paper"]) .pp-pill.is-danger{background-color:var(--danger-bg-2);color:var(--danger-2);box-shadow:inset 0 0 0 1px var(--danger-border)}
 :where([data-skin="paper"]) .pp-pill.is-info{background-color:var(--accent-bg);color:var(--accent-text-4);box-shadow:inset 0 0 0 1px var(--accent-line)}
-/* 模型结论标签：四种一样大、一样粗，只换颜色和边框样式；「还没学会」是虚线框 */
-:where([data-skin="paper"]) .pp-tag{display:inline-flex;align-items:center;gap:8px;min-width:104px;height:28px;
-  padding:0 8px;border:1.5px solid;border-radius:2px;font-size:var(--fs-m);font-weight:600;line-height:1;white-space:nowrap}
+/* 模型结论标签：四种一样大、一样粗，只换颜色和边框样式；「还没学会」是虚线框。
+   边框 2px（1.5px 会被取整成 1px，见上面提示条）；border-box，外框照样稿是 28px 高、至少 104px 宽，
+   多出的 1px 边从左右内边距里扣（8 → 7），字的位置不变 */
+:where([data-skin="paper"]) .pp-tag{display:inline-flex;align-items:center;gap:8px;box-sizing:border-box;min-width:104px;height:28px;
+  padding:0 7px;border:2px solid;border-radius:2px;font-size:var(--fs-m);font-weight:600;line-height:1;white-space:nowrap}
 :where([data-skin="paper"]) .pp-tag.is-ok{color:var(--ok);border-color:var(--ok);background-color:var(--ok-bg)}
 :where([data-skin="paper"]) .pp-tag.is-unsure{color:var(--unsure);border-color:var(--unsure);background-color:var(--unsure-bg)}
 :where([data-skin="paper"]) .pp-tag.is-unknown{color:var(--unknown);border-color:var(--unknown);border-style:dashed;background-color:var(--unknown-bg)}

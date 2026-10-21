@@ -59,7 +59,7 @@
      'background-position:0 calc(100% - 3px),0 calc(100% - 1px),0 100%;' +
      'font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}' +
      '#tb a{color:var(--text-3, #4f4535);text-decoration:none;margin-right:16px}' +
-     '#tb a:hover{color:var(--accent-text-3, #244d88)}' +
+     '@media (hover:hover){#tb a:hover{color:var(--accent-text-3, #244d88)}}' +
      '#tb .brand{display:inline-flex;align-items:center;gap:6px;' +
      'color:var(--text, #2a2419);font-weight:600;margin-right:22px}' +
      '#tb .brand svg{width:20px;height:20px;flex:none}' +
@@ -74,7 +74,7 @@
      '#tb .right a{margin:0}' +
      '#tb .btn{background:var(--accent, #2b5797);color:var(--on-accent, #ffffff);' +
      'padding:6px 14px;border-radius:6px}' +
-     '#tb .btn:hover{background:var(--accent-hover, #21467b);color:var(--on-accent, #ffffff)}' +
+     '@media (hover:hover){#tb .btn:hover{background:var(--accent-hover, #21467b);color:var(--on-accent, #ffffff)}}' +
      '#tb .role{padding:2px 9px;border-radius:20px;font-size:12px}' +
      '#tb .dot{display:inline-block;min-width:18px;height:18px;line-height:18px;' +
      'text-align:center;background:var(--danger-3, #a5221c);color:var(--on-accent, #ffffff);' +
