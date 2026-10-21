@@ -108,6 +108,17 @@ async function refresh(){
   showMe(r.data);
 }
 
+// 登录/注册成功之后。用户 2026-10-21 定:登录后直接进标注台。
+// 只对进得去标注台的身份跳(工作人员、管理员):普通用户打开 /label 只会看到
+// "需要工作人员权限",所以照旧原地刷新成"当前身份"那几张卡。
+// 新注册的账号默认是普通用户,也就不跳。身份以 /api/me 为准,不信登录接口的返回。
+async function afterLogin(){
+  var r = await api('/api/me');
+  if (!r.data.logged_in){ showAuth(); return; }
+  if (r.data.role === 'annotator' || r.data.role === 'admin'){ location.href = '/label'; return; }
+  showMe(r.data);
+}
+
 function showAuth(mode){
   // 从别处点"注册"过来时直接停在注册页签,别让人再点一次
   if (!mode) mode = /[?&]reg=1/.test(location.search) ? 'reg' : 'login';
@@ -136,7 +147,7 @@ function showAuth(mode){
     var body = {username: q('u').value.trim(), password: q('p').value};
     if (!body.username || !body.password){ msg('m', false, '用户名和密码都要填'); return; }
     var r = await api(mode==='login' ? '/api/login' : '/api/register', body);
-    if (r.data.token){ setTok(r.data.token); refresh(); }
+    if (r.data.token){ setTok(r.data.token); afterLogin(); }
     else msg('m', false, r.data.error || '出错了');
   };
   // **两个框都要绑**:原来只绑了密码框,在用户名框按手机键盘的"前往"没反应。
