@@ -215,6 +215,11 @@
  *    特异度等于一个类，压得过页面的 button{} 这类元素规则，压不过页面自己的类规则。
  */
 html[data-skin="paper"]{color-scheme:light;background-color:var(--bg)}
+/* 竖向滚动条一直显示：长页有滚动条、短页没有，居中的内容会差半条滚动条宽（约 8px），
+   顶栏右边的用户名差一整条，切页时看着在左右跳。短页上显示的是不能拖的空滚动条。
+   不用 scrollbar-gutter:stable：短页上会空出一条底色，顶栏和它的拍面下沿在那里断开。
+   只对占位置的滚动条（Windows 桌面）起作用，手机上的浮层滚动条不受影响 */
+html[data-skin="paper"]{overflow-y:scroll}
 :where([data-skin="paper"] body){background-color:var(--bg);color:var(--text)}
 :where([data-skin="paper"] a){color:var(--accent-text-3);text-underline-offset:3px}
 /* 悬停一律只给有鼠标的设备：触屏上点过之后 :hover 会一直粘着，看着像卡在按下状态 */

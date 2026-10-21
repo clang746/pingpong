@@ -8,7 +8,9 @@
 <style>
  body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
       background:var(--bg, #f2ead6);color:var(--text, #2a2419)}
- .wrap{max-width:820px;margin:0 auto;padding:34px 20px 60px}
+ /* 内容宽 820→900px：首页、上传、我的记录、我的视频、管理台统一成 900px + 左右 20px、上 34px，
+    在这几页之间切换，标题和左边缘不跳（账号页是窄表单、球台和标注台是宽工作台，各自保留） */
+ .wrap{max-width:900px;margin:0 auto;padding:34px 20px 60px}
  /* 链接：原来本页没写链接颜色，深底上是浏览器默认蓝；纸上显式用纸上的蓝字 */
  .wrap a{color:var(--accent-text-3, #244d88);text-underline-offset:3px}
  /* 悬停只给有鼠标的设备（三页同一写法）：触屏点过之后 :hover 会一直粘着 */
