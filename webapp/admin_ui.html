@@ -47,6 +47,9 @@
     粗边写 2px，不写 1.5px：Edge 把边框宽度向下取整，1.5px 画出来就是 1px；内边距 14→13px 抵掉多出的 1px，框的大小和原版一样 */
  .warn{background:var(--danger-bg, #f7e3d8);border:2px solid var(--danger-3, #a5221c);color:var(--text, #2a2419);
       padding:13px;border-radius:var(--radius-m, 6px)}
+ /* 提醒框里的链接（用管理员账号登录）：普通链接蓝压在浅红底上只有 6.8:1，不到正文的 7:1；
+    换深一档的蓝（就是链接悬停色），7.6:1。悬停时颜色不再变，改成下划线加粗 */
+ .warn a{color:var(--accent-hover, #21467b)}
  /* 待审数字红点。字色原来用 --text-strong（深色皮里是最亮的白），纸上它是最深的墨，压在红底上看不清，改用 --on-accent。
     圆角原来借 --radius-l（深色皮里 10px，正好是 20px 高的一半）；纸上 --radius-l 收成了 6px，红点会变成圆角方块，改用胶囊圆角 */
  .dot{display:inline-block;min-width:20px;height:20px;line-height:20px;
@@ -72,6 +75,7 @@
   button.no:hover{border-color:var(--danger-3, #a5221c)}
   select:hover{background:var(--hover, #eeebe2)}
   a:hover{color:var(--accent-hover, #21467b)}
+  .warn a:hover{text-decoration-thickness:2px}
  }
  @media (prefers-reduced-motion:reduce){button,select{transition:none}}
 
