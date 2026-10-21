@@ -8,6 +8,10 @@
 (Windows 事件 1074)。这期间标注台打不开、上传进不来,而没有任何人知道 ——
 组员那边只会看到"页面打不开",不会有人想到是后台没开。
 
+2026-10-21 加了第三样:**外网隧道**(ngrok,见 tunnel.py)。组员大多不和这台
+电脑在同一个 WiFi 里,进平台全靠 https://yeah-lagoon-mop.ngrok-free.dev ;
+以前 ngrok 是手动开的,重启一次外网就断一次。用户选了「加进开机自启」。
+
 ## 怎么做的(以及几条硬约束)
 
 - **登录时触发,不要管理员权限、不改系统服务**:这台机器是用户自己的
@@ -24,7 +28,13 @@
   进程会被静默回收,表现是"退出码 0 但输出文件是空的")。
 - **幂等**:已经在跑的一律不重复拉。判断方式是**直接测行为**,不猜:
     server —— 连 127.0.0.1:<端口>,连得上就是活的(它根本不写心跳);
-    worker —— 问操作系统谁在跑 worker.py。
+    worker —— 问操作系统谁在跑 worker.py;
+    tunnel —— 问 ngrok 本机的 4040 接口:有一条外网地址是目标地址、
+              addr 指向本机平台端口的隧道才算活。**不认进程**:用户手动开的
+              ngrok 也是活的 —— 不认它的话开机时会去起第二个,而同一个免费
+              域名只能连一个,第二个会被拒(ERR_NGROK_334)。
+              tunnel.py 在跑但隧道还没通(比如开机时网还没好,它在退避重试),
+              也不再起第二份 —— 它自己会接上。
   **不信心跳**:几个 worker 写同一个 `worker.json`,互相覆盖,
   留下的 pid 可能属于已经退出的那个,于是"看起来没人在跑"。
   2026-09-20 就是这么变出 4 个 worker 的(3 个在空等 GPU 锁)。
@@ -34,7 +44,7 @@
 
 ## 用法
 
-    python backend/autostart.py status     # 装没装、上次触发、现在谁在跑
+    python backend/autostart.py status     # 装没装、上次触发、现在谁在跑、隧道通没通
     python backend/autostart.py run        # 立刻按幂等规则补齐(计划任务执行的就是它)
     python backend/autostart.py install    # 注册登录时触发的计划任务
     python backend/autostart.py uninstall  # 拆掉
@@ -56,7 +66,10 @@ except Exception:
     pass
 
 TASK_NAME = "乒乓平台自启"
-JOBS = ("server", "worker")
+JOBS = ("server", "worker", "tunnel")
+SCRIPTS = {"server": "server.py", "worker": "worker.py", "tunnel": "tunnel.py"}
+# 隧道起完以后最多等多久再确认"通了"(秒)。ngrok 要连外网、握手,几秒钟不够
+TUNNEL_WAIT = 30
 
 
 def _log_path():
@@ -106,18 +119,29 @@ def worker_alive():
     return bool(running_pids("worker.py"))
 
 
+def tunnel_alive():
+    """**直接测行为**:4040 上有目标外网地址、指向本机平台端口的隧道才算活。
+
+    不看是谁起的 —— 用户手动开的 ngrok 也算(见文件头)。
+    """
+    import tunnel
+    return tunnel.online(want_port=_port()) is not None
+
+
 def alive(job):
-    return server_alive() if job == "server" else worker_alive()
+    return {"server": server_alive, "worker": worker_alive,
+            "tunnel": tunnel_alive}[job]()
 
 
 def duplicates():
     """同一个任务跑了不止一份 → {任务: [pid, ...]}。
 
     两个 worker 会同时抢库、抢 GPU;两个 server 抢不到端口会当场退出,
-    但那会留下"看着起来了其实没起"的假象。两种都要报出来。
+    但那会留下"看着起来了其实没起"的假象;两个 tunnel.py 会轮流去连同一个
+    域名,一个连上、另一个一直被拒着刷日志。都要报出来。
     """
     out = {}
-    for job, script in (("server", "server.py"), ("worker", "worker.py")):
+    for job, script in SCRIPTS.items():
         pids = running_pids(script)
         if len(pids) > 1:
             out[job] = pids
@@ -129,21 +153,36 @@ def run(jobs=JOBS, quiet=False):
     import run_detached as RD
     started, already = [], []
     dup = duplicates()
+    why = {"worker": "两个 worker 会互相抢库抢 GPU",
+           "server": "两个 server 抢同一个端口,真在服务的只有一个",
+           "tunnel": "两个 tunnel.py 会轮流去连同一个域名"}
     for j, pids in dup.items():
         print("**%s 已经在跑 %d 份**(pid %s)—— 这次不再拉起它。"
               % (j, len(pids), "、".join(map(str, pids))))
-        print("   两个 worker 会互相抢库抢 GPU,先停掉多余的:"
-              "taskkill /PID <多余的> /F")
+        print("   %s,先停掉多余的:taskkill /PID <多余的> /F"
+              % why.get(j, "同一个任务跑几份只会互相抢"))
     for j in jobs:
         if alive(j):
             already.append(j)
             continue
+        if j == "tunnel" and running_pids(SCRIPTS[j]):
+            # tunnel.py 在跑、隧道没通:它在退避重试(多半是网还没好),
+            # 再起一份只会两个抢同一个域名
+            already.append(j + "(tunnel.py 在跑但隧道还没通,看 logs/tunnel.log)")
+            continue
         RD.start(j, [])
         # 起完再确认一次,免得把"起失败"记成"起好了"(端口占用就会这样)
-        for _ in range(10):
-            time.sleep(0.5)
-            if alive(j):
-                break
+        if j == "tunnel":
+            # 隧道按截止时间等、不按次数:没通时问一次 4040 就要 2 秒
+            # (见 tunnel.online),数 60 次实测要 150 秒,登录时自启就卡在这里两分半
+            end = time.time() + TUNNEL_WAIT
+            while time.time() < end and not alive(j):
+                time.sleep(1)
+        else:
+            for _ in range(10):
+                time.sleep(0.5)
+                if alive(j):
+                    break
         started.append(j if alive(j) else j + "(**没起来,看日志**)")
     line = "%s  拉起: %s | 本来就在跑: %s" % (
         time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -203,7 +242,7 @@ def install_startup():
         f.write("rem 乒乓平台开机自启。删掉这个文件即可取消。\r\n")
         f.write('start "" "%s" "%s" run\r\n' % (exe, script))
     print("已装(启动文件夹):%s" % pth)
-    print("  登录后会自动补齐 server / worker,已经在跑的不会重复拉。")
+    print("  登录后会自动补齐 server / worker / tunnel(外网隧道),已经在跑的不会重复拉。")
     print("  取消:删掉上面那个文件,或 python backend/autostart.py uninstall")
     return 0
 
@@ -295,9 +334,11 @@ def status():
     if lt:
         print("    上次自启脚本记录: %s" % lt)
     print("现在的状态:")
-    for j, script in (("server", "server.py"), ("worker", "worker.py")):
+    for j, script in SCRIPTS.items():
         pids = running_pids(script)
-        if not pids:
+        if j == "tunnel":
+            _tunnel_status(pids)
+        elif not pids:
             print("    %-8s **没在跑**" % j)
         elif len(pids) == 1:
             print("    %-8s 在跑 (pid %d)" % (j, pids[0]))
@@ -305,6 +346,35 @@ def status():
             print("    %-8s **跑了 %d 份**(pid %s)—— 该停掉多余的"
                   % (j, len(pids), "、".join(map(str, pids))))
     return 0
+
+
+def _tunnel_status(pids):
+    """隧道那一行:以"通没通"为准,再说是谁起的。"""
+    import tunnel
+    rows = tunnel.status()          # 只问一次 4040:没开时每问一次要 2 秒
+    t = tunnel.online(want_port=_port(), rows=rows)
+    if len(pids) > 1:
+        print("    %-8s **tunnel.py 跑了 %d 份**(pid %s)—— 该停掉多余的"
+              % ("tunnel", len(pids), "、".join(map(str, pids))))
+    if t and pids:
+        print("    %-8s 通着 %s → %s(tunnel.py pid %s)"
+              % ("tunnel", t[0], t[1], "、".join(map(str, pids))))
+    elif t:
+        print("    %-8s 通着 %s → %s(不是 tunnel.py 起的,是另外开的 ngrok;"
+              "自启认它,不会再起第二个)" % ("tunnel", t[0], t[1]))
+    elif pids:
+        print("    %-8s **没通** —— tunnel.py 在跑(pid %s)但 4040 上没有 %s → 本机 %d,"
+              "看 logs/tunnel.log" % ("tunnel", "、".join(map(str, pids)),
+                                     tunnel.target_url(), _port()))
+    elif rows:
+        # ngrok 开着,但不是这个地址、或者指到了别的端口。自启会去起 tunnel.py;
+        # 要是那个 ngrok 占的正是这个域名,tunnel.py 会被拒(334)一直退避 —— 要人看一眼
+        print("    %-8s **没指向平台** —— 4040 上的是 %s(要的是 %s → 本机 %d)"
+              % ("tunnel", "、".join("%s → %s" % x for x in rows),
+                 tunnel.target_url(), _port()))
+    else:
+        print("    %-8s **没开** —— 外网 %s 打不开平台;开:python backend/run_detached.py tunnel"
+              % ("tunnel", tunnel.target_url()))
 
 
 def main():
