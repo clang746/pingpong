@@ -64,6 +64,9 @@ JOBS = {
     "landing": ("landing_jobs.py", [], None),
     # 网站后端也该脱离会话 —— 否则关掉终端手机就访问不了平台了
     "server": ("server.py", [], "fastapi"),
+    # 外网隧道(ngrok,见 tunnel.py):组员不在同一个 WiFi 里全靠它。
+    # 只用标准库,不挑环境
+    "tunnel": ("tunnel.py", [], None),
 }
 
 # 能力名 -> 一段用来验证的代码。返回码 0 表示这个解释器满足。

@@ -1595,6 +1595,18 @@ def _start_backups():
             print("  备份:", D.backup(reason))
         except Exception as e:
             print("  [警告] 备份失败(%s):%s" % (reason, e))
+        # 顺手把全部标注导出成 Excel(用户 2026-10-21:"标好的数据应该是实际储存在
+        # 本地的",选了「加,自动导出」)。和备份分开兜:备份失败照样导;
+        # 导出出任何错都只打印 —— 不拦启动、不让备份循环停掉(见 label_export.py)。
+        try:
+            import label_export
+            r = label_export.export()
+            print("  标注表: %s(%d 条)" % (r["主文件"] or r["每日"] or "这次没写成",
+                                          r["行数"]["全部标注"]))
+            if r["提示"]:
+                print("    [注意] " + r["提示"])
+        except Exception as e:
+            print("  [警告] 标注表导出失败(%s):%s: %s" % (reason, type(e).__name__, e))
 
     once("启动")
 
