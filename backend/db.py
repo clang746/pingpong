@@ -268,6 +268,7 @@ def connect():
     _ensure_quality_note(con)
     _ensure_growth_technique(con)
     _ensure_landing(con)
+    _ensure_label_person(con)     # 要在 _ensure_label_guard 之前:先加列,再装引用这些列的触发器
     _ensure_label_guard(con)      # 要在 _ensure_label_batch 之后:触发器引用 source/batch_id
     return con
 
@@ -576,7 +577,8 @@ def add_label(con, video_id, t_sec, labeler_id=None, **kw):
     return add_label_replacing(con, video_id, t_sec, labeler_id, **kw)[0]
 
 
-def add_label_replacing(con, video_id, t_sec, labeler_id=None, **kw):
+def add_label_replacing(con, video_id, t_sec, labeler_id=None,
+                        track_id=None, track_npz=None, track_box=None, **kw):
     """存一条标注,**同一拍已有的标注以新的为准**。→ (新 id, [被替换的旧 id])
 
     用户 2026-09-19 定的规矩:"如果有重复的标注以新的为准"。
@@ -595,10 +597,11 @@ def add_label_replacing(con, video_id, t_sec, labeler_id=None, **kw):
     with con:
         cur = con.execute(
             "INSERT INTO labels(video_id,t_sec,technique,quality,defect,"
-            "nonpose,note,labeler_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            "nonpose,note,labeler_id,created_at,track_id,track_npz,track_box)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
             (video_id, t, kw.get("technique"),
              kw.get("quality"), kw.get("defect"), kw.get("nonpose"),
-             kw.get("note"), labeler_id, now()))
+             kw.get("note"), labeler_id, now(), track_id, track_npz, track_box))
         lid = cur.lastrowid
         _mark_provenance(con, lid, PROV_PLATFORM)     # 平台标注台上逐拍标的
         old = [r["id"] for r in con.execute(
@@ -712,7 +715,8 @@ def _ensure_label_batch(con):
                     " ON labels(batch_id)")
 
 
-def add_labels_batch(con, video_id, times, labeler_id=None, **kw):
+def add_labels_batch(con, video_id, times, labeler_id=None,
+                     track_id=None, track_npz=None, track_box=None, **kw):
     """把一段区间内的多拍一次性标成同一个技术。→ (batch_id, 写入数, 跳过数)
 
     **区间里已经有标注的拍会跳过,不覆盖。** 人工逐拍标注是更强的证据,
@@ -730,11 +734,12 @@ def add_labels_batch(con, video_id, times, labeler_id=None, **kw):
                 continue
             con.execute(
                 "INSERT INTO labels(video_id,t_sec,technique,quality,defect,"
-                "nonpose,note,labeler_id,created_at,source,batch_id)"
-                " VALUES(?,?,?,?,?,?,?,?,?,'batch',?)",
+                "nonpose,note,labeler_id,created_at,source,batch_id,"
+                "track_id,track_npz,track_box)"
+                " VALUES(?,?,?,?,?,?,?,?,?,'batch',?,?,?,?)",
                 (video_id, t, kw.get("technique"), kw.get("quality"),
                  kw.get("defect"), kw.get("nonpose"), kw.get("note"),
-                 labeler_id, now(), bid))
+                 labeler_id, now(), bid, track_id, track_npz, track_box))
             _mark_provenance(con, con.execute("SELECT last_insert_rowid()").fetchone()[0],
                              PROV_PLATFORM_BATCH)    # 平台上整段批量标的
             have.append(t)
@@ -1041,6 +1046,15 @@ _GUARDS = {
           OR OLD.batch_id IS NOT NEW.batch_id
         BEGIN SELECT RAISE(ABORT,
           '已存的标注内容不许改写:要改就存一条新的,以新为准会替换旧的'); END""",
+    # "标的是谁"三列和上面的内容列是同一套冻住规矩:要改人,在同一时刻重新存一条。
+    "guard_labels_track_frozen": """
+        CREATE TRIGGER IF NOT EXISTS guard_labels_track_frozen
+        BEFORE UPDATE OF track_id, track_npz, track_box ON labels
+        WHEN OLD.track_id IS NOT NEW.track_id
+          OR OLD.track_npz IS NOT NEW.track_npz
+          OR OLD.track_box IS NOT NEW.track_box
+        BEGIN SELECT RAISE(ABORT,
+          '标注记的是哪个人不能改:要改人,在同一时刻重新存一条(旧的进回收站)'); END""",
     "guard_videos_keep_labeled": """
         CREATE TRIGGER IF NOT EXISTS guard_videos_keep_labeled BEFORE DELETE ON videos
         WHEN EXISTS (SELECT 1 FROM labels WHERE video_id=OLD.id)
@@ -1095,6 +1109,31 @@ _GUARDS = {
           '标完了的视频只能由组员自己撤回(db.set_label_status 带 user_id),自动程序和脚本不许改');
         END""",
 }
+
+
+def _ensure_label_person(con):
+    """给 labels 加"标的是谁"三列、me_jobs 加 why 列。要放在 _ensure_label_guard 之前:
+    guard_labels_track_frozen 引用这三列,列不齐就装,labels 上每个 UPDATE 都会报
+    no such column(软删、恢复、替换全失效)。只在列缺时 ALTER,不碰已存的行。
+    """
+    tabs = {r["name"] for r in con.execute(
+        "SELECT name FROM sqlite_master WHERE type='table'")}
+    if "labels" not in tabs:
+        return                       # 全新的库:init() 建完表后下次再装
+    cols = [r["name"] for r in con.execute("PRAGMA table_info(labels)")]
+    with con:
+        if "track_id" not in cols:
+            con.execute("ALTER TABLE labels ADD COLUMN track_id INTEGER")
+        if "track_npz" not in cols:
+            con.execute("ALTER TABLE labels ADD COLUMN track_npz TEXT")
+        if "track_box" not in cols:
+            con.execute("ALTER TABLE labels ADD COLUMN track_box TEXT")
+        # me_jobs 的 why:NULL 或 'self'(上传者"这是我")/ 'label'(标注要用)。
+        # me_jobs 表是 _ensure_label_guard 建的,老库里可能已经有。
+        if "me_jobs" in tabs:
+            mcols = [r["name"] for r in con.execute("PRAGMA table_info(me_jobs)")]
+            if "why" not in mcols:
+                con.execute("ALTER TABLE me_jobs ADD COLUMN why TEXT")
 
 
 def _ensure_label_guard(con):
@@ -1172,7 +1211,8 @@ def _ensure_label_guard(con):
             created_at  TEXT NOT NULL,
             started_at  TEXT,
             finished_at TEXT,
-            note        TEXT)""")
+            note        TEXT,
+            why         TEXT)""")
         con.execute("CREATE INDEX IF NOT EXISTS idx_me_jobs_status ON me_jobs(status)")
         # 每条标注的出处:来自哪张表的哪一行,技术是"文件夹名整段铺的"还是"逐拍看过的"。
         # **按 label id 挂在旁边,不改 labels 的行**(标注内容是冻住的)。
@@ -1188,6 +1228,10 @@ def _ensure_label_guard(con):
             at        TEXT NOT NULL)""")
         for name, sql in _GUARDS.items():
             if name not in have:
+                if name == "guard_labels_track_frozen" and not (
+                        "track_id" in cols and "track_npz" in cols
+                        and "track_box" in cols):
+                    continue    # 三列还没加上,装了这个触发器 labels 上每个 UPDATE 都会 no such column
                 con.execute(sql)
 
 
@@ -1378,20 +1422,24 @@ def me_job(con, video_id, track_id):
                        " ORDER BY id DESC LIMIT 1", (video_id, track_id)).fetchone()
 
 
-def queue_me_job(con, video_id, track_id):
-    """排一个重跑任务。同一 (视频, 轨迹) 已经排着、在跑或跑完的不重复排。→ 任务行"""
+def queue_me_job(con, video_id, track_id, why=None):
+    """排一个重跑任务。同一 (视频, 轨迹) 已经排着、在跑或跑完的不重复排。→ 任务行
+    why:NULL 或 'self'(上传者"这是我")/ 'label'(标注要用)。"""
     j = me_job(con, video_id, track_id)
     if j and j["status"] in ("queued", "running", "done"):
         return j
     with con:
-        con.execute("INSERT INTO me_jobs(video_id, track_id, status, created_at)"
-                    " VALUES(?,?,'queued',?)", (video_id, track_id, now()))
+        con.execute("INSERT INTO me_jobs(video_id, track_id, status, created_at, why)"
+                    " VALUES(?,?,'queued',?,?)", (video_id, track_id, now(), why))
     return me_job(con, video_id, track_id)
 
 
 def claim_me_job(con):
-    """worker 领一个排着的任务(领不到返回 None)。两个 worker 不会领到同一个。"""
-    for j in con.execute("SELECT * FROM me_jobs WHERE status='queued' ORDER BY id").fetchall():
+    """worker 领一个排着的任务(领不到返回 None)。两个 worker 不会领到同一个。
+    上传者的"这是我"优先,标注触发的靠后。"""
+    for j in con.execute(
+            "SELECT * FROM me_jobs WHERE status='queued'"
+            " ORDER BY CASE WHEN COALESCE(why,'self')='self' THEN 0 ELSE 1 END, id").fetchall():
         with con:
             cur = con.execute("UPDATE me_jobs SET status='running', started_at=?"
                               " WHERE id=? AND status='queued'", (now(), j["id"]))

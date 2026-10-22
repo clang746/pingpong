@@ -66,8 +66,8 @@ STALE_TMP_SECS = 600            # 比这更老的临时文件 = 上次写到一�
 NOTE = "这份表是数据库的只读导出,每 30 分钟更新一次;在这里改不会改平台里的标注。"
 NO_USER = "脚本/迁移"          # labeler_id 为空:迁移进来的历史标注、脚本补的
 
-LABEL_HEAD = ("标注编号", "视频编号", "视频名", "第几秒", "技术", "动作规范", "缺陷",
-              "非姿态问题", "备注", "标注人", "标注时间", "来源", "批次", "状态",
+LABEL_HEAD = ("标注编号", "视频编号", "视频名", "第几秒", "标的是谁", "技术", "动作规范",
+              "缺陷", "非姿态问题", "备注", "标注人", "标注时间", "来源", "批次", "状态",
               "删除时间", "删除人", "删除理由")
 USER_HEAD = ("标注人", "生效条数", "在回收站条数", "最近一次标注时间")
 DONE_HEAD = ("视频编号", "视频名", "动作", "谁", "什么时候", "备注")
@@ -102,6 +102,13 @@ def _state(r):
     if r.get("superseded_by"):
         return "已被第 %d 条替换" % r["superseded_by"]
     return "在回收站"
+
+
+def _track_name(r):
+    """标的是谁:NULL 写"没记人(算系统原来跟的人)",K 写"轨迹 K"。"""
+    if r.get("track_id") is None:
+        return "没记人(算系统原来跟的人)"
+    return "轨迹 %d" % r["track_id"]
 
 
 def _read(db_path):
@@ -145,7 +152,8 @@ def _rows(data):
         lab_rows.append((
             r["id"], r["video_id"],
             videos.get(r["video_id"], "(视频已不在库里)"),
-            r["t_sec"], r.get("technique"), r.get("quality"), r.get("defect"),
+            r["t_sec"], _track_name(r),
+            r.get("technique"), r.get("quality"), r.get("defect"),
             r.get("nonpose"), r.get("note"),
             _who(users, r.get("labeler_id")),
             r.get("created_at"),

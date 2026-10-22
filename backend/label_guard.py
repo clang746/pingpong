@@ -33,7 +33,8 @@ import db as D
 
 BAD, WARN, OK = "✗", "⚠", "✓"
 CONTENT = ("video_id", "t_sec", "technique", "quality", "defect", "nonpose",
-           "note", "labeler_id", "created_at")
+           "note", "labeler_id", "created_at",
+           "track_id", "track_npz", "track_box")
 
 
 def _raw(path, ro=False):
@@ -58,6 +59,7 @@ def check_guards(con, say):
     lab = con.execute("SELECT id, video_id FROM labels ORDER BY id LIMIT 1").fetchone()
     vid = con.execute("SELECT id FROM videos WHERE COALESCE(label_status,'')<>'done'"
                       " LIMIT 1").fetchone()
+    lcols = [r["name"] for r in con.execute("PRAGMA table_info(labels)")]
     probes = []
     if lab:
         probes += [("硬删一条标注", "DELETE FROM labels WHERE id=%d" % lab["id"]),
@@ -65,6 +67,12 @@ def check_guards(con, say):
                     "UPDATE labels SET technique=COALESCE(technique,'')||'x'"
                     " WHERE id=%d" % lab["id"]),
                    ("删掉有标注的视频", "DELETE FROM videos WHERE id=%d" % lab["video_id"])]
+        if "track_id" in lcols:
+            probes.append(("改写一条标注记的是哪个人",
+                           "UPDATE labels SET track_id=COALESCE(track_id,-1)+1"
+                           " WHERE id=%d" % lab["id"]))
+        else:
+            say(WARN, "labels 还没加'标的是谁'这一列,跳过'改人'这条试探")
     if vid:
         probes.append(("不留记录直接把视频改成标完了",
                        "UPDATE videos SET label_status='done' WHERE id=%d" % vid["id"]))
@@ -101,7 +109,8 @@ def check_vs_backup(con, say, users, base=None):
     now = {r["id"]: r for r in con.execute("SELECT * FROM labels")}
     gone = [i for i in old if i not in now]
     changed = [i for i in old if i in now and
-               any(old[i][c] != now[i][c] for c in CONTENT if c in old[i].keys())]
+               any(old[i][c] != now[i][c] for c in CONTENT
+                   if c in old[i].keys() and c in now[i].keys())]
     if gone:
         say(BAD, "备份里有、现在库里**没了**的标注 %d 条(被硬删):%s" % (len(gone), gone[:20]))
     if changed:
