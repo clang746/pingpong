@@ -420,10 +420,12 @@ def main():
     ap.add_argument("--watch", action="store_true", help="常驻轮询")
     ap.add_argument("--interval", type=int, default=30)
     ap.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+    ap.add_argument("--me-only", action="store_true",
+                    help="只跑重跑任务,不处理新视频(库副本上测重跑链用,别碰真处理目录)")
     args = ap.parse_args()
     os.makedirs(PROCESSED_DIR, exist_ok=True)
     if not args.watch:
-        n = run_once(args.device)
+        n = 0 if args.me_only else run_once(args.device)
         m = run_me_jobs(args.device)
         print(f"本轮处理完成 {n} 个,按上传者选的人重跑 {m} 个")
         return
@@ -435,7 +437,7 @@ def main():
         _HB[0] = None
     while True:
         try:
-            n = run_once(args.device)
+            n = 0 if args.me_only else run_once(args.device)
             if n:
                 print(f"  处理了 {n} 个,继续等待...")
             m = run_me_jobs(args.device)

@@ -129,6 +129,84 @@ def auto_track(wd):
     return k, ov[k]
 
 
+def follow_frac(wd, track_id):
+    """me/<K>/ 重跑出来的单人骨架,落在 K 号多人轨迹采样帧上的比例。
+    比法和 auto_overlap 一样:关键点中位距离 < MATCH_TORSO 个躯干长才算对上。
+    → 比例 或 None(没跑、没骨架、认不出躯干)。这是"重跑有没有跟住 K"的旁证。"""
+    from skeleton_sequence import load_keypoints
+    tr, _ = _tracks(wd)
+    me = me_dir(wd, track_id)
+    got = load_keypoints(me)
+    if not tr or got is None:
+        return None
+    t = next((x for x in tr if x["tid"] == int(track_id)), None)
+    if t is None:
+        return None
+    kp, sc, fr, _fps = got
+    tl = _torso(kp, sc)
+    if tl is None:
+        return None
+    idx = {int(f): i for i, f in enumerate(fr)}
+    hit = n = 0
+    for f, tk, tsc in zip(t["frames"], t["kp"], t["sc"]):
+        if int(f) not in idx:
+            continue
+        i = idx[int(f)]
+        ok = (sc[i] > .3) & (tsc > .3)
+        if ok.sum() < 5:
+            continue
+        d = float(np.median(np.linalg.norm(kp[i][ok] - tk[ok], axis=1))) / tl
+        n += 1
+        if d < MATCH_TORSO:
+            hit += 1
+    return round(hit / n, 3) if n else None
+
+
+def ensure_track_skeleton(con, v, track_id):
+    """某人第一次被标(逐拍或批量存成功之后),如果要用 me/<K>/ 而它又不能用,
+    就排一个重跑任务。→ 任务行 或 None(不需要排)
+
+    规则(规划 §3.2):
+      - K 就是系统原来跟的人(auto_overlap >= SAME_FRAC)→ 不排,用原来那份
+      - me/K 结果可用 → 不排
+      - 最近一个任务 queued/running → 不排(已经在排)
+      - 最近一个 done 但结果不能用 → 标 failed + 排新的
+      - 最近一个 failed → 不自动重排(要人点重试),免得注定失败的任务反复占 GPU
+      - 一个都没有 → 排队 why='label'
+    不走 choose():不写 self_pick_log、不改 subjects、不重算成长。
+    """
+    from label_person import me_result_ok
+    wd = work_dir(v)
+    k = int(track_id)
+    if float(auto_overlap(wd).get(k, 0.0)) >= SAME_FRAC:
+        return None                      # K 就是系统原来跟的人,不用重算
+    if me_result_ok(wd, k):
+        return None                      # 结果能用
+    j = D.me_job(con, v["id"], k)
+    if j and j["status"] in ("queued", "running"):
+        return j
+    if j and j["status"] == "done":
+        # 记着跑完了,结果却不能用(文件没了 / 指纹对不上):标 failed + 重排
+        with con:
+            con.execute("UPDATE me_jobs SET status='failed',"
+                        " note='结果作废:多人骨架重跑过 / 文件不见了'"
+                        " WHERE id=?", (j["id"],))
+    elif j and j["status"] == "failed":
+        return None                      # 失败不自动重排,要人点重试
+    # 排队。me_jobs 没有唯一约束,两个组员同时存可能排出两份 —— BEGIN IMMEDIATE 挡一下。
+    with con:
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            j2 = D.me_job(con, v["id"], k)
+            if not (j2 and j2["status"] in ("queued", "running")):
+                con.execute("INSERT INTO me_jobs(video_id, track_id, status,"
+                            " created_at, why) VALUES(?,?,'queued',?,'label')",
+                            (v["id"], k, D.now()))
+        finally:
+            con.execute("COMMIT")
+    return D.me_job(con, v["id"], k)
+
+
 def guide_for(wd, track_id):
     """→ frame_idx -> 中心点 或 None。多人轨迹每 4 帧一个点,中间线性插值;
     两点相隔太远(人丢了)或在轨迹覆盖范围外,返回 None —— 那几帧宁可空着。
@@ -322,21 +400,47 @@ def choose(con, v, track_id, user_id):
 def run_job(con, job, model):
     """worker 调:按引导轨迹逐帧重跑单人骨架,存进 me 目录;跑完若它仍是当前的"我",
     重算成长记录。→ (ok, 说明)。调用方负责持 gpu_lock。"""
+    import json
     import types
     import batch_reference as br
+    import label_person as LP
     v = con.execute("SELECT * FROM videos WHERE id=?", (job["video_id"],)).fetchone()
     if not v:
         return False, "视频不存在"
     wd = work_dir(v)
-    out = me_dir(wd, job["track_id"])
+    k = int(job["track_id"])
+    out = me_dir(wd, k)
     os.makedirs(out, exist_ok=True)
     name = os.path.basename(glob.glob(os.path.join(wd, "*_angles.csv"))[0])[:-len("_angles.csv")]
     args = types.SimpleNamespace(hand="right", stride=1, top_peaks=3)
     br.analyze_one(model, v["stored_path"], out, name, args,
-                   guide=guide_for(wd, job["track_id"]))
+                   guide=guide_for(wd, k))
+    # 旁证:重跑用的引导是谁、这份 persons 的指纹、跟没跟住 K。训练和诊断按它核对。
+    tr, _ = _tracks(wd)
+    t = next((x for x in (tr or []) if x["tid"] == k), None)
+    inferred_hand = (t or {}).get("info", {}).get("持拍手")
+    try:
+        src = {
+            LP.SOURCE_FP_KEY: LP.persons_fp(wd),
+            "track_id": k,
+            "why": job["why"] if "why" in job.keys() else None,
+            "hand": "right",                 # 现在所有骨架都按右手算(自动骨架也一样)
+            "inferred_hand": inferred_hand,  # 多人轨迹摘要里推的持拍手,只作旁证
+            "follow_frac": follow_frac(wd, k),
+            "finished_at": D.now(),
+        }
+        with open(os.path.join(out, LP.SOURCE_FILE), "w", encoding="utf-8") as f:
+            json.dump(src, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        # 旁证写失败不该把整个重跑判成失败:骨架已经算好了
+        print("    写 _来源.json 失败(不影响结果):", e)
     # 先标 done 再算成长:growth_source 看的是任务状态
     D.finish_me_job(con, job["id"], True, "重跑完成")
-    if D.current_self_pick(con, v["id"]) == int(job["track_id"]):
+    why = job["why"] if "why" in job.keys() else None
+    if D.current_self_pick(con, v["id"]) == k:
         ok = save_growth(con, v)
         return True, "重跑完成" + ("" if ok else ",但成长记录算不出(数据不全/太短)")
+    # 标注触发的任务,上传者根本没点"这是我",不该说"上传者已改选别人"
+    if why == "label":
+        return True, "重跑完成(标注用骨架)"
     return True, "重跑完成(上传者已改选别人,结果先存着,改回来直接用)"
