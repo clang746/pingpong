@@ -45,6 +45,12 @@ from video_dedup import (canonical_id, confirmed_duplicate,  # noqa: E402
                           duplicates_of, group_of_dir)
 from excluded_videos import is_excluded  # noqa: E402
 import video_identity as VI  # noqa: E402
+# 一拍记的是哪个人、配哪副骨架(两个人都能标):口径全在 label_person 一份。
+# 它会顺带 import db / self_pick,同样**只加载模块,不连库**
+import label_person as LP  # noqa: E402
+# 记了人的新标注配拍容差:组员是停在这个人的击球时刻上标的,
+# 1.5 秒会配到相邻那一拍(单人挥拍间隔约 1.07 秒)。和逐拍对照用同一个数
+from stroke_technique import HUMAN_TOL_S as EXPLICIT_TOL  # noqa: E402
 
 RA = P.under("reference_analysis")
 # 中英对照来自全项目唯一权威分类表(technique_taxonomy.py),不再各脚本各留一份
@@ -344,13 +350,25 @@ def _exclusions():
     return out
 
 
-def _db_skip(r, why):
+# DB_SKIPS 每条的"类别":对账脚本(reconcile_label_sources)按它归类,
+# 不去猜"原因"那句人话。记了人的三类直接用 label_person 的说法
+SK_UNMAPPED = "分类表里没有"
+SK_EXCLUDED = "排除名单"
+SK_NODIR = "没有分析目录"
+SK_BADID = "骨架身份对不上"
+SK_NOSKEL = "角度表缺失/切不出挥拍"
+SK_NOMATCH = "附近没有挥拍"
+SK_NOMATCH_EXPLICIT = "新标注 %.1f 秒内没有这个人的拍" % EXPLICIT_TOL
+
+
+def _db_skip(r, why, cat):
     DB_SKIPS.append({"标注id": r["lid"], "视频": r["orig_name"],
                      "时间": r["t_sec"], "技术": r["technique"] or "",
-                     "出处": r["kind"] or "?", "原因": why})
+                     "出处": r["kind"] or "?", "原因": why,
+                     "类别": cat, "标的是谁": LP.who(r["track_id"])})
 
 
-def harvest_db(tol=1.5):
+def harvest_db(tol=1.5, tol_explicit=EXPLICIT_TOL):
     """从平台库取用户标注 -> (X, y_slug, groups, 出处, 对账)。
 
     - 只取**生效**标注(deleted_at IS NULL):软删的、被新标注顶替的都不进。
@@ -358,21 +376,28 @@ def harvest_db(tol=1.5):
       **绝不按文件名** —— 同名不同片在这个项目里是实打实发生过的。
     - 每条样本带出处(整段 / 逐拍 / 平台逐拍 …),训完按出处分开报准确率。
     - 骨架目录跟库里的 content_hash **对一遍身份**,对不上就整段不用并报出来。
+    - **按"视频 + 骨架"配拍**(两个人都能标,2026-10-22):没记人的(NULL)
+      原样走原来那份单人骨架,容差 `tol`;记了 K 号的按 label_person.resolve_skeleton
+      找 K 自己的骨架,容差 `tol_explicit`。K 的骨架没好就跳过并写明原因,
+      **绝不退回自动挑的那个人的骨架**。两个人是同一个场次,分组 gid 不变。
     """
     del DB_MANIFEST[:]
     del DB_SKIPS[:]
     DB_COUNTS.clear()
     ex = _exclusions()
     con = _db_ro()
+    # 库还没加"标的是谁"三列(老库、老备份)就当 NULL —— 和改之前完全一样
     rows = con.execute(
         "SELECT l.id lid, l.video_id, l.t_sec, l.technique, p.kind,"
-        "       v.orig_name, v.work_dir, v.session_key, v.content_hash"
+        "       v.orig_name, v.work_dir, v.session_key, v.content_hash, "
+        + LP.label_track_sql(con, "l") +
         "  FROM labels l"
         "  JOIN videos v ON v.id = l.video_id"
         "  LEFT JOIN label_provenance p ON p.label_id = l.id"
         " WHERE l.deleted_at IS NULL AND l.technique IS NOT NULL"
         "   AND l.technique <> ''"
         " ORDER BY l.video_id, l.t_sec").fetchall()
+    jobs = LP.latest_me_jobs(con)      # 只读;表不在就当没任务
     DB_COUNTS["库里生效标注(有技术)"] = len(rows)
 
     byvid = {}
@@ -384,11 +409,11 @@ def harvest_db(tol=1.5):
             continue
         if cn not in CN2SLUG:
             n_unmapped += 1
-            _db_skip(r, "分类表里没有『%s』,不乱归类" % cn)
+            _db_skip(r, "分类表里没有『%s』,不乱归类" % cn, SK_UNMAPPED)
             continue
         if r["lid"] in ex:
             n_ex += 1
-            _db_skip(r, "排除名单: " + (ex[r["lid"]] or "(没写原因)"))
+            _db_skip(r, "排除名单: " + (ex[r["lid"]] or "(没写原因)"), SK_EXCLUDED)
             continue
         byvid.setdefault(r["video_id"], []).append(r)
     DB_COUNTS["-含糊说法(发球类等,不归类)"] = n_amb
@@ -397,15 +422,19 @@ def harvest_db(tol=1.5):
 
     X_all, y_all, g_all, p_all = [], [], [], []
     n_nodir = n_noskel = n_badid = n_nomatch = 0
+    n_person = {LP.SKIP_PENDING: 0, LP.SKIP_FAILED: 0, LP.SKIP_STALE: 0}
+    n_nomatch_k = n_near_k = 0
     for vid, lst in sorted(byvid.items()):
         v0 = lst[0]
         wd = (v0["work_dir"] or "").strip()
         if not wd or not os.path.isdir(wd):
             n_nodir += len(lst)
             for r in lst:
-                _db_skip(r, "库里这段视频没有可用的分析目录(work_dir=%s)" % (wd or "空"))
+                _db_skip(r, "库里这段视频没有可用的分析目录(work_dir=%s)" % (wd or "空"),
+                         SK_NODIR)
             continue
-        # 身份核对:这副骨架是不是库里这段视频跑出来的
+        # 身份核对:这副骨架是不是库里这段视频跑出来的(每段视频对 wd 做一次;
+        # me/K 是从同一段视频按轨迹重跑的,跟着 wd 走)
         sc = VI.read_sidecar(wd)
         if sc and v0["content_hash"]:
             mine = "%s-%s" % (sc.get("源文件大小"), sc.get("前8MB哈希"))
@@ -413,49 +442,94 @@ def harvest_db(tol=1.5):
                 n_badid += len(lst)
                 for r in lst:
                     _db_skip(r, "骨架目录的身份跟库里这段视频对不上"
-                                "(旁证 %s,库里 %s)" % (mine, v0["content_hash"]))
+                                "(旁证 %s,库里 %s)" % (mine, v0["content_hash"]), SK_BADID)
                 continue
         ac = glob.glob(os.path.join(glob.escape(wd), "*_angles.csv"))
         if not ac:
             n_noskel += len(lst)
             for r in lst:
-                _db_skip(r, "分析目录里没有角度表: %s" % wd)
+                _db_skip(r, "分析目录里没有角度表: %s" % wd, SK_NOSKEL)
             continue
+        # 球文件只在 wd 里:me 目录没有 _ball.csv,两个人的击球本来就在同一条球轨迹里
         bc = glob.glob(os.path.join(glob.escape(wd), "*_ball.csv"))
-        try:
-            X, times, fps = extract_strokes(ac[0], bc[0] if bc else None)
-        except Exception as e:
-            n_noskel += len(lst)
-            for r in lst:
-                _db_skip(r, "挥拍切分失败: %s" % e)
-            continue
-        if len(X) == 0:
-            n_noskel += len(lst)
-            for r in lst:
-                _db_skip(r, "这段视频一拍都没切出来")
-            continue
+        # 按人找骨架。没记人的不碰任何文件,直接归"main"
+        groups = {}                     # "main" / "me/K" -> [(标注, 解析结果)]
+        for r in lst:
+            k = r["track_id"]
+            res = LP.resolve_skeleton(wd, k, r["track_npz"], r["track_box"], r["t_sec"],
+                                      jobs.get((vid, int(k))) if k is not None else None)
+            if res["skip"]:
+                n_person[res["skip"]] += 1
+                _db_skip(r, res["how"], res["skip"])
+                continue
+            groups.setdefault(res["skel"], []).append((r, res))
+        # 先"用 wd 的那一组"(NULL 加上解析到 wd 的 K,保持 t_sec 顺序),
+        # 再按 K 从小到大处理各个 me/K 组 —— NULL 那部分的顺序和数值都和以前一样
+        order = (["main"] if "main" in groups else []) + sorted(
+            (s for s in groups if s != "main"), key=lambda s: int(s.split("/")[1]))
         # 分组用"独立素材来源":同一段源视频裁出的 cam1/cam2 必须同组,
         # 否则同一段画面会同时出现在训练集和验证集里(见 db.session_group)
         gid = _session_group((v0["session_key"] or "").strip()) or ("video%d" % vid)
-        for r in lst:
-            di = int(np.argmin(np.abs(times - r["t_sec"])))
-            if abs(times[di] - r["t_sec"]) > tol:
-                n_nomatch += 1
-                _db_skip(r, "%.2fs 前后 %.1fs 内没有切出来的挥拍(最近一拍 %.2fs)"
-                            % (r["t_sec"], tol, times[di]))
+        for skel in order:
+            items = groups[skel]
+            if skel == "main":
+                angles, who = ac[0], ""
+            else:
+                mac = glob.glob(os.path.join(glob.escape(items[0][1]["dir"]), "*_angles.csv"))
+                angles, who = (mac[0] if mac else None), skel + " "
+            try:
+                if angles is None:
+                    raise FileNotFoundError("重算骨架目录里没有角度表")
+                X, times, fps = extract_strokes(angles, bc[0] if bc else None)
+            except Exception as e:
+                n_noskel += len(items)
+                for r, _res in items:
+                    _db_skip(r, "%s挥拍切分失败: %s" % (who, e), SK_NOSKEL)
                 continue
-            X_all.append(X[di])
-            y_all.append(CN2SLUG[(r["technique"] or "").strip()])
-            g_all.append(gid)
-            p_all.append(r["kind"] or "来源不明")
-            DB_MANIFEST.append({"label_id": r["lid"], "video_id": vid,
-                                "video": r["orig_name"], "group": gid,
-                                "sec": r["t_sec"], "matched": float(times[di]),
-                                "slug": y_all[-1], "kind": p_all[-1]})
+            if len(X) == 0:
+                n_noskel += len(items)
+                for r, _res in items:
+                    _db_skip(r, ("%s一拍都没切出来" % who) if who
+                             else "这段视频一拍都没切出来", SK_NOSKEL)
+                continue
+            for r, res in items:
+                di = int(np.argmin(np.abs(times - r["t_sec"])))
+                gap = abs(times[di] - r["t_sec"])
+                if res["explicit"] and gap > tol_explicit:
+                    # 新标注只认 0.6 秒内这个人的拍;"1.5 秒内其实有"单独记一档,
+                    # 以后要放宽有数据可查 —— 错样本比少一个样本更糟
+                    n_nomatch_k += 1
+                    near = bool(gap <= tol)
+                    n_near_k += int(near)
+                    _db_skip(r, "%.2fs 前后 %.1fs 内没有%s的拍(最近一拍 %.2fs%s)"
+                                % (r["t_sec"], tol_explicit, LP.who(r["track_id"]),
+                                   times[di], ",在 %.1fs 以内" % tol if near else ""),
+                             SK_NOMATCH_EXPLICIT)
+                    continue
+                if gap > tol:
+                    n_nomatch += 1
+                    _db_skip(r, "%.2fs 前后 %.1fs 内没有切出来的挥拍(最近一拍 %.2fs)"
+                                % (r["t_sec"], tol, times[di]), SK_NOMATCH)
+                    continue
+                X_all.append(X[di])
+                y_all.append(CN2SLUG[(r["technique"] or "").strip()])
+                g_all.append(gid)
+                p_all.append(r["kind"] or "来源不明")
+                DB_MANIFEST.append({"label_id": r["lid"], "video_id": vid,
+                                    "video": r["orig_name"], "group": gid,
+                                    "sec": r["t_sec"], "matched": float(times[di]),
+                                    "slug": y_all[-1], "kind": p_all[-1],
+                                    "track_id": r["track_id"], "skel": skel,
+                                    "how": res["how"]})
     DB_COUNTS["-视频没有分析目录"] = n_nodir
     DB_COUNTS["-骨架目录身份对不上"] = n_badid
     DB_COUNTS["-角度表缺失/切不出挥拍"] = n_noskel
     DB_COUNTS["-标注时刻附近没有挥拍"] = n_nomatch
+    DB_COUNTS["-" + LP.SKIP_PENDING] = n_person[LP.SKIP_PENDING]
+    DB_COUNTS["-" + LP.SKIP_FAILED] = n_person[LP.SKIP_FAILED]
+    DB_COUNTS["-" + LP.SKIP_STALE] = n_person[LP.SKIP_STALE]
+    DB_COUNTS["-" + SK_NOMATCH_EXPLICIT] = n_nomatch_k
+    DB_COUNTS["  ·其中 %.1f 秒内其实有拍(不减)" % tol] = n_near_k
     DB_COUNTS["=进入训练的样本"] = len(y_all)
     con.close()
     if not X_all:

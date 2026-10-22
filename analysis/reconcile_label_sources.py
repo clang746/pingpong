@@ -34,7 +34,23 @@ except Exception:
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import retrain_with_labels as RL  # noqa: E402
+import label_person as LP  # noqa: E402
 from technique_taxonomy import CN2SLUG  # noqa: E402
+
+# 库那条路跳过的原因,按 harvest_db 记下的"类别"归类(不去猜"原因"那句人话)。
+# 记了人以后多出来的几类必须单独列,不能误报成"1.5s 内没有挥拍" ——
+# 那会让人以为是检测漏了,其实是这个人的骨架还没算好、或者轨迹号失效了
+SKIP_TEXT = {
+    RL.SK_EXCLUDED: "库里被排除名单挡下(挂错视频)",
+    RL.SK_NOMATCH: "库里配不上挥拍(标注时刻前后 1.5s 没有挥拍)",
+    RL.SK_NODIR: "库里这段视频没有可用的分析目录",
+    RL.SK_BADID: "库里骨架目录身份对不上",
+    RL.SK_NOSKEL: "库里角度表缺失或切不出挥拍",
+    LP.SKIP_PENDING: "库里记了人,这个人的骨架还没算完(算好后自动回来)",
+    LP.SKIP_FAILED: "库里记了人,这个人的骨架重算失败(标注留着,不算判废)",
+    LP.SKIP_STALE: "库里记了人,但轨迹号已失效、按位置也认不回(要人工核对)",
+    RL.SK_NOMATCH_EXPLICIT: "库里记了人,%.1fs 内没有这个人的拍" % RL.EXPLICIT_TOL,
+}
 
 
 def stem(name):
@@ -97,9 +113,7 @@ def main():
         k = key(m["video"], m["sec"], m["slug"])
         if k in skip_by_key:
             d = skip_by_key[k][0]
-            w = ("库里被排除名单挡下(挂错视频)"
-                 if d["原因"].startswith("排除名单")
-                 else "库里配不上挥拍(标注时刻前后 1.5s 没有挥拍)")
+            w = SKIP_TEXT.get(d.get("类别"), "库里没进训练:%s" % d["原因"])
         elif k in dead:
             w = "库里这条已软删(%s)" % dead[k][0]["deleted_at"][:10]
         elif k in live:
@@ -129,8 +143,10 @@ def main():
     print("\n== 只在库那条路里的 %d 条 ==" % len(db_only))
     print("  按出处:", dict(collections.Counter(m["kind"] for m in db_only)))
     for m in db_only[:12]:
-        print("        标注#%s %s %ss %s (%s)"
-              % (m["label_id"], m["video"], m["sec"], m["slug"], m["kind"]))
+        # 带上标的是谁:同一段多人视频里,两个人的标注都会"只在库"
+        print("        标注#%s %s %ss %s (%s,%s)"
+              % (m["label_id"], m["video"], m["sec"], m["slug"], m["kind"],
+                 LP.who(m.get("track_id"))))
     if len(db_only) > 12:
         print("        …… 另 %d 条" % (len(db_only) - 12))
 
