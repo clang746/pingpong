@@ -110,10 +110,15 @@ PAGES = [
         "externals": ["skel.js"],
         "required": ["q", "esc", "prog", "renderList", "fillList", "showVideoTag",
                      "bumpLabeled", "setLabeled", "save", "del", "render", "flash",
-                     "batchStart", "batchStop", "batchApply", "toast", "seek"],
+                     "batchStart", "batchStop", "batchApply", "toast", "seek",
+                     "personNo", "candidateTracks", "currentTrack", "inFrame",
+                     "laneTracks", "renderTsel", "setTrack", "cycleTrack",
+                     "renderTrackStatus", "fetchTrackHints"],
         # 造出"链路能走到底"的前提:ALL 里有这段视频、labeled 非 0
         # (prog 只在 labeled 为真时被调)、#vid 的值等于这段视频名
         # (showVideoTag 只在相等时才调)。少一样都走不到出事故的那一步。
+        # 2026-10-22 加"两个人都能标":PERSONS 用夹具里的真数据(3 个人),
+        # 这里把 0、1 两个都勾上,逼候选 >= 2,选人/泳道/换人路径真跑一遍。
         "seed": """
           // **不要覆盖 meta。** 它由页面自己从夹具加载,里面有 defects /
           // taxonomy / warnings —— 手写一个只有几个字段的 meta 会把它们抹掉,
@@ -126,19 +131,30 @@ PAGES = [
           document.getElementById('note').value = '冒烟测试';
           labels = [{id: 501, '视频文件名': VID, '时间点秒': 1.5,
                      '动作类型': '反手推挡', '身体动作是否规范': '规范',
-                     '主要姿态缺陷': '', '非姿态问题': '', '备注': ''}];
+                     '主要姿态缺陷': '', '非姿态问题': '', '备注': '', '标的是谁': 0}];
           cur = {tech: '反手推挡', ok: '规范'};
           V.currentTime = 1.5; V.duration = 30.0;
           VMODE = 'todo';
+          // 候选 >= 2:0、1 都勾上(夹具里 PERSONS 有 3 个人,0 已勾、1/2 没勾)
+          PSEL = {0: true, 1: true};
+          SEL_TRACK = 0;
         """,
         "probes": [
             # 放最前面:历史上第三类坑就死在这条链路
             # (bumpLabeled -> setLabeled -> showVideoTag -> prog)
             {"name": "bumpLabeled(事故链路)", "js": "bumpLabeled(SMOKE_VID, 1)"},
             {"name": "prog(进度文案)", "js": "prog({labeled: 3, strokes: 10})"},
+            {"name": "prog(超 100% 封顶)", "js": "prog({labeled: 27, strokes: 5})"},
             {"name": "setLabeled", "js": "setLabeled(SMOKE_VID, 4)"},
+            {"name": "candidateTracks", "js": "candidateTracks()"},
+            {"name": "currentTrack", "js": "currentTrack()"},
+            {"name": "inFrame", "js": "inFrame(0, 1.5)"},
+            {"name": "laneTracks", "js": "laneTracks()"},
+            {"name": "renderTsel(选人排)", "js": "renderTsel()"},
+            {"name": "cycleTrack(Q换人)", "js": "cycleTrack()"},
+            {"name": "renderTrackStatus", "js": "renderTrackStatus()"},
             {"name": "save(保存一拍)", "js": "save()"},
-            {"name": "del(删除一条)", "js": "del(1.5)"},
+            {"name": "del(删除一条,按id)", "js": "del(501)"},
             {"name": "batchStart(开批量)", "js": "batchStart()"},
             {"name": "batchApply(批量确认)", "js": "batchApply()"},
             {"name": "renderList(列表)", "js": "renderList(ALL, [])"},

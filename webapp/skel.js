@@ -130,8 +130,10 @@
         g.lineWidth = Math.max(3, W / 300);
         g.setLineDash([]);
         var tx = head[0] - 8, ty = head[1] - Math.max(10, W / 90);
-        g.strokeText(String(pi + 1), tx, ty);
-        g.fillText(String(pi + 1), tx, ty);
+        // 头顶标"N号"和选中的人对上;选中(on)的那个多一个 ✓
+        var label = String(pi + 1) + '号' + (on ? ' ✓' : '');
+        g.strokeText(label, tx, ty);
+        g.fillText(label, tx, ty);
       }
       g.restore();
     });

@@ -853,6 +853,28 @@ async def api_track_retry(req: Request, x_token: str = Header(default="")):
     return {"ok": True}
 
 
+@app.get("/api/hints/{vid}/{track}")
+def api_hints(vid: str, track: str, x_token: str = Header(default="")):
+    """某个人(K 号轨迹)自己的挥拍提示。系统原来跟的那个人用原骨架的提示,
+    别人等他的 me/<K>/ 算好后用那份;没好就返回 has=False。"""
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    con = _con()
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if not v:
+        return JSONResponse({"error": "找不到该视频"}, status_code=404)
+    import self_pick as SP
+    import label_person as LP
+    wd = _work_dir(v)
+    k = int(track)
+    if float(LP.auto_overlap(wd).get(k, 0.0)) >= SP.SAME_FRAC:
+        return {"has": True, "hints": _hints(v)}
+    if LP.me_result_ok(wd, k):
+        return {"has": True, "hints": _hints(v, wd=SP.me_dir(wd, k))}
+    return {"has": False, "hints": []}
+
+
 def _work_dir(v):
     """分析结果目录。迁移进来的老视频有 work_dir,指向原来的分析目录;
     新上传的按 id 放在 processed/ 下。"""
