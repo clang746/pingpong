@@ -9,33 +9,27 @@
 
   function tok(){ try { return localStorage.getItem('pp_token')||''; } catch(e){ return ''; } }
 
-  // ---- 纸张皮（宣纸米黄） ----
+  // ---- 外观：纸张皮（宣纸米黄），全站只有这一套 ----
   //
-  // 页面 <html> 上写了 data-skin="paper" 才走纸张这一支。**没写的页面走原来的代码，
-  // 插进页面的样式和顶栏 HTML 和以前逐字节一样**（下面 css.textContent 的后半截、
-  // bar.innerHTML 都是原样，纸张分支只在前面多一个判断）。
+  // 8 个页面都在 <html> 上写了 data-skin="paper"。老平台的深色分支（没写 data-skin 时走的那套
+  // 写死字面值的样式）已经没有页面在用，2026-10-21 删掉了；**现在不看 data-skin，一律按纸张皮画**。
+  // 新页面照样把 <html data-skin="paper"> 写在这个脚本之前（紧跟 <!doctype html>）——
+  // 顶栏不读它了，但 tokens.css 里的变量和基础样式都限定在 [data-skin="paper"] 里，没写就只剩回退值。
   //
-  // 换皮的页面要把 <html data-skin="paper"> 写在这个脚本之前（紧跟 <!doctype html>）：
-  // 这里是边解析边执行的，写在后面就读不到，顶栏会是深色的。
-  //
-  // 纸张这一支的颜色全部从 tokens.css 的纸张皮变量取。回退值 = 纸张皮的定义值
+  // 颜色全部从 tokens.css 的纸张皮变量取。回退值 = 纸张皮的定义值
   // （python analysis/check_tokens.py 会逐个核对），所以 tokens.css 万一没加载上，
-  // 顶栏也还是纸张的样子，不会半深半浅。
+  // 顶栏也还是纸张的样子。
   //
-  // 和深色那一支的区别只有外观：
-  //   1. 站名前加球拍标志（红胶皮那面朝外，露一圈木色底板，旁边一个球）；
+  // 几处要知道的：
+  //   1. 站名前有球拍标志（红胶皮那面朝外，露一圈木色底板，旁边一个球）；
   //      窄屏 ≤560px 不显示 —— 站名换成「首页」时宽度要和原来一样，
   //      390px 宽管理员一行要放下 首页 上传 我的记录 标注 球台 + 管理台（红点） + 用户名。
-  //   2. 底边换成拍面的侧边：红胶皮 1px / 底板 2px / 黑胶皮 1px，所以下内边距多 4px。
-  //   3. 身份胶囊的规则限定在 #tb 里。深色那一支的 .r-uploader/.r-annotator/.r-admin
-  //      是不带 #tb 的全局规则，排在 <head> 最后，会盖掉账号页、管理台自己的同名胶囊；
-  //      纸张这一支不再盖，页面里的胶囊归页面自己的规则管。
+  //   2. 底边是拍面的侧边：红胶皮 1px / 底板 2px / 黑胶皮 1px，所以下内边距比上面多 4px。
+  //   3. 身份胶囊的规则限定在 #tb 里。深色那一支当年写的是不带 #tb 的全局 .r-uploader / .r-admin，
+  //      排在 <head> 最后，会盖掉账号页、管理台自己的同名胶囊；现在不盖，页面里的胶囊归页面自己管。
   //      胶囊的描边用 inset 阴影画，不占尺寸，顶栏高度不会因此变。
-  //   4. 窄屏 ≤560px：文字链接的点击区扩到 40px 高（样子和位置不变，见 paperCss 末尾）；
-  //      注册按钮按边框盒算 40px 高（原来实际 50px），未登录时顶栏从 70px 回到 60px。
-  // 导航项、按身份补链接的顺序和时机、红点、窄屏规则、字体字号全部照旧。
-  var de = document.documentElement;
-  var PAPER = !!(de && de.dataset && de.dataset.skin === 'paper');
+  //   4. 窄屏 ≤560px：文字链接的点击区扩到 40px 高（样子和位置不变，见 barCss 末尾）；
+  //      注册按钮按边框盒算 40px 高，未登录时顶栏 60px。
 
   // 品牌标志。颜色由下面 #tb .brand .rk-* 的规则给（CSS 压得过 SVG 的属性）
   var BRAND_SVG =
@@ -49,7 +43,7 @@
     '<path class="rk-ply" d="M11.6 16.4v6.3M12.4 16.4v6.3" fill="none" stroke-width=".5"/>' +
     '</g></svg>';
 
-  function paperCss(){
+  function barCss(){
     return '#tb{position:sticky;top:0;z-index:99;display:flex;align-items:center;' +
      'overflow:hidden;' +
      'justify-content:space-between;gap:14px;padding:10px 20px 14px;' +
@@ -69,15 +63,19 @@
      '#tb .brand .rk-wood{fill:var(--racket-wood, #c99a62)}' +
      '#tb .brand .rk-red{fill:var(--racket-red, #c8322b)}' +
      '#tb .brand .rk-ply{stroke:var(--racket-wood-2, #8c5f33)}' +
+     // 左块不收缩：被挤成 0 宽时，里面的链接会溢出到容器外，
+     // 视觉上和右块撞在一起（实测 321px 宽时就这样）。让右块去让位。
      '#tb .left{display:flex;align-items:center;flex:0 0 auto;min-width:0}' +
      '#tb .right{display:flex;align-items:center;gap:12px;margin-left:auto;' +
      'flex:1 1 auto;justify-content:flex-end;min-width:0;overflow:hidden}' +
+     // 用户名可能很长，窄屏时截断而不是把整条顶栏撑破
      '#tb .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9em}' +
      '#tb .right a{margin:0}' +
      '#tb .btn{background:var(--accent, #2b5797);color:var(--on-accent, #ffffff);' +
      'padding:6px 14px;border-radius:6px}' +
      '@media (hover:hover){#tb .btn:hover{background:var(--accent-hover, #21467b);color:var(--on-accent, #ffffff)}}' +
      '#tb .role{padding:2px 9px;border-radius:20px;font-size:12px}' +
+     // 待办红点：有申请没处理时，管理员在任何页面都能看见
      '#tb .dot{display:inline-block;min-width:18px;height:18px;line-height:18px;' +
      'text-align:center;background:var(--danger-3, #a5221c);color:var(--on-accent, #ffffff);' +
      'border-radius:9px;font-size:11px;font-weight:700;padding:0 5px;margin-left:4px;' +
@@ -91,13 +89,18 @@
      '#tb a,#tb .role{white-space:nowrap}' +
      '#tb .brand{overflow:hidden;text-overflow:ellipsis}' +
      '#tb .bshort{display:none}' +
+     // 窄屏（手机）砍掉身份徽章，站名换成短标签。
+     // **不能整个隐藏站名** —— 那是回首页的常规入口，手机上砍掉之后
+     // 用户没有明确的「回首页」可点。换成「首页」两个字，省下大部分宽度又保住功能。
      '@media(max-width:560px){#tb{padding:8px 10px 12px;font-size:13px;gap:8px}' +
      '#tb .bfull{display:none}#tb .bshort{display:inline}' +
      '#tb .brand{margin-right:14px}#tb a{margin-right:12px}' +
      '#tb .brand svg{display:none}' +
      '#tb .role{display:none}' +
-     // 注册按钮：原来的本意是「点击区做到 40px」（见深色那一支的注释），但 min-height 只管内容区，
-     // 再加上下各 5px 内边距实际是 50px 高，未登录时顶栏被撑到 70px。纸张这一支按边框盒算，正好 40px
+     // 注册按钮：手机上点击区做到 40px。**用 min-height 定死，不靠 padding 凑** ——
+     // padding 要和内容行高相加才是最终高度，算 padding 是碰运气。
+     // 按边框盒算（box-sizing），正好 40px；深色那一支当年没写，实际是 50px 高，未登录时顶栏被撑到 70px。
+     // 这个按钮只在**未登录**时能看见（登录后换成用户名），界面冒烟以登录态跑很久都没发现，退登才暴露。
      '#tb .btn{padding:5px 11px;min-height:40px;display:inline-flex;' +
      'align-items:center;box-sizing:border-box}' +
      // 手机上文字链接的点击区扩到 40px 高，**样子和位置一像素都不动**：
@@ -116,51 +119,7 @@
   }
 
   var css = document.createElement('style');
-  css.textContent = PAPER ? paperCss() :
-   '#tb{position:sticky;top:0;z-index:99;display:flex;align-items:center;' +
-   'overflow:hidden;' +
-   'justify-content:space-between;gap:14px;padding:10px 20px;background:#1a1a1a;' +
-   'border-bottom:1px solid #2a2a2a;font:14px/1.5 system-ui,"Microsoft YaHei",sans-serif}' +
-   '#tb a{color:#bbb;text-decoration:none;margin-right:16px}' +
-   '#tb a:hover{color:#7ab7ff}' +
-   '#tb .brand{color:#eee;font-weight:600;margin-right:22px}' +
-   /* 左块不收缩:被挤成 0 宽时,里面的链接会溢出到容器外,
-      视觉上和右块撞在一起(实测 321px 宽时就这样)。让右块去让位。 */
-   '#tb .left{display:flex;align-items:center;flex:0 0 auto;min-width:0}' +
-   '#tb .right{display:flex;align-items:center;gap:12px;margin-left:auto;' +
-   'flex:1 1 auto;justify-content:flex-end;min-width:0;overflow:hidden}' +
-   /* 用户名可能很长,窄屏时截断而不是把整条顶栏撑破 */
-   '#tb .who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9em}' +
-   '#tb .right a{margin:0}' +
-   '#tb .btn{background:#2d6cdf;color:#fff;padding:6px 14px;border-radius:6px}' +
-   '#tb .btn:hover{background:#3d7cef;color:#fff}' +
-   '#tb .role{padding:2px 9px;border-radius:20px;font-size:12px}' +
-   /* 待办红点:有申请没处理时,管理员在任何页面都能看见 */
-   '#tb .dot{display:inline-block;min-width:18px;height:18px;line-height:18px;' +
-   'text-align:center;background:#e5484d;color:#fff;border-radius:9px;' +
-   'font-size:11px;font-weight:700;padding:0 5px;margin-left:4px;' +
-   'vertical-align:1px}' +
-   '.r-uploader{background:#333;color:#bbb}' +
-   '.r-annotator{background:#1d4a2c;color:#8fe0ab}' +
-   '.r-admin{background:#4a3a12;color:#ffd88a}' +
-   '#tb a,#tb .role{white-space:nowrap}' +
-   '#tb .brand{overflow:hidden;text-overflow:ellipsis}' +
-   '#tb .bshort{display:none}' +
-   /* 窄屏(手机)砍掉身份徽章,站名换成短标签。
-      **不能整个隐藏站名** —— 那是回首页的常规入口,手机上砍掉之后
-      用户没有明确的"回首页"可点。换成"首页"两个字,省下大部分宽度
-      又保住功能。 */
-   '@media(max-width:560px){#tb{padding:8px 10px;font-size:13px;gap:8px}' +
-   '#tb .bfull{display:none}#tb .bshort{display:inline}' +
-   '#tb .brand{margin-right:14px}#tb a{margin-right:12px}' +
-   /* 手机上按钮的有效点击区做到 40px。**用 min-height 定死,不靠 padding 凑**
-      —— padding 要和内容行高相加才是最终高度,算 padding 是碰运气
-      (标注台那边同样的 padding:9px 有的到 40px 有的只有 38px)。
-      这个按钮登录后就不显示了(换成用户名+登出),所以只在**未登录**时
-      能看见 —— 界面冒烟以登录态跑了很久都没发现,退登才暴露出来。 */
-   '#tb .role{display:none}' +
-   '#tb .btn{padding:5px 11px;min-height:40px;display:inline-flex;' +
-   'align-items:center}}';
+  css.textContent = barCss();
   document.head.appendChild(css);
 
   // 这些页面没有显式的 <body> 标签,脚本又在内容之前,
@@ -195,7 +154,7 @@
   // 反过来(先全显示、再删)的话,普通用户每次开页面都会看到链接闪一下又消失。
   bar.innerHTML =
     '<div class="left" id="tbl">' +
-    '<a class="brand" href="/">' + (PAPER ? BRAND_SVG : '') +
+    '<a class="brand" href="/">' + BRAND_SVG +
     '<span class="bfull">乒乓动作分析</span><span class="bshort">首页</span></a>' +
     '<a href="/upload">上传</a><a href="/growth">我的记录</a>' +
     '</div><div class="right" id="tbr"></div>';
