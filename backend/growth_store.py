@@ -44,9 +44,25 @@ def compute(con, v, auto_dir=None):
     # 人工标注优先:标注台里标过的拍是真值,模型只补没标过的。
     # (刚上传的视频通常一条都没有,那就全靠模型 —— 也没关系,
     #  模型没把握的拍不会进统计,见 stroke_technique。)
-    human = [(r["t_sec"], r["technique"]) for r in con.execute(
-        "SELECT t_sec, technique FROM labels WHERE video_id=? AND deleted_at IS NULL",
-        (v["id"],))]
+    # 只留"成长源那个人"的标注:另一个人的动作不能算到上传者头上。
+    # is_me(用 me/K 骨架)时只要 K 就是"我";否则只要 NULL(旧标注算自动的人),
+    # 以及解析到 wd 的 K(K 就是系统自动挑的人)。真库有上传者的视频上 0 条标注,不改任何现有记录。
+    import label_person as LP
+    me_track = D.current_self_pick(con, v["id"]) if is_me else None
+    ov = {} if is_me else LP.auto_overlap(SP.work_dir(v))
+    human = []
+    for r in con.execute(
+            "SELECT t_sec, technique, track_id FROM labels"
+            " WHERE video_id=? AND deleted_at IS NULL", (v["id"],)).fetchall():
+        tid = (r["track_id"] if "track_id" in r.keys() else None)
+        if tid is None:
+            if not is_me:
+                human.append((r["t_sec"], r["technique"]))
+        elif is_me:
+            if me_track is not None and int(tid) == int(me_track):
+                human.append((r["t_sec"], r["technique"]))
+        elif ov.get(int(tid), 0.0) >= SP.SAME_FRAC:
+            human.append((r["t_sec"], r["technique"]))
     rep = GM.video_report(src, human=human, view=v["view_hint"] or None)
     return rep, GM.week_key(v["uploaded_at"]), src, is_me
 

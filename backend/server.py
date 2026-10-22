@@ -758,7 +758,9 @@ def api_meta(vid: str, x_token: str = Header(default="")):
                     "身体动作是否规范": r["quality"] or "",
                     "主要姿态缺陷": r["defect"] or "",
                     "非姿态问题": r["nonpose"] or "",
-                    "备注": r["note"] or ""} for r in D.labels_of(con, v["id"])],
+                    "备注": r["note"] or "",
+                    "标的是谁": (r["track_id"] if "track_id" in r.keys() else None)}
+                   for r in D.labels_of(con, v["id"])],
         "taxonomy": {g: [[s, cn] for s, cn, _a in items]
                      for g, items in TAXONOMY.items()},
         "defects": {"posture": [n for n, _d in blb.POSTURE_DEFECTS],
@@ -805,6 +807,52 @@ def api_label_count(x_token: str = Header(default="")):
     return {"count": D.label_count(con, u["id"]), "username": u["username"]}
 
 
+@app.get("/api/track_status/{vid}/{track}")
+def api_track_status(vid: str, track: str, x_token: str = Header(default="")):
+    """某个人(K 号轨迹)的逐帧重算骨架是什么状态。标注台选人那一排下面轮询用。"""
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    con = _con()
+    v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
+    if not v:
+        return JSONResponse({"error": "找不到该视频"}, status_code=404)
+    import self_pick as SP
+    import label_person as LP
+    wd = _work_dir(v)
+    k = int(track)
+    need = (float(LP.auto_overlap(wd).get(k, 0.0)) < SP.SAME_FRAC
+            and not LP.me_result_ok(wd, k))
+    j = D.me_job(con, v["id"], k)
+    status = j["status"] if j else "none"
+    ahead = 0
+    if j and j["status"] == "queued":
+        ahead = con.execute(
+            "SELECT COUNT(*) FROM me_jobs WHERE status='queued' AND id < ?",
+            (j["id"],)).fetchone()[0]
+    return {"need": need, "status": status, "ahead": ahead,
+            "note": (j["note"] if j else None)}
+
+
+@app.post("/api/track_retry")
+async def api_track_retry(req: Request, x_token: str = Header(default="")):
+    """重算失败的任务,让工作人员手动重试一次。只有 failed 才能重试。"""
+    u = _need(x_token, ("annotator", "admin"))
+    if not u:
+        return _deny()
+    b = await req.json()
+    con = _con()
+    v = con.execute("SELECT * FROM videos WHERE id=?", (int(b["video"]),)).fetchone()
+    if not v:
+        return JSONResponse({"error": "找不到该视频"}, status_code=404)
+    k = int(b["track"])
+    j = D.me_job(con, v["id"], k)
+    if not (j and j["status"] == "failed"):
+        return JSONResponse({"error": "只有重算失败的任务才能重试"}, status_code=400)
+    D.queue_me_job(con, v["id"], k, why="label")
+    return {"ok": True}
+
+
 def _work_dir(v):
     """分析结果目录。迁移进来的老视频有 work_dir,指向原来的分析目录;
     新上传的按 id 放在 processed/ 下。"""
@@ -840,6 +888,26 @@ def _hints(v, wd=None):
         return []
 
 
+def _resolve_track(con, v, track, t_sec):
+    """服务端把前端传来的 track(轨迹号)算成 labels 三列。三列**由服务端算好再填**,
+    不信前端传来的值。→ (track_id, track_npz, track_box, error)
+    error 非空 = 拒绝存;track 为 None = 旧页面/单人视频,存 NULL,行为不变。"""
+    import label_person as LP
+    if track is None:
+        return None, None, None, None
+    wd = _work_dir(v)
+    if LP.persons_npz(wd) is None:
+        return None, None, None, "这段视频没有多人骨架,不能选人"
+    k = int(track)
+    if k not in LP.track_ids(wd):
+        return None, None, None, "这段视频里没有 %d 号轨迹" % k
+    box = LP.box_at(wd, k, t_sec)
+    if box is None:
+        return None, None, None, "%.2f 秒前后画面里没认出 %d 号,换个时刻或换个人" % (
+            float(t_sec), k)
+    return k, LP.persons_fp(wd), box, None
+
+
 @app.post("/api/label")
 async def api_label(req: Request, x_token: str = Header(default="")):
     u = _need(x_token, ("annotator", "admin"))
@@ -849,19 +917,29 @@ async def api_label(req: Request, x_token: str = Header(default="")):
     con = _con()
     # 时间戳不能超出视频时长。实测迁移数据里出现过"31 秒的标注,视频只有 28.3 秒"
     # —— 同名不同长的两个文件被按文件名匹配,标注挂错了视频。
-    v = con.execute("SELECT duration FROM videos WHERE id=?",
+    v = con.execute("SELECT * FROM videos WHERE id=?",
                     (int(b["video"]),)).fetchone()
     if v and v["duration"] and float(b.get("t", 0)) > v["duration"] + 0.5:
         return JSONResponse(
             {"error": "时间点 %.1fs 超出视频时长 %.1fs,没有保存。"
                       % (float(b["t"]), v["duration"])}, status_code=400)
+    # 记人:服务端算三列,不信前端。人在画面外就拒存,不偷偷换成别人。
+    track_id, track_npz, track_box, err = _resolve_track(
+        con, v, b.get("track"), float(b.get("t", 0)))
+    if err:
+        return JSONResponse({"error": err}, status_code=400)
     # 同一拍已有的标注以新的为准(用户定的规矩),被替换的 id 返回给前端 ——
     # 前端据此把旧的从列表里拿掉,不用猜。
     lid, replaced = D.add_label_replacing(
         con, int(b["video"]), float(b.get("t", 0)),
         labeler_id=u["id"], technique=b.get("tech"),
         quality=b.get("ok"), defect=b.get("defect"),
-        nonpose=b.get("nonpose"), note=b.get("note"))
+        nonpose=b.get("nonpose"), note=b.get("note"),
+        track_id=track_id, track_npz=track_npz, track_box=track_box)
+    # 某人第一次被标:排重跑骨架(K 不是系统原来跟的人才排)。存成功后调。
+    if track_id is not None:
+        import self_pick as SP
+        SP.ensure_track_skeleton(con, v, track_id)
     return {"ok": True, "id": lid, "replaced": replaced}
 
 
@@ -902,7 +980,27 @@ async def api_label_batch(req: Request, x_token: str = Header(default="")):
         return JSONResponse(
             {"error": "区间终点 %.1fs 超出视频时长 %.1fs" % (t1, v["duration"])},
             status_code=400)
-    times = [t for t in _hints(v) if t0 - 0.01 <= t <= t1 + 0.01]
+    # 记人:批量只给当前选中的人标。K 不是系统原来跟的人,要用他的重算骨架取拍点,
+    # 没好就拒(绝不拿 A 的挥拍时刻给 B 造标注)。
+    track_id, track_npz, track_box, err = _resolve_track(
+        con, v, b.get("track"), (t0 + t1) / 2)
+    if err:
+        return JSONResponse({"error": err}, status_code=400)
+    if track_id is None:
+        times = [t for t in _hints(v) if t0 - 0.01 <= t <= t1 + 0.01]
+    else:
+        import self_pick as SP
+        import label_person as LP
+        wd = _work_dir(v)
+        if LP.auto_overlap(wd).get(track_id, 0.0) >= SP.SAME_FRAC:
+            times = [t for t in _hints(v) if t0 - 0.01 <= t <= t1 + 0.01]
+        elif LP.me_result_ok(wd, track_id):
+            times = [t for t in _hints(v, wd=SP.me_dir(wd, track_id))
+                     if t0 - 0.01 <= t <= t1 + 0.01]
+        else:
+            return JSONResponse(
+                {"error": "%d 号的逐帧骨架还没算好,算好后才能批量(逐拍标照常能存)"
+                          % track_id}, status_code=400)
     if not times:
         return JSONResponse(
             {"error": "这段区间里系统没有检出挥拍。批量标注只展开到已检出的拍,"
@@ -916,7 +1014,11 @@ async def api_label_batch(req: Request, x_token: str = Header(default="")):
     bid, n_add, n_skip = D.add_labels_batch(
         con, vid, times, labeler_id=u["id"], technique=tech,
         quality=b.get("ok"), defect=b.get("defect"), nonpose=b.get("nonpose"),
-        note=b.get("note"))
+        note=b.get("note"),
+        track_id=track_id, track_npz=track_npz, track_box=track_box)
+    if track_id is not None:
+        import self_pick as SP
+        SP.ensure_track_skeleton(con, v, track_id)
     return {"ok": True, "batch_id": bid, "added": n_add, "skipped": n_skip,
             "times": times}
 
@@ -971,11 +1073,12 @@ def api_trash(vid: str, x_token: str = Header(default="")):
         return _deny()
     con = _con()
     rows = con.execute(
-        "SELECT id, t_sec, technique, quality, deleted_at, deleted_by"
+        "SELECT id, t_sec, technique, quality, track_id, deleted_at, deleted_by"
         " FROM labels WHERE video_id=? AND deleted_at IS NOT NULL"
         " ORDER BY deleted_at DESC LIMIT 50", (int(vid),)).fetchall()
     return [{"id": r["id"], "t": r["t_sec"], "tech": r["technique"] or "",
-             "q": r["quality"], "at": r["deleted_at"]} for r in rows]
+             "q": r["quality"], "track": r["track_id"], "at": r["deleted_at"]}
+            for r in rows]
 
 
 @app.post("/api/restore")
@@ -1062,8 +1165,11 @@ def api_persons(vid: str, x_token: str = Header(default="")):
         # 系统自动挑的那个人是谁也给出来:工作人员排除他,这段就不计入上传者的成长记录
         import self_pick as SP
         d["me"] = SP.state(con, v) if v["uploader_id"] else {"track": None}
-        if v["uploader_id"]:
-            d["auto_track"] = SP._auto_track_cached(_work_dir(v))[0]
+        # 对所有有 persons.npz 的视频都返回系统自动挑的人(和重合比例),
+        # 不只对有上传者的:标注台选人默认值、泳道、时间轴都要它(规划 §2.7)。
+        at = SP._auto_track_cached(_work_dir(v))
+        d["auto_track"] = at[0]
+        d["auto_frac"] = at[1]
     return d
 
 
