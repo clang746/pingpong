@@ -328,8 +328,8 @@
     <div id="trash"></div>
     <div class="box kbd" style="margin-top:10px">
       <div class="keys">
-      <code>空格</code> 播放/暂停 &nbsp; <code>J</code>/<code>L</code> 退/进 0.5 秒 &nbsp;
-      <code>,</code>/<code>.</code> 逐帧 &nbsp; <code>Y</code> 规范 <code>N</code> 不规范 &nbsp;
+      <code>空格</code> 播放/暂停 &nbsp; <code>←</code>/<code>→</code> 退/进一帧（按住连续走） &nbsp;
+      <code>Shift</code>+<code>←</code>/<code>→</code> 退/进 0.5 秒 &nbsp; <code>Y</code> 规范 <code>N</code> 不规范 &nbsp;
       <code>回车</code> 记录当前这一拍 &nbsp; <code>1..9</code> 快选技术 &nbsp;
       <code>【</code>/<code>】</code> 上/下一个视频</div>
       <div style="margin-top:6px;color:var(--muted-5, #6f624e)">
@@ -340,6 +340,9 @@
   <div class="right">
     <div class="box" id="pbox" style="display:none">
       <h3>这段视频里有哪些人？（可多选）</h3>
+      <!-- 训练用的是哪个人。用户 2026-10-21 问"系统真的会知道我标的是哪个人吗":
+           不知道 —— 标注不带人,训练按系统自动挑的那一个人的骨架配对(见 updateTrainWho)。 -->
+      <div id="trainwho" class="pp-note is-warn" style="display:none;margin-bottom:8px;font-size:13px"></div>
       <div style="color:var(--muted, #675a46);font-size:12px;margin-bottom:8px">
         勾上<b>该被分析的人</b>。两个对打的人可以都勾。
         骨架跟错人的话，标得越多错得越多 —— 先在画面上核对颜色对不对得上。
@@ -894,6 +897,9 @@ async function loadKp(name){
   KP = null; q('skelstat').textContent = '骨架加载中…';
   try {
     var d = await (await api('/api/keypoints/' + encodeURIComponent(name))).json();
+    // 回来时已经换到别的视频了(【/】连按、点得快),这份是上一段的,丢掉 ——
+    // 否则上一段的骨架会画在这一段上。2026-10-21 实测会发生(见 loadPersons)。
+    if (String(name) !== String(PICKED)) return;
     if (d && d.has){
       KP = d;
       KP.byFrame = {};
@@ -903,6 +909,7 @@ async function loadKp(name){
       q('skelstat').textContent = '此片段还没有骨架数据（需重跑姿态识别）';
     }
   } catch(e){ q('skelstat').textContent = '骨架加载失败'; }
+  updateTrainWho();
   drawSkel();
 }
 async function loadPersons(name){
@@ -911,6 +918,10 @@ async function loadPersons(name){
   var r = await api('/api/persons/' + encodeURIComponent(name));
   if (!r.ok) return;
   var d = await r.json().catch(function(){ return {}; });
+  // 回来时已经换到别的视频了,这份是上一段的,丢掉。2026-10-21 实测:页面一打开先自动
+  // 载第 1 段(3 个人),马上换到 172 号(2 个人),第 1 段的人员名单晚到,把 172 号的
+  // 盖掉了 —— 这时点「保存选择」,会把上一段的人员按轨迹号存到这一段上。
+  if (String(name) !== String(PICKED)) return;
   if (!d.has || !d.persons || !d.persons.length) return;
   PERSONS = d;
   var h = '';
@@ -963,7 +974,86 @@ async function loadPersons(name){
       drawSkel();
     };
   });
+  updateTrainWho();
   drawSkel();
+}
+
+// 训练时用的是哪个人。用户 2026-10-21 问"系统真的会知道我标的是哪个人吗" —— **不知道**:
+// 标注里不记人,训练(analysis/retrain_with_labels.harvest_db)拿标注的时间点去配这段视频的
+// 单人骨架 *_angles.csv,也就是系统自动挑的那一个人(analyze_reference_video.pick_person:
+// 首帧画面里最大的人,之后逐帧跟踪)。上面的勾选只影响上传者的成长记录,**不影响训练**。
+// 所以多人视频要明明白白告诉标注者:只标这个人,另一个人的动作标了也会配到这个人的骨架上。
+// 这个人是谁:服务端给了 auto_track(有上传者的视频)就用它;没给就在这里拿单人骨架和
+// 每个人的轨迹逐段比位置 —— 八成以上的时刻落在同一个人身上才算认出来,认不出就照实说。
+function updateTrainWho(){
+  var box = q('trainwho');
+  if (!box) return;
+  if (!PERSONS || !PERSONS.persons || PERSONS.persons.length < 2 || !KP){
+    box.style.display = 'none';
+    return;
+  }
+  var ps = PERSONS.persons, ms = KP.min_score || 0.3, W = PERSONS.w || 1920;
+  var ctr = function(pt){
+    var sx = 0, sy = 0, c = 0;
+    for (var j = 0; j < pt.length; j++)
+      if (pt[j][2] >= ms){ sx += pt[j][0]; sy += pt[j][1]; c++; }
+    return c >= 5 ? [sx / c, sy / c] : null;
+  };
+  var nearest = function(arr, v){        // arr 递增,返回离 v 最近的下标
+    var lo = 0, hi = arr.length - 1;
+    if (hi < 0) return -1;
+    while (lo + 1 < hi){ var mid = (lo + hi) >> 1; if (arr[mid] <= v) lo = mid; else hi = mid; }
+    return (Math.abs(arr[lo] - v) <= Math.abs(arr[hi] - v)) ? lo : hi;
+  };
+  var idx = -1;
+  if (PERSONS.auto_track != null){
+    idx = ps.map(function(p){ return p.track_id; }).indexOf(PERSONS.auto_track);
+  } else {
+    var votes = {}, n = 0;
+    for (var i = 0; i < KP.frames.length; i += 8){
+      var a = ctr(KP.pts[i]);
+      if (!a) continue;
+      var best = -1, bd = 1e9;
+      ps.forEach(function(p, pi){
+        var k = nearest(p.frames, KP.frames[i]);
+        if (k < 0 || Math.abs(p.frames[k] - KP.frames[i]) > 4) return;
+        var b = ctr(p.pts[k]);
+        if (!b) return;
+        var dd = Math.hypot(a[0] - b[0], a[1] - b[1]);
+        if (dd < bd){ bd = dd; best = pi; }
+      });
+      if (best >= 0 && bd < W * 0.08){ votes[best] = (votes[best] || 0) + 1; n++; }
+    }
+    var top = -1, tv = 0;
+    for (var key in votes) if (votes[key] > tv){ tv = votes[key]; top = +key; }
+    if (n >= 10 && tv / n >= 0.8) idx = top;
+  }
+  if (idx < 0){
+    box.innerHTML = '<b>系统认不出训练时用的是这 ' + ps.length + ' 个人里的哪一个。</b>' +
+      '标注里不记是哪个人，这段视频先别标，告诉管理员。';
+    box.style.display = '';
+    return;
+  }
+  // 在画面左边还是右边:按每个人整段的平均横坐标,和其他人比(比所有人都靠左 = 左边)
+  var meanX = ps.map(function(p){
+    var sx = 0, c = 0;
+    for (var m = 0; m < p.frames.length; m += 4){
+      var cc = ctr(p.pts[m]);
+      if (cc){ sx += cc[0]; c++; }
+    }
+    return c ? sx / c : null;
+  });
+  var side = '';
+  if (meanX[idx] != null){
+    var others = meanX.filter(function(x, j){ return j !== idx && x != null; });
+    if (others.length && others.every(function(x){ return meanX[idx] < x; })) side = '左边';
+    else if (others.length && others.every(function(x){ return meanX[idx] > x; })) side = '右边';
+  }
+  var who = (idx + 1) + '号';
+  box.innerHTML = '<b>训练时用的是 ' + who + (side ? '（画面' + side + '的人）' : '') + '。</b>' +
+    '请只标 ' + who + ' 的动作 —— 标注里不记是哪个人，标了别人的动作，' +
+    '也会被当成 ' + who + ' 的。下面的勾选只影响上传者的成长记录，不影响训练。';
+  box.style.display = '';
 }
 
 async function savePersons(){
@@ -1490,6 +1580,30 @@ document.addEventListener('keydown', function(e){
     var i = +k - 1; if (all[i]) setTech(all[i].dataset.t);
   }
 });
+// ← / → 一帧一帧走。用户 2026-10-21:"J/L 不符合人类习惯,应该用方向键;0.5 秒的跳跃太大,
+// 不能准确锁定挥拍帧"。按住会连发,就是一帧一帧连续走;Shift+←/→ 跳 0.5 秒。
+// J/L、逗号/句号照旧能用(上面那段没动),只是提示里换成了方向键。
+// **挂在捕获阶段**:焦点在视频上时,浏览器自带的方向键是跳 5 秒,要赶在它前面拦下。
+// 一帧多长按这段视频真实的帧率(骨架数据里带着),不写死 1/30;落点对齐到帧,
+// 连按不会因为小数误差越走越偏。勾选框上按方向键没有别的意思,也放行。
+document.addEventListener('keydown', function(e){
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  var tg = e.target, tag = tg && tg.tagName;
+  if ((tag === 'INPUT' && tg.type !== 'checkbox') || tag === 'SELECT' || tag === 'TEXTAREA') return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (!V || !isFinite(V.duration)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  var d = (e.key === 'ArrowLeft') ? -1 : 1;
+  if (e.shiftKey){
+    V.currentTime = Math.max(0, Math.min(V.duration, V.currentTime + d * 0.5));
+    return;
+  }
+  if (!V.paused) V.pause();
+  var fps = (KP && KP.fps) || (PERSONS && PERSONS.fps) || 30;
+  var n = Math.round(V.currentTime * fps) + d;
+  V.currentTime = Math.max(0, Math.min(V.duration, (n + 0.01) / fps));
+}, true);
 // 没有标注权限的人进来,得看见原因,而不是一个空列表
 document.addEventListener('pp-me', function(e){
   var m = e.detail, box = q('warn');
