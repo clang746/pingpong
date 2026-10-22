@@ -11,15 +11,18 @@
 ## 查什么
 
 1. **tokens.css 本身**：有 `:root[data-skin="paper"]{}` 变量块，里面只写字面值、没有重复定义；
+   变量和 PAPER_NAMES 登记的一个不差（少一个、多一个都报）；
    文件里别处用到的 `var(--x)` 都在这块里有定义；没有不带 data-skin 的 `:root{}`。
 2. **8 个页面**（PAGES，2026-10-21 补上了以前漏掉的标注台 label_ui.html）：
-   - `<html data-skin="paper">` 写在 topbar.js 的 `<script>` 之前；
+   - 页面真正的 `<html>` 标签上写着 `data-skin="paper"`（HTML 注释里写的不算），
+     而且写在 topbar.js 的 `<script>` 之前；页面必须引顶栏脚本（带 ?v=、defer 也认得）；
    - 引用了 /ui/tokens.css，并且引用写在页面自己的第一个 `<style>` 之前
      （tokens.css 里的 pp- 组件要被页面自己的同名类规则盖住，靠的就是这个先后）；
-   - 每处 `var(--X, 回退值)`：`--X` 纸张皮里有定义，回退值 = 定义值。
+   - 每处 `var(--X …)`：`--X` 纸张皮里有定义，**写了回退值**，回退值 = 定义值
+     （逗号前有空格的写法也查）。
    另外扫一遍 webapp/*.html：引了 /topbar.js 或 /ui/tokens.css 却不在 PAGES 里的，算漏核对，报出来。
-3. **topbar.js**：每处 `var()` 的回退值 = 纸张皮定义值。
-4. **服务**：`--port` 那个端口确实在提供 /ui/tokens.css，而且和本地这份逐字节相同。
+3. **topbar.js**：每处 `var()` 同上（有回退值、回退值 = 纸张皮定义值）。
+4. **服务**：`--port` 那个端口确实在提供 /ui/tokens.css，而且和本地这份内容相同。
 
 ## 为什么回退值必须等于定义值
 
@@ -56,20 +59,58 @@ PAGES = [("home_ui.html", "/"), ("upload_ui.html", "/upload"),
 PAGE_FILES = [p for p, _ in PAGES]
 
 LINK = '<link rel="stylesheet" href="/ui/tokens.css">'
-TOPBAR_TAG = '<script src="/topbar.js">'
+TOPBAR_TAG = '<script src="/topbar.js">'   # 只用在提示文字里；找脚本用下面的 RE_TOPBAR
 
-RE_SKIN = re.compile(r"""<html\b[^>]*\bdata-skin\s*=\s*["']?paper\b""", re.I)
+# 纸张皮该有的变量，**一个不能少**（2026-10-21 照 tokens.css 登记，79 个，顺序同 tokens.css）。
+# 其中 8 个（--surface-5 --ok-3 --warn-2 --warn-3 --warn-4 --unsure-border --unknown-border
+# --font-ui）眼下没有页面用，误删了别的检查都不报 —— 所以单独登记一份。
+# 真要删 / 加变量：先改 tokens.css，再改这里，两边对上才算过。
+PAPER_NAMES = (
+    "--bg --surface --surface-2 --surface-3 --surface-4 --surface-5 --surface-6 "
+    "--border --border-2 --border-strong --border-3 "
+    "--text --text-strong --text-2 --text-3 "
+    "--muted --muted-2 --muted-3 --muted-4 --muted-5 --muted-6 --muted-7 "
+    "--accent --accent-text --accent-text-2 --accent-text-3 --accent-text-4 --accent-2 --accent-bg "
+    "--ok --ok-2 --ok-3 --ok-bg --ok-bg-2 --ok-border "
+    "--warn --warn-2 --warn-3 --warn-4 --warn-bg --warn-bg-2 --warn-bg-3 --warn-border "
+    "--danger --danger-2 --danger-3 --danger-bg --danger-bg-2 --danger-bg-3 --danger-border "
+    "--radius-s --radius-m --radius-l --radius-pill --fs-xs --fs-s --fs-m --fs-l "
+    "--on-accent --accent-hover --accent-line --hover --focus "
+    "--unsure --unsure-bg --unsure-border --unknown --unknown-bg --unknown-border "
+    "--well --well-2 --well-text --racket-red --racket-black --racket-wood --racket-wood-2 "
+    "--font-ui --font-num --shadow-pop"
+).split()
+
+# 顶栏脚本。带版本号（?v=2）、defer、单引号也要认得出来 ——
+# 认不出来的话「data-skin 写在顶栏脚本之前」这一关会悄悄跳过（2026-10-21 实测漏过）
+RE_TOPBAR = re.compile(r"""<script\b[^>]*\bsrc\s*=\s*["']?/topbar\.js(?=[?#"'\s>])""", re.I)
+RE_HTML_TAG = re.compile(r"<html\b[^>]*>", re.I)
+RE_SKIN_ATTR = re.compile(r"""\bdata-skin\s*=\s*(["']?)paper\1(?=[\s>/])""", re.I)
+RE_HTML_COMMENT = re.compile(r"<!--.*?-->", re.S)
 RE_PAPER_BLOCK = re.compile(r':root\[data-skin="paper"\]\s*\{([^{}]*)\}')
 RE_DEF = re.compile(r"(--[a-zA-Z0-9-]+)\s*:\s*([^;]+);")
 RE_BARE_ROOT = re.compile(r":root\s*\{")
-# 带回退值的 var(--x, 值)。回退值里不能有括号（所以 tokens.css 里半透明写 8 位十六进制）
-RE_VAR = re.compile(r"var\((--[a-zA-Z0-9-]+),\s*([^)]+)\)")
+# 页面里的 var()：变量名 + 回退值。回退值可能没写、逗号前后可能有空格 —— 这些都要查到
+# （以前只认 `var(--x, 值)` 一种写法，别的写法整个跳过，2026-10-21 实测漏过）。
+# 回退值里不能有括号（所以 tokens.css 里半透明写 8 位十六进制）
+RE_VAR = re.compile(r"var\(\s*(--[a-zA-Z0-9-]+)\s*(?:,\s*([^)]*?)\s*)?\)")
 # 任意 var(--x…)，只取变量名
 RE_VAR_NAME = re.compile(r"var\(\s*(--[a-zA-Z0-9-]+)")
 
 
+def blank_comments(html):
+    """HTML 注释抹成等长空格：位置不变，注释里写的 <html …> / <script …> / <link …> 不算数。"""
+    return RE_HTML_COMMENT.sub(lambda m: " " * len(m.group(0)), html)
+
+
+def html_tag(html):
+    """页面真正的 <html> 标签（第一个、不在注释里的）。没有就是 None。"""
+    return RE_HTML_TAG.search(blank_comments(html))
+
+
 def is_skinned(html):
-    return RE_SKIN.search(html) is not None
+    h = html_tag(html)
+    return h is not None and RE_SKIN_ATTR.search(h.group(0)) is not None
 
 
 def strip_comments(css):
@@ -98,6 +139,14 @@ def check_css():
             problems.append("tokens.css：纸张皮的 %s 写成了 %s —— 请写字面值，"
                             "引用别的变量就没法核对页面回退值" % (name, val))
         paper[name] = val
+    lost = [n for n in PAPER_NAMES if n not in paper]
+    if lost:
+        problems.append("tokens.css：纸张皮少了 %s —— 误删的话加回来；真不要了，先确认页面都不用，"
+                        "再从 check_tokens.py 的 PAPER_NAMES 里删掉" % "、".join(lost))
+    extra = [n for n in paper if n not in PAPER_NAMES]
+    if extra:
+        problems.append("tokens.css：纸张皮多了 %s，没登记 —— 加进 check_tokens.py 的 PAPER_NAMES"
+                        % "、".join(extra))
     # 基础样式和 pp- 组件里用到的变量（不带回退值），必须都有定义
     rest = plain[:m.start()] + plain[m.end():]
     undefined = sorted(set(n for n in RE_VAR_NAME.findall(rest) if n not in paper))
@@ -110,15 +159,18 @@ def check_css():
 
 
 def check_fallbacks(text, rel, paper):
-    """text 里每处 var(--x, 回退值)：--x 纸张皮里有，回退值等于定义值。返回（几处，问题列表）。"""
+    """text 里每处 var()：--x 纸张皮里有、写了回退值、回退值等于定义值。返回（几处，问题列表）。"""
     problems = []
     n = 0
     for m in RE_VAR.finditer(text):
         n += 1
-        name, fallback = m.group(1), m.group(2).strip()
+        name, fallback = m.group(1), m.group(2)
         want = paper.get(name)
         if want is None:
             problems.append("%s：用了纸张皮没定义的变量 %s" % (rel, name))
+        elif fallback is None:
+            problems.append("%s:%s 没写回退值 —— tokens.css 一没加载上这处就失效"
+                            "（用 --paper-fallbacks 一次补上）" % (rel, name))
         elif want != fallback:
             problems.append("%s:%s 纸张皮定义是 %s，回退值写成了 %s —— "
                             "样式表加载与否会出现两种外观（用 --paper-fallbacks 一次改完）"
@@ -131,20 +183,23 @@ def verify(path, rel, paper):
     with open(path, encoding="utf-8") as f:
         now = f.read()
     problems = []
-    k = RE_SKIN.search(now)
-    if not k:
-        problems.append("%s：<html> 上没有 data-skin=\"paper\" —— tokens.css 的变量和基础样式"
+    # 找标签一律在「注释抹成空格」的文本里找：注释掉的 <link> / <script> 不算引了
+    tags = blank_comments(now)
+    h = RE_HTML_TAG.search(tags)
+    t = RE_TOPBAR.search(tags)
+    if not h or not RE_SKIN_ATTR.search(h.group(0)):
+        problems.append("%s：<html> 标签上没有 data-skin=\"paper\" —— tokens.css 的变量和基础样式"
                         "都限定在 [data-skin=\"paper\"] 里，这一页一条都碰不到" % rel)
-    else:
-        t = now.find(TOPBAR_TAG)
-        if t >= 0 and k.start() > t:
-            problems.append("%s:data-skin 写在了 %s 后面 —— 把 <html data-skin=\"paper\"> "
-                            "挪到 <!doctype html> 下一行" % (rel, TOPBAR_TAG))
-    i = now.find(LINK)
+    elif t and t.start() < h.start():
+        problems.append("%s:data-skin 写在了顶栏脚本 %s 后面 —— 把 <html data-skin=\"paper\"> "
+                        "挪到 <!doctype html> 下一行" % (rel, t.group(0)))
+    if not t:
+        problems.append("%s：没引顶栏脚本 %s —— 全站导航和登录入口都在里面" % (rel, TOPBAR_TAG))
+    i = tags.find(LINK)
     if i < 0:
         problems.append("%s：没有引用 /ui/tokens.css（%s）—— 纸张皮变量全在里面" % (rel, LINK))
     else:
-        s = now.lower().find("<style")
+        s = tags.lower().find("<style")
         if 0 <= s < i:
             problems.append("%s：tokens.css 的引用写在了页面第一个 <style> 后面 —— "
                             "pp- 组件会反过来盖掉页面自己的同名类规则" % rel)
@@ -160,16 +215,17 @@ def unlisted_pages():
             continue
         with open(os.path.join(WEBAPP, name), encoding="utf-8", errors="replace") as f:
             s = f.read()
-        if TOPBAR_TAG in s or "/ui/tokens.css" in s:
+        if RE_TOPBAR.search(s) or "/ui/tokens.css" in s:
             out.append(name)
     return out
 
 
 def paper_fallbacks(path, paper):
-    """把这一页每处 var(--x, 回退值) 的回退值改成纸张皮的定义值。返回（改了几处，纸张皮里没有的变量）。
+    """把这一页每处 var() 的回退值改成纸张皮的定义值（没写回退值的补上）。
+    返回（改了几处，纸张皮里没有的变量）。
 
     **别手改** —— 一页几十处，手改必漏，漏掉的那处 tokens.css 一没加载上就露出别的颜色。
-    只改回退值，变量名和其他字一个不动；读写都用 newline="" 保住原有行尾。
+    只动要改的那几处 var()，其他字一个不动；读写都用 newline="" 保住原有行尾。
     """
     with open(path, encoding="utf-8", newline="") as f:
         html = f.read()
@@ -180,7 +236,7 @@ def paper_fallbacks(path, paper):
     missing = []
 
     def sub(m):
-        name, fallback = m.group(1), m.group(2).strip()
+        name, fallback = m.group(1), m.group(2)
         want = paper.get(name)
         if want is None:
             missing.append(name)
@@ -213,7 +269,8 @@ def serving_check(port=8620, want=None):
     try:
         with urllib.request.urlopen(url, timeout=5) as r:
             ct = r.headers.get("content-type", "")
-            body = r.read().decode("utf-8", "replace")
+            raw = r.read()
+            body = raw.decode("utf-8", "replace")
             if r.status != 200:
                 return False, "HTTP %d" % r.status
             if "css" not in ct:
@@ -222,11 +279,15 @@ def serving_check(port=8620, want=None):
             # 一个没人会去核对的小数字,错了也不会被发现,但它就是错的。
             m = RE_PAPER_BLOCK.search(strip_comments(body))
             n_paper = len(RE_DEF.findall(m.group(1))) if m else 0
+            # 按文字比，不按原始字节比：server.py 是用文本方式读文件再发出去的，
+            # 文件里要是 CRLF 行尾，发出去就成了 LF，按字节比会冤枉它。
+            # 报的大小是真字节数（以前报的是字数，中文一个字 3 字节，差了 6000 多）。
             if want is not None and body != want:
                 return False, ("服务到的 tokens.css（%d 字节）和本地这份（%d 字节）不一样 —— "
-                               "%d 端口的服务读的是另一个目录？" % (len(body), len(want), port))
+                               "%d 端口的服务读的是另一个目录？"
+                               % (len(raw), len(want.encode("utf-8")), port))
             return True, "已生效（%d 字节，纸张皮 %d 个变量%s）" % (
-                len(body), n_paper, "，和本地这份逐字节相同" if want is not None else "")
+                len(raw), n_paper, "，内容和本地这份相同" if want is not None else "")
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return False, ("**路由还没生效** —— server.py 里已经加了这条路由,"
