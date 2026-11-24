@@ -97,4 +97,4 @@ python verify_repo.py --deep     # 再查一次 torch/CUDA 是否可用
 
 ## 许可
 
-代码用于教学与研究。第三方模型（GVHMR、HaMeR、MANO、SMPL）遵循各自原始许可。
+本项目代码与自训模型用于教学研究、不可商用、不可再分发，详见 [LICENSE](LICENSE)。第三方模型（GVHMR、HaMeR、MANO、SMPL 等）遵循各自原始许可，权重不在仓库里，见 [NOTICE.md](NOTICE.md)。版本变化见 [CHANGELOG.md](CHANGELOG.md)。

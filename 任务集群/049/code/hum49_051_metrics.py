@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """任务-051 指标汇总（本机 CPU）。
 
-输入：<DATA_ROOT>/_wb_051/{npz,npz_scaled}/  H/F npz、vote5.json、jobs_r4.json、
+输入：<DATA_ROOT>//_wb_051/{npz,npz_scaled}/  H/F npz、vote5.json、jobs_r4.json、
       varc_all.json（服务器合并后拉回）。
 输出：指标_051.json（每段腕峰/伸展/抖动/IoU 检查）、三件套一致性表、
       曲线 npz（画图用）。
