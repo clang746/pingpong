@@ -26,6 +26,25 @@ models/   两个最新自训模型（各 94 MB）
 - 许可：自训权重，随仓库发布。
 - 其余训练中间产物与早期版本在服务器 `/gemini/code/zoo/tbl50/out*/`，仓库只保留最终两个。
 
+## 训练在服务器（A40）
+
+球台模型**不在本机训**，数据在服务器、GPU 任务持锁串行：
+
+| 项 | 位置 / 命令 |
+|---|---|
+| 训练数据 | `/gemini/data-1/tbl50_kp/groups_*.json`（每个 group 是一段视频的帧与六点标注） |
+| 训练脚本 | `tbl50_kptrain.py`（角点热图，当前主线）、`tbl50_train.py`（掩膜）、`tbl50_segtrain.py`（分割） |
+| 环境 | `/gemini/code/envs/tbl36/bin/python`（torch + ultralytics） |
+| 启动范例 | `/gemini/code/zoo/tbl50/tbl50_train9.sh`：`960×544`、σ=4、`--shape-w 5.0`、45 epoch、`--lock /gemini/code/zoo/gpu_big.lock --lock-wait 1200` |
+| 输出 | `/gemini/code/zoo/tbl50/out_kp9/`（每轮 `*_best.pt` / `*_last.pt`）；最终两个已放进本仓库 `models/` |
+| 评估 | `/gemini/code/zoo/tbl50/compare061/`、`out*/` 的对比页 |
+
+要点：
+
+- 一块 A40、**没有 NVLink**，训练与推理一律串行，不开双 worker。
+- 训练前先 `bash /gemini/code/who.sh` 看显卡锁被谁占着。
+- 单轮完整训练的数小时量级；改口径（四角定义、σ、损失权重）时**一次只改一样**，否则指标差了分不清是谁造成的。
+
 ## 怎么用
 
 这些是**研究脚本**，不是打包好的命令行工具：数据路径写在脚本顶部常量或 `--out` 参数里，默认指向项目的数据目录（`E:/pingpong_data`）。换机器时先改路径或在环境变量里指到自己的数据目录。

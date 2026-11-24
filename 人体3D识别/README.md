@@ -61,21 +61,81 @@ scp -P 30022 <用户名>@ks2.sufe.edu.cn:/gemini/code/zoo/hamer/_DATA/hamer_ckpt
 | GVHMR / HaMeR / HMR2 / FlowHMR | 各自遵循原始仓库许可（研究用途）；权重不入仓库，只放在学校服务器 |
 | SMPL / SMPL-H | MPI 许可，需自行注册；服务器上的是项目内部使用 |
 
-## 怎么用
+## 怎么跑：本机 + 服务器分工
 
-这些是**研究脚本**：路径常量写在脚本顶部，默认指向本项目的数据目录（`E:/pingpong_data`）。换机器要先改路径。
+整条链**不是全在一台机器上跑**：3D 推理和手部推理在学校的 A40 上，IK、纠偏、指标、页面在本机（CPU）。分工和产物如下。
 
-主链顺序（每步的 docstring 写了输入、输出、口径）：
+| # | 步骤 | 在哪 | 脚本 | 输入 → 输出 |
+|---|---|---|---|---|
+| 1 | GVHMR 出 3D | **服务器 GPU** | `hum32_batch.py` | 视频 → M2 npz（相机系 17 关节 + 焦距） |
+| 2 | 手部推理（HaMeR） | **服务器 GPU** | `hum40_hamer_runner.py` | 手部裁图 → 21 点腕相对坐标 |
+| 3 | 接触约束 / IK | 本机 CPU | `hum40_batch.py` | M2 → `B_hum40_*.npz`（H 档，脚踩地） |
+| 4 | 手挂到腕上 | 本机 CPU | `hum40_hand_apply.py` | H + 21 点 → 带手的 npz |
+| 5 | 手性纠偏 | 本机 CPU | `hum40_hand_biomech.py` | χ 判据 + 力学投票，修镜像手 |
+| 6 | 手 / 拍网格 | 本机 CPU | `hum40_mesh_export.py --align` | 手网格、拍面法向 |
+| 7 | 指标 | 本机 CPU | `hum40_wrist_metrics.py` | 腕角、发力链 csv |
+| 8 | 出页面 | 本机 CPU | `hum40_rebuild_page.py` | 可交互 3D 核对页 |
 
-| 顺序 | 脚本 | 产出 |
-|---|---|---|
-| 1 | `hum40_batch_g.py` / `hum40_batch_h.py` | GVHMR 骨架 npz（相机系关节） |
-| 2 | `hum40_batch.py` / `hum40_batch_f.py` | 接触约束后的 H 档骨架（脚踩地、骨长一致） |
-| 3 | `hum40_hamer_runner.py` → `hum40_hand_apply.py` | 手部 MANO 参数与时序校正 |
-| 4 | `hum40_hand_biomech.py` | 手性判定与生物力学纠偏 |
-| 5 | `hum40_mesh_export.py` | 手/拍网格导出（`--align` 做三轴对齐） |
-| 6 | `hum40_wrist_metrics.py` | 腕角、发力链指标 |
-| 7 | `hum40_rebuild_page.py` | 生成可交互 3D 核对页 |
+### 0. 环境
+
+| 在哪 | 用什么 |
+|---|---|
+| 本机（Windows） | `Pose2Sim` 环境：`C:/Users/<你>/Miniconda3/envs/Pose2Sim/python.exe`，只要 numpy / opencv / scipy，CPU 就够 |
+| 服务器（GVHMR） | `/gemini/code/envs/hum32_gvhmr/bin/python`，仓库 `/gemini/code/zoo/hum32/repos/GVHMR` |
+| 服务器（HaMeR） | `/gemini/code/envs/hamer/bin/python`，代码 `/gemini/code/zoo/hamer` |
+
+服务器上每个 GPU 任务都必须持锁，且只有一块 A40、无 NVLink，**一律串行**：
+
+```bash
+source /gemini/code/zoo/hum32/env.sh          # 把 TMPDIR 指到 /gemini/code/zoo/hum32/tmp
+flock -w 7200 /gemini/code/zoo/gpu_big.lock <python> -u <脚本>
+```
+
+### 1. 服务器：GVHMR 出 3D（M2）
+
+```bash
+cd /gemini/code/zoo/hum32
+flock -w 7200 /gemini/code/zoo/gpu_big.lock \
+  /gemini/code/envs/hum32_gvhmr/bin/python -u \
+  /gemini/code/zoo/hum32/code/hum32_batch.py --clips 0 --limit 1 --tag try1
+# 验证通了一次再跑全量：--tag v1
+```
+
+要点（`hum32_batch.py` 头部有完整说明）：
+
+- **不改 GVHMR 仓库任何文件**：先把平台跟踪的人框写成 `preprocess/bbx.pt`，让官方预处理的 YOLO 跳过，避免锁错人。
+- 焦距用球台四角 PnP 算出的值替换官方 `estimate_K()` 的随机值；主点固定。
+- 不做渲染（渲染段会因 `SMPL_NEUTRAL.pkl` 崩，而且禁止看画面）。
+
+产物：`_wb_032/npz/hum32_*.npz`，`method = M2_gvhmr_rtmw_kp2d_platform_box`，字段 `joints_cam (T,17,3)`、`kp2d`、`bbx_xyxy`、`settings`（含焦距来源）。
+
+### 2. 服务器：HaMeR 出手部
+
+```bash
+cd /gemini/code/zoo/hamer
+flock -w 7200 /gemini/code/zoo/gpu_big.lock \
+  /gemini/code/envs/hamer/bin/python -u out/run_hamer.py \
+  --crops /gemini/code/zoo/hamer/crops --out /gemini/code/zoo/hamer/hamer_out
+```
+
+- 左手会自动翻转输入、输出 x 乘 −1 还原；质量闸：手长 0.03–0.30 m 才算有效。
+- 仓库里的 `hum40_hamer_runner.py` 就是这脚本的同源版本。
+
+### 3–8. 本机：把骨架修对、挂上手、出页面
+
+```bash
+cd 人体3D识别/code
+PY="C:/Users/<你>/Miniconda3/envs/Pose2Sim/python.exe"
+
+$PY hum40_batch.py --limit 2        # 先两段看数字
+$PY hum40_hand_apply.py
+$PY hum40_hand_biomech.py
+$PY hum40_mesh_export.py --align
+$PY hum40_wrist_metrics.py
+$PY hum40_rebuild_page.py
+```
+
+路径常量在脚本顶部，默认指向 `E:/pingpong_data`；换机器先改这里或设 `PINGPONG_DATA`。
 
 ## 已知边界
 
