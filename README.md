@@ -52,9 +52,10 @@ python backend/server.py               # http://127.0.0.1:8620
 
 ## 数据与权重
 
-- **视频、标注库、模型中间产物不进仓库**。训练用的 244 段视频（4.5 GB）在学校算力平台 `/gemini/data-1/videos`，清单见同目录 `清单.csv`。
-- **MANO / SMPL 系列权重有许可证限制**（MPI 版权，原则上禁止再分发）。仓库里只放 `人体3D识别/models/MANO_RIGHT.pkl` 供内部复现，**外部使用者请自行到 [MANO 官网](https://mano.is.tue.mpg.de/) 注册下载**，并遵守其许可。
-- 球台模型是自训权重，随仓库发布。
+- **视频不进仓库**。训练用的 244 段视频（4.5 GB）在学校算力平台 `/gemini/data-1/videos`，清单见同目录 `清单.csv`。
+- **人体权重已在服务器上，不用重新下载**：GVHMR、HMR2、ViTPose、HaMeR、SMPL、SMPL-H、FlowHMR 的完整路径见 [`人体3D识别/README.md`](人体3D识别/README.md#权重在哪学校算力服务器已经就位)。
+- **MANO / SMPL 系列有许可证限制**（MPI 版权）。仓库里只放 `人体3D识别/models/MANO_RIGHT.pkl` 供内部复现，外部使用者请自行到 [MANO 官网](https://mano.is.tue.mpg.de/) 注册下载。
+- 球台模型是自训权重，随仓库发布；训练时的中间权重在服务器 `/gemini/code/zoo/tbl50/`。
 
 ## 引用
 

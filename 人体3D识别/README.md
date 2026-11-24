@@ -29,15 +29,37 @@ models/
   MANO_RIGHT.pkl   右手 MANO 模板（内部复现用，见下方许可）
 ```
 
-## 权重与许可（重要）
+## 权重在哪（学校算力服务器，已经就位）
 
-| 权重 | 在仓库里 | 说明 |
+**不需要重新下载**：这些权重已经在 `ks2` 上，按下面的路径取。
+
+| 权重 | 服务器路径 | 体积 |
 |---|---|---|
-| `models/MANO_RIGHT.pkl` | ✅ 3.7 MB | MANO 模型是 MPI 版权作品，**原始许可禁止再分发**。这里只为本项目内部复现保留；外部使用者请到 <https://mano.is.tue.mpg.de/> 自行注册下载，并遵守其许可 |
-| GVHMR 权重 | ❌ | 体积过大（>1 GB），且原许可仅限研究；从官方仓库获取 |
-| HaMeR 权重 | ❌ | 同上 |
-| FlowHMR 权重 | ❌ | 单文件 1.8 GB，超过代码托管限制，且仅非商用 |
-| SMPL / SMPL-H | ❌ | MPI 许可，需自行注册下载 |
+| GVHMR | `/gemini/code/zoo/hum32/weights/gvhmr/gvhmr_siga24_release.ckpt` | 156 MB |
+| HMR2（GVHMR 依赖） | `/gemini/code/zoo/hum32/weights/hmr2/epoch=10-step=25000.ckpt` | 2.6 GB |
+| ViTPose（人体 2D） | `/gemini/code/zoo/hum32/weights/vitpose/vitpose-h-multi-coco.pth` | — |
+| SMPL neutral | `/gemini/code/zoo/hum32/weights/body_models/smpl/SMPL_NEUTRAL.pkl` | 38 MB |
+| HaMeR（手部） | `/gemini/code/zoo/hamer/_DATA/hamer_ckpts/checkpoints/hamer.ckpt` | 2.6 GB |
+| HaMeR 用 ViTPose wholebody | `/gemini/code/zoo/hamer/_DATA/vitpose_ckpts/vitpose+_huge/wholebody.pth` | — |
+| MANO 右手 | `/gemini/code/zoo/hamer/_DATA/data/mano/MANO_RIGHT.pkl` | 3.7 MB |
+| SMPL-H（FlowHMR 用） | `/gemini/code/zoo/flowhmr/out/smplh_full.tar.xz` | — |
+| FlowHMR | `/gemini/code/zoo/flowhmr/ckpts/flowhmr_latest/flowhmr_latest.ckpt` | 1.8 GB |
+
+拉回本地（要先连校园网/VPN，账号见 `组员资料/算力服务器使用说明/`）：
+
+```bash
+mkdir -p weights
+scp -P 30022 <用户名>@ks2.sufe.edu.cn:/gemini/code/zoo/hum32/weights/gvhmr/gvhmr_siga24_release.ckpt weights/
+scp -P 30022 <用户名>@ks2.sufe.edu.cn:/gemini/code/zoo/hamer/_DATA/hamer_ckpts/checkpoints/hamer.ckpt weights/
+```
+
+### 许可
+
+| 权重 | 说明 |
+|---|---|
+| `models/MANO_RIGHT.pkl` | MANO 是 MPI 版权作品，**原始许可禁止再分发**。仓库里这份只为本项目内部复现保留；外部使用者请到 <https://mano.is.tue.mpg.de/> 自行注册下载 |
+| GVHMR / HaMeR / HMR2 / FlowHMR | 各自遵循原始仓库许可（研究用途）；权重不入仓库，只放在学校服务器 |
+| SMPL / SMPL-H | MPI 许可，需自行注册；服务器上的是项目内部使用 |
 
 ## 怎么用
 
