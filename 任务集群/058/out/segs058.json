@@ -1,0 +1,3458 @@
+[
+ {
+  "video_id": 9,
+  "name": "ball_trajectory__back__005_8b0948",
+  "path": "E:\\pingpong_data\\dataset\\backhand_push_block\\ball_trajectory__back__005.mp4",
+  "session_key": "ball_trajectory__back",
+  "fps": 30.0,
+  "duration": 15.2,
+  "n_frames": 456,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1341.6,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.998924,
+    -0.00509,
+    0.046087
+   ],
+   [
+    0.042553,
+    -0.294174,
+    -0.954804
+   ],
+   [
+    0.018417,
+    0.955738,
+    -0.293641
+   ]
+  ],
+  "t": [
+   -0.7745,
+   -0.7389,
+   5.9786
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.65,
+  "calib_frame": 313,
+  "n_calib_frames": 1,
+  "n_pai_labels": 3,
+  "cam_center_m": [
+   0.695,
+   -5.935,
+   1.086
+  ]
+ },
+ {
+  "video_id": 11,
+  "name": "ball_trajectory__back__008_13cc40",
+  "path": "E:\\pingpong_data\\dataset\\backhand_push_block\\ball_trajectory__back__008.mp4",
+  "session_key": "ball_trajectory__back",
+  "fps": 30.000066079440703,
+  "duration": 151.333,
+  "n_frames": 4540,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1094.2,
+  "cx": 480.0,
+  "cy": 272.0,
+  "R": [
+   [
+    0.994424,
+    0.099105,
+    0.036048
+   ],
+   [
+    0.077795,
+    -0.458613,
+    -0.885224
+   ],
+   [
+    -0.071198,
+    0.883092,
+    -0.463766
+   ]
+  ],
+  "t": [
+   -0.2877,
+   -0.9061,
+   5.7808
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.59,
+  "calib_frame": 843,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   0.768,
+   -5.492,
+   1.889
+  ]
+ },
+ {
+  "video_id": 12,
+  "name": "ball_trajectory__back__009_5434a8",
+  "path": "E:\\pingpong_data\\dataset\\backhand_push_block\\ball_trajectory__back__009.mp4",
+  "session_key": "ball_trajectory__back",
+  "fps": 30.000089153311006,
+  "duration": 112.16633333333333,
+  "n_frames": 3365,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1673.7,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.995192,
+    0.089307,
+    0.040204
+   ],
+   [
+    0.077041,
+    -0.46038,
+    -0.884373
+   ],
+   [
+    -0.060471,
+    0.883218,
+    -0.465047
+   ]
+  ],
+  "t": [
+   -0.3228,
+   -0.9135,
+   6.487
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.6,
+  "calib_frame": 201,
+  "n_calib_frames": 1,
+  "n_pai_labels": 3,
+  "cam_center_m": [
+   0.784,
+   -6.121,
+   2.222
+  ]
+ },
+ {
+  "video_id": 15,
+  "name": "ball_trajectory__front_side__003_40ad43",
+  "path": "E:\\pingpong_data\\dataset\\backhand_push_block\\ball_trajectory__front_side__003.mp4",
+  "session_key": "ball_trajectory__front_side",
+  "fps": 30.0,
+  "duration": 38.93333333333333,
+  "n_frames": 1168,
+  "moving": false,
+  "kind": "fixed",
+  "f": 625.9,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.550564,
+    -0.834741,
+    0.009299
+   ],
+   [
+    -0.231524,
+    -0.163388,
+    -0.95901
+   ],
+   [
+    0.802045,
+    0.525844,
+    -0.283218
+   ]
+  ],
+  "t": [
+   -0.9322,
+   0.4637,
+   4.6948
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 2.88,
+  "calib_frame": 70,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -3.145,
+   -3.171,
+   1.783
+  ]
+ },
+ {
+  "video_id": 16,
+  "name": "ball_trajectory__front_side__005_b73798",
+  "path": "E:\\pingpong_data\\dataset\\backhand_push_block\\ball_trajectory__front_side__005.mp4",
+  "session_key": "ball_trajectory__front_side",
+  "fps": 30.000081059392215,
+  "duration": 123.36633333333334,
+  "n_frames": 3701,
+  "moving": true,
+  "kind": "moving",
+  "f": 1080.0,
+  "cx": 480.0,
+  "cy": 272.0,
+  "R": [
+   [
+    0.380631,
+    -0.924703,
+    -0.006656
+   ],
+   [
+    -0.387256,
+    -0.15286,
+    -0.909212
+   ],
+   [
+    0.839734,
+    0.348652,
+    -0.41628
+   ]
+  ],
+  "t": [
+   -1.8085,
+   0.1104,
+   4.9622
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.44,
+  "calib_frame": 687,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -3.436,
+   -3.386,
+   2.154
+  ]
+ },
+ {
+  "video_id": 17,
+  "name": "ball_trajectory__front_side__006_90456e",
+  "path": "E:\\pingpong_data\\dataset\\backhand_push_block\\ball_trajectory__front_side__006.mp4",
+  "session_key": "ball_trajectory__front_side",
+  "fps": 30.000104457188222,
+  "duration": 95.733,
+  "n_frames": 2872,
+  "moving": true,
+  "kind": "moving",
+  "f": 1295.6,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.390605,
+    -0.920556,
+    0.002262
+   ],
+   [
+    -0.38978,
+    -0.167614,
+    -0.905526
+   ],
+   [
+    0.833966,
+    0.352821,
+    -0.424285
+   ]
+  ],
+  "t": [
+   -1.7354,
+   0.1121,
+   4.4582
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.44,
+  "calib_frame": 533,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -2.996,
+   -3.152,
+   1.997
+  ]
+ },
+ {
+  "video_id": 18,
+  "name": "ball_trajectory__front_side__007_786b9d",
+  "path": "E:\\pingpong_data\\dataset\\backhand_push_block\\ball_trajectory__front_side__007.mp4",
+  "session_key": "ball_trajectory__front_side",
+  "fps": 30.000069076834162,
+  "duration": 144.76633333333334,
+  "n_frames": 4343,
+  "moving": false,
+  "kind": "fixed",
+  "f": 921.4,
+  "cx": 480.0,
+  "cy": 272.0,
+  "R": [
+   [
+    0.300836,
+    -0.953459,
+    -0.020346
+   ],
+   [
+    -0.208377,
+    -0.044899,
+    -0.977017
+   ],
+   [
+    0.930632,
+    0.298162,
+    -0.212186
+   ]
+  ],
+  "t": [
+   -2.0391,
+   0.9415,
+   3.9376
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.48,
+  "calib_frame": 260,
+  "n_calib_frames": 2,
+  "n_pai_labels": 92,
+  "cam_center_m": [
+   -2.855,
+   -3.076,
+   1.714
+  ]
+ },
+ {
+  "video_id": 19,
+  "name": "ball_trajectory__front_side__008_c2f0ac",
+  "path": "E:\\pingpong_data\\dataset\\backhand_push_block\\ball_trajectory__front_side__008.mp4",
+  "session_key": "ball_trajectory__front_side",
+  "fps": 30.00002980036734,
+  "duration": 335.5663333333333,
+  "n_frames": 10067,
+  "moving": false,
+  "kind": "fixed",
+  "f": 930.8,
+  "cx": 480.0,
+  "cy": 272.0,
+  "R": [
+   [
+    0.610672,
+    -0.791382,
+    -0.028185
+   ],
+   [
+    -0.239551,
+    -0.150691,
+    -0.959118
+   ],
+   [
+    0.754781,
+    0.592459,
+    -0.281599
+   ]
+  ],
+  "t": [
+   -1.0278,
+   0.0744,
+   3.8074
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.08,
+  "calib_frame": 604,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -2.228,
+   -3.058,
+   1.115
+  ]
+ },
+ {
+  "video_id": 20,
+  "name": "ball_trajectory__front_side__009_696092",
+  "path": "E:\\pingpong_data\\dataset\\backhand_push_block\\ball_trajectory__front_side__009.mp4",
+  "session_key": "ball_trajectory__front_side",
+  "fps": 30.000078989149525,
+  "duration": 126.59966666666666,
+  "n_frames": 3798,
+  "moving": true,
+  "kind": "moving",
+  "f": 978.7,
+  "cx": 480.0,
+  "cy": 272.0,
+  "R": [
+   [
+    0.390819,
+    -0.920267,
+    -0.019185
+   ],
+   [
+    -0.395969,
+    -0.149272,
+    -0.90605
+   ],
+   [
+    0.830944,
+    0.361698,
+    -0.422736
+   ]
+  ],
+  "t": [
+   -1.7012,
+   0.1299,
+   4.5043
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.44,
+  "calib_frame": 705,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -3.027,
+   -3.175,
+   1.989
+  ]
+ },
+ {
+  "video_id": 21,
+  "name": "ball_trajectory__side__002_7cc9a6",
+  "path": "E:\\pingpong_data\\dataset\\backhand_push_block\\ball_trajectory__side__002.mp4",
+  "session_key": "ball_trajectory__side",
+  "fps": 30.0,
+  "duration": 39.4,
+  "n_frames": 1182,
+  "moving": false,
+  "kind": "fixed",
+  "f": 768.5,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.076645,
+    -0.99676,
+    -0.02438
+   ],
+   [
+    -0.178931,
+    0.010304,
+    -0.983808
+   ],
+   [
+    0.980872,
+    0.079766,
+    -0.177561
+   ]
+  ],
+  "t": [
+   -1.2656,
+   0.5162,
+   2.4614
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 3.32,
+  "calib_frame": 368,
+  "n_calib_frames": 1,
+  "n_pai_labels": 24,
+  "cam_center_m": [
+   -2.225,
+   -1.463,
+   0.914
+  ]
+ },
+ {
+  "video_id": 22,
+  "name": "ball_trajectory__side__005_1c6707",
+  "path": "E:\\pingpong_data\\dataset\\backhand_push_block\\ball_trajectory__side__005.mp4",
+  "session_key": "ball_trajectory__side",
+  "fps": 30.0,
+  "duration": 35.93333333333333,
+  "n_frames": 1078,
+  "moving": false,
+  "kind": "fixed",
+  "f": 685.3,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.069605,
+    -0.997388,
+    -0.019298
+   ],
+   [
+    -0.167619,
+    0.007377,
+    -0.985824
+   ],
+   [
+    0.983392,
+    0.071853,
+    -0.166667
+   ]
+  ],
+  "t": [
+   -1.2556,
+   0.5009,
+   2.1556
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 4.66,
+  "calib_frame": 335,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -1.948,
+   -1.411,
+   0.829
+  ]
+ },
+ {
+  "video_id": 29,
+  "name": "school_team__closeup__001_881cef",
+  "path": "E:\\pingpong_data\\dataset\\forehand_loop\\school_team__closeup__001.mp4",
+  "session_key": "school_team__closeup",
+  "fps": 30.0,
+  "duration": 17.866666666666667,
+  "n_frames": 536,
+  "moving": true,
+  "kind": "moving",
+  "f": 1105.7,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.806901,
+    -0.588312,
+    -0.052903
+   ],
+   [
+    -0.115065,
+    -0.068706,
+    -0.990979
+   ],
+   [
+    0.579371,
+    0.80571,
+    -0.123133
+   ]
+  ],
+  "t": [
+   -1.4826,
+   0.5412,
+   4.9987
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.94,
+  "calib_frame": 301,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -1.638,
+   -4.863,
+   1.073
+  ]
+ },
+ {
+  "video_id": 30,
+  "name": "school_team__closeup__002_f8ac23",
+  "path": "E:\\pingpong_data\\dataset\\forehand_loop\\school_team__closeup__002.mp4",
+  "session_key": "school_team__closeup",
+  "fps": 30.0,
+  "duration": 16.9,
+  "n_frames": 507,
+  "moving": true,
+  "kind": "moving",
+  "f": 1196.0,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.842328,
+    -0.538532,
+    0.021594
+   ],
+   [
+    -0.043354,
+    -0.107639,
+    -0.993244
+   ],
+   [
+    0.537219,
+    0.835701,
+    -0.114015
+   ]
+  ],
+  "t": [
+   -1.3485,
+   0.4982,
+   4.8855
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.81,
+  "calib_frame": 285,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -1.467,
+   -4.755,
+   1.081
+  ]
+ },
+ {
+  "video_id": 37,
+  "name": "lessons__003_d9fbc6",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__003.mp4",
+  "session_key": "lessons__003_d9fbc6",
+  "fps": 30.0,
+  "duration": 113.53333333333333,
+  "n_frames": 3406,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1093.4,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.642117,
+    -0.766607,
+    0.000277
+   ],
+   [
+    -0.093236,
+    -0.078455,
+    -0.992548
+   ],
+   [
+    0.760916,
+    0.637306,
+    -0.121853
+   ]
+  ],
+  "t": [
+   -2.0234,
+   0.3579,
+   3.8771
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.92,
+  "calib_frame": 632,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -1.617,
+   -3.994,
+   0.828
+  ]
+ },
+ {
+  "video_id": 39,
+  "name": "lessons__005_1efcfc",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__005.mp4",
+  "session_key": "lessons__005_1efcfc",
+  "fps": 29.941348973607038,
+  "duration": 34.1,
+  "n_frames": 1021,
+  "moving": false,
+  "kind": "fixed",
+  "f": 429.8,
+  "cx": 480.0,
+  "cy": 272.0,
+  "R": [
+   [
+    0.906876,
+    -0.421387,
+    0.003036
+   ],
+   [
+    -0.069469,
+    -0.156604,
+    -0.985215
+   ],
+   [
+    0.415632,
+    0.893257,
+    -0.171293
+   ]
+  ],
+  "t": [
+   -1.1564,
+   0.2509,
+   3.3344
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.07,
+  "calib_frame": 317,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -0.32,
+   -3.427,
+   0.822
+  ]
+ },
+ {
+  "video_id": 40,
+  "name": "lessons__006_511043",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__006.mp4",
+  "session_key": "lessons__006_511043",
+  "fps": 30.0,
+  "duration": 9.466666666666667,
+  "n_frames": 284,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1095.1,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.867673,
+    -0.496864,
+    -0.016439
+   ],
+   [
+    -0.10652,
+    -0.153512,
+    -0.982389
+   ],
+   [
+    0.48559,
+    0.854143,
+    -0.186124
+   ]
+  ],
+  "t": [
+   -1.416,
+   0.1929,
+   3.8061
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.65,
+  "calib_frame": 124,
+  "n_calib_frames": 1,
+  "n_pai_labels": 3,
+  "cam_center_m": [
+   -0.599,
+   -3.925,
+   0.875
+  ]
+ },
+ {
+  "video_id": 43,
+  "name": "lessons__009_f814ff",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__009.mp4",
+  "session_key": "lessons__009_f814ff",
+  "fps": 29.985294117647058,
+  "duration": 136.0,
+  "n_frames": 4078,
+  "moving": false,
+  "kind": "fixed",
+  "f": 448.6,
+  "cx": 480.0,
+  "cy": 272.0,
+  "R": [
+   [
+    0.884134,
+    -0.459548,
+    0.084397
+   ],
+   [
+    0.009198,
+    -0.163478,
+    -0.986504
+   ],
+   [
+    0.467143,
+    0.872978,
+    -0.140309
+   ]
+  ],
+  "t": [
+   -1.471,
+   0.2879,
+   2.4501
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.88,
+  "calib_frame": 244,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   0.153,
+   -2.768,
+   0.752
+  ]
+ },
+ {
+  "video_id": 45,
+  "name": "lessons__011_0d69ee",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__011.mp4",
+  "session_key": "lessons__011_0d69ee",
+  "fps": 29.984662576687118,
+  "duration": 65.2,
+  "n_frames": 1955,
+  "moving": false,
+  "kind": "fixed",
+  "f": 711.9,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.903311,
+    -0.428682,
+    0.01617
+   ],
+   [
+    -0.051921,
+    -0.146667,
+    -0.987822
+   ],
+   [
+    0.425834,
+    0.891471,
+    -0.154744
+   ]
+  ],
+  "t": [
+   -1.3786,
+   0.2441,
+   3.5874
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.89,
+  "calib_frame": 608,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -0.27,
+   -3.753,
+   0.819
+  ]
+ },
+ {
+  "video_id": 46,
+  "name": "lessons__012_dafc67",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__012.mp4",
+  "session_key": "lessons__012_dafc67",
+  "fps": 29.98324022346369,
+  "duration": 59.666666666666664,
+  "n_frames": 1789,
+  "moving": false,
+  "kind": "fixed",
+  "f": 618.1,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.609944,
+    -0.792429,
+    0.004928
+   ],
+   [
+    -0.069741,
+    -0.059873,
+    -0.995767
+   ],
+   [
+    0.78937,
+    0.607018,
+    -0.091784
+   ]
+  ],
+  "t": [
+   -2.2964,
+   0.5583,
+   2.9927
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.34,
+  "calib_frame": 557,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -0.923,
+   -3.603,
+   0.842
+  ]
+ },
+ {
+  "video_id": 47,
+  "name": "lessons__013_c7fed8",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__013.mp4",
+  "session_key": "lessons__013_c7fed8",
+  "fps": 30.0,
+  "duration": 14.733333333333333,
+  "n_frames": 442,
+  "moving": true,
+  "kind": "moving",
+  "f": 1202.9,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.92053,
+    -0.390665,
+    0.002188
+   ],
+   [
+    -0.043813,
+    -0.1088,
+    -0.993098
+   ],
+   [
+    0.388206,
+    0.914081,
+    -0.11727
+   ]
+  ],
+  "t": [
+   -1.6183,
+   0.2894,
+   4.4973
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.61,
+  "calib_frame": 26,
+  "n_calib_frames": 2,
+  "n_pai_labels": 7,
+  "cam_center_m": [
+   -0.244,
+   -4.712,
+   0.818
+  ]
+ },
+ {
+  "video_id": 48,
+  "name": "lessons__014_b34ff1",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__014.mp4",
+  "session_key": "lessons__014_b34ff1",
+  "fps": 30.0,
+  "duration": 53.8,
+  "n_frames": 1614,
+  "moving": true,
+  "kind": "moving",
+  "f": 1212.5,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.971754,
+    -0.235699,
+    -0.01186
+   ],
+   [
+    -0.0433,
+    -0.128669,
+    -0.990742
+   ],
+   [
+    0.231991,
+    0.96327,
+    -0.13524
+   ]
+  ],
+  "t": [
+   -1.2455,
+   0.1635,
+   5.0305
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.62,
+  "calib_frame": 502,
+  "n_calib_frames": 2,
+  "n_pai_labels": 7,
+  "cam_center_m": [
+   0.05,
+   -5.118,
+   0.828
+  ]
+ },
+ {
+  "video_id": 50,
+  "name": "lessons__016_6ffa2a",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__016.mp4",
+  "session_key": "lessons__016_6ffa2a",
+  "fps": 30.0,
+  "duration": 15.266666666666667,
+  "n_frames": 458,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1225.7,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.104175,
+    -0.99442,
+    0.016621
+   ],
+   [
+    -0.119492,
+    -0.029106,
+    -0.992408
+   ],
+   [
+    0.987355,
+    0.101399,
+    -0.121858
+   ]
+  ],
+  "t": [
+   -1.0482,
+   0.4865,
+   2.1291
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 2.46,
+  "calib_frame": 27,
+  "n_calib_frames": 1,
+  "n_pai_labels": 6,
+  "cam_center_m": [
+   -1.935,
+   -1.244,
+   0.76
+  ]
+ },
+ {
+  "video_id": 51,
+  "name": "lessons__017_5380a3",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__017.mp4",
+  "session_key": "lessons__017_5380a3",
+  "fps": 30.0,
+  "duration": 43.666666666666664,
+  "n_frames": 1310,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1213.9,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.905006,
+    -0.424854,
+    0.021511
+   ],
+   [
+    -0.019485,
+    -0.091914,
+    -0.995576
+   ],
+   [
+    0.424952,
+    0.900583,
+    -0.091461
+   ]
+  ],
+  "t": [
+   -1.5279,
+   0.298,
+   4.6479
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.65,
+  "calib_frame": 78,
+  "n_calib_frames": 1,
+  "n_pai_labels": 2,
+  "cam_center_m": [
+   -0.587,
+   -4.808,
+   0.755
+  ]
+ },
+ {
+  "video_id": 53,
+  "name": "lessons__019_e42fff",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__019.mp4",
+  "session_key": "lessons__019_e42fff",
+  "fps": 30.0,
+  "duration": 23.833333333333332,
+  "n_frames": 715,
+  "moving": true,
+  "kind": "moving",
+  "f": 834.4,
+  "cx": 480.0,
+  "cy": 272.0,
+  "R": [
+   [
+    0.978463,
+    -0.204417,
+    0.028695
+   ],
+   [
+    0.012101,
+    -0.081966,
+    -0.996562
+   ],
+   [
+    0.206066,
+    0.975446,
+    -0.077727
+   ]
+  ],
+  "t": [
+   -1.1914,
+   0.2881,
+   5.1041
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.67,
+  "calib_frame": 42,
+  "n_calib_frames": 2,
+  "n_pai_labels": 14,
+  "cam_center_m": [
+   0.111,
+   -5.199,
+   0.718
+  ]
+ },
+ {
+  "video_id": 54,
+  "name": "lessons__020_44e26a",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__020.mp4",
+  "session_key": "lessons__020_44e26a",
+  "fps": 30.0,
+  "duration": 60.43333333333333,
+  "n_frames": 1813,
+  "moving": true,
+  "kind": "moving",
+  "f": 757.0,
+  "cx": 480.0,
+  "cy": 272.0,
+  "R": [
+   [
+    0.927124,
+    -0.373598,
+    0.029431
+   ],
+   [
+    0.009761,
+    -0.054433,
+    -0.99847
+   ],
+   [
+    0.374628,
+    0.925992,
+    -0.046819
+   ]
+  ],
+  "t": [
+   -1.8251,
+   0.4082,
+   4.9187
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.78,
+  "calib_frame": 108,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -0.155,
+   -5.214,
+   0.692
+  ]
+ },
+ {
+  "video_id": 56,
+  "name": "lessons__022_1dfc4a",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__022.mp4",
+  "session_key": "lessons__022_1dfc4a",
+  "fps": 30.0,
+  "duration": 21.833333333333332,
+  "n_frames": 655,
+  "moving": true,
+  "kind": "moving",
+  "f": 517.7,
+  "cx": 480.0,
+  "cy": 272.0,
+  "R": [
+   [
+    0.951112,
+    -0.308711,
+    -0.009193
+   ],
+   [
+    -0.008513,
+    0.003548,
+    -0.999957
+   ],
+   [
+    0.30873,
+    0.951149,
+    0.000746
+   ]
+  ],
+  "t": [
+   -1.2413,
+   0.7411,
+   4.3584
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.95,
+  "calib_frame": 39,
+  "n_calib_frames": 2,
+  "n_pai_labels": 5,
+  "cam_center_m": [
+   -0.159,
+   -4.531,
+   0.726
+  ]
+ },
+ {
+  "video_id": 57,
+  "name": "lessons__023_35fdd2",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__023.mp4",
+  "session_key": "lessons__023_35fdd2",
+  "fps": 30.0,
+  "duration": 53.46666666666667,
+  "n_frames": 1604,
+  "moving": true,
+  "kind": "moving",
+  "f": 773.4,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.964722,
+    -0.261263,
+    -0.032448
+   ],
+   [
+    -0.057359,
+    -0.088293,
+    -0.994442
+   ],
+   [
+    0.256946,
+    0.961221,
+    -0.100164
+   ]
+  ],
+  "t": [
+   -1.2124,
+   0.2583,
+   4.7159
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.91,
+  "calib_frame": 96,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -0.027,
+   -4.827,
+   0.69
+  ]
+ },
+ {
+  "video_id": 58,
+  "name": "lessons__024_d5ec20",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__024.mp4",
+  "session_key": "lessons__024_d5ec20",
+  "fps": 30.0,
+  "duration": 106.8,
+  "n_frames": 3204,
+  "moving": true,
+  "kind": "moving",
+  "f": 823.1,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.910043,
+    -0.414298,
+    0.013382
+   ],
+   [
+    -0.046432,
+    -0.133966,
+    -0.989898
+   ],
+   [
+    0.411905,
+    0.900228,
+    -0.141151
+   ]
+  ],
+  "t": [
+   -1.998,
+   0.2208,
+   4.1484
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.81,
+  "calib_frame": 192,
+  "n_calib_frames": 2,
+  "n_pai_labels": 7,
+  "cam_center_m": [
+   0.12,
+   -4.533,
+   0.831
+  ]
+ },
+ {
+  "video_id": 61,
+  "name": "lessons__027_441d52",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__027.mp4",
+  "session_key": "lessons__027_441d52",
+  "fps": 29.000207548129765,
+  "duration": 68.79261111111111,
+  "n_frames": 1995,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1057.1,
+  "cx": 360.0,
+  "cy": 640.0,
+  "R": [
+   [
+    0.783563,
+    -0.620984,
+    -0.020197
+   ],
+   [
+    -0.057542,
+    -0.040163,
+    -0.997535
+   ],
+   [
+    0.618642,
+    0.782794,
+    -0.067203
+   ]
+  ],
+  "t": [
+   -1.598,
+   0.6481,
+   4.381
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.66,
+  "calib_frame": 370,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -1.421,
+   -4.396,
+   0.909
+  ]
+ },
+ {
+  "video_id": 64,
+  "name": "lessons__030_f51d45",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\lessons__030.mp4",
+  "session_key": "lessons__030_f51d45",
+  "fps": 29.000146967197335,
+  "duration": 96.6202,
+  "n_frames": 2802,
+  "moving": true,
+  "kind": "moving",
+  "f": 1144.8,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.694091,
+    -0.719515,
+    -0.023132
+   ],
+   [
+    -0.107736,
+    -0.07205,
+    -0.991565
+   ],
+   [
+    0.71178,
+    0.690729,
+    -0.127527
+   ]
+  ],
+  "t": [
+   -1.4149,
+   0.1014,
+   5.3839
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.24,
+  "calib_frame": 520,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -2.839,
+   -4.73,
+   0.754
+  ]
+ },
+ {
+  "video_id": 65,
+  "name": "matches__001_e6d12a",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\matches__001.mp4",
+  "session_key": "matches__001_e6d12a",
+  "fps": 30.05353285539868,
+  "duration": 9.5829,
+  "n_frames": 288,
+  "moving": true,
+  "kind": "moving",
+  "f": 1992.4,
+  "cx": 960.0,
+  "cy": 540.0,
+  "R": [
+   [
+    0.631342,
+    -0.775498,
+    -0.003136
+   ],
+   [
+    -0.086888,
+    -0.066717,
+    -0.993982
+   ],
+   [
+    0.770622,
+    0.627815,
+    -0.109503
+   ]
+  ],
+  "t": [
+   -1.3845,
+   0.1385,
+   4.8279
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.09,
+  "calib_frame": 270,
+  "n_calib_frames": 2,
+  "n_pai_labels": 2,
+  "cam_center_m": [
+   -2.834,
+   -4.095,
+   0.662
+  ]
+ },
+ {
+  "video_id": 66,
+  "name": "matches__002_7fa8c6",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\matches__002.mp4",
+  "session_key": "matches__002_7fa8c6",
+  "fps": 29.990003332222592,
+  "duration": 9.169722222222223,
+  "n_frames": 275,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1948.5,
+  "cx": 960.0,
+  "cy": 540.0,
+  "R": [
+   [
+    0.709447,
+    -0.703919,
+    -0.034411
+   ],
+   [
+    -0.029268,
+    0.019357,
+    -0.999384
+   ],
+   [
+    0.704151,
+    0.710017,
+    -0.006869
+   ]
+  ],
+  "t": [
+   -1.9136,
+   0.6152,
+   4.0204
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.73,
+  "calib_frame": 258,
+  "n_calib_frames": 2,
+  "n_pai_labels": 3,
+  "cam_center_m": [
+   -1.455,
+   -4.213,
+   0.577
+  ]
+ },
+ {
+  "video_id": 68,
+  "name": "matches__004_17961f",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\matches__004.mp4",
+  "session_key": "matches__004_17961f",
+  "fps": 30.0,
+  "duration": 40.1,
+  "n_frames": 1203,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1602.2,
+  "cx": 960.0,
+  "cy": 720.0,
+  "R": [
+   [
+    0.788759,
+    -0.614486,
+    -0.016322
+   ],
+   [
+    -0.062457,
+    -0.053699,
+    -0.996602
+   ],
+   [
+    0.611521,
+    0.787098,
+    -0.080735
+   ]
+  ],
+  "t": [
+   -1.589,
+   0.3905,
+   3.5649
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 0.91,
+  "calib_frame": 72,
+  "n_calib_frames": 1,
+  "n_pai_labels": 9,
+  "cam_center_m": [
+   -0.902,
+   -3.761,
+   0.651
+  ]
+ },
+ {
+  "video_id": 70,
+  "name": "matches__006_944c3d",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\matches__006.mp4",
+  "session_key": "matches__006_944c3d",
+  "fps": 29.99398194583751,
+  "duration": 20.770833333333336,
+  "n_frames": 623,
+  "moving": true,
+  "kind": "moving",
+  "f": 1572.0,
+  "cx": 960.0,
+  "cy": 540.0,
+  "R": [
+   [
+    0.571725,
+    -0.820289,
+    0.016011
+   ],
+   [
+    -0.087146,
+    -0.08012,
+    -0.992969
+   ],
+   [
+    0.815804,
+    0.56631,
+    -0.117291
+   ]
+  ],
+  "t": [
+   -1.1493,
+   0.3737,
+   3.3533
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.19,
+  "calib_frame": 350,
+  "n_calib_frames": 2,
+  "n_pai_labels": 6,
+  "cam_center_m": [
+   -2.046,
+   -2.812,
+   0.783
+  ]
+ },
+ {
+  "video_id": 71,
+  "name": "matches__007_c93429",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\matches__007.mp4",
+  "session_key": "matches__007_c93429",
+  "fps": 30.0,
+  "duration": 25.733333333333334,
+  "n_frames": 772,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1241.7,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.733757,
+    -0.679318,
+    -0.011277
+   ],
+   [
+    -0.090948,
+    -0.08176,
+    -0.992494
+   ],
+   [
+    0.673297,
+    0.729275,
+    -0.121775
+   ]
+  ],
+  "t": [
+   -2.3434,
+   0.3416,
+   5.0054
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.87,
+  "calib_frame": 46,
+  "n_calib_frames": 1,
+  "n_pai_labels": 8,
+  "cam_center_m": [
+   -1.62,
+   -5.214,
+   0.922
+  ]
+ },
+ {
+  "video_id": 72,
+  "name": "matches__008_6f0887",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\matches__008.mp4",
+  "session_key": "matches__008_6f0887",
+  "fps": 30.0,
+  "duration": 18.366666666666667,
+  "n_frames": 551,
+  "moving": true,
+  "kind": "moving",
+  "f": 1074.4,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.473096,
+    -0.880816,
+    0.018528
+   ],
+   [
+    -0.07468,
+    -0.061049,
+    -0.995337
+   ],
+   [
+    0.87784,
+    0.469506,
+    -0.094662
+   ]
+  ],
+  "t": [
+   -1.2797,
+   0.3999,
+   3.7438
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.58,
+  "calib_frame": 310,
+  "n_calib_frames": 2,
+  "n_pai_labels": 1,
+  "cam_center_m": [
+   -2.651,
+   -2.86,
+   0.776
+  ]
+ },
+ {
+  "video_id": 83,
+  "name": "students__004_2f8dc2",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\students__004.mp4",
+  "session_key": "students__004_2f8dc2",
+  "fps": 30.0,
+  "duration": 35.03333333333333,
+  "n_frames": 1051,
+  "moving": false,
+  "kind": "fixed",
+  "f": 318.8,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.998778,
+    0.002615,
+    -0.04935
+   ],
+   [
+    -0.04346,
+    -0.428929,
+    -0.902292
+   ],
+   [
+    -0.023528,
+    0.903334,
+    -0.428291
+   ]
+  ],
+  "t": [
+   -1.1371,
+   0.284,
+   2.8391
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 2.31,
+  "calib_frame": 327,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   1.215,
+   -2.44,
+   1.416
+  ]
+ },
+ {
+  "video_id": 84,
+  "name": "students__005_c18390",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\students__005.mp4",
+  "session_key": "students__005_c18390",
+  "fps": 30.0,
+  "duration": 34.1,
+  "n_frames": 1023,
+  "moving": true,
+  "kind": "moving",
+  "f": 1203.0,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.848704,
+    -0.528856,
+    -0.003465
+   ],
+   [
+    -0.09759,
+    -0.150166,
+    -0.983833
+   ],
+   [
+    0.519785,
+    0.835321,
+    -0.179057
+   ]
+  ],
+  "t": [
+   -1.2792,
+   0.1142,
+   4.5707
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.75,
+  "calib_frame": 318,
+  "n_calib_frames": 2,
+  "n_pai_labels": 7,
+  "cam_center_m": [
+   -1.279,
+   -4.477,
+   0.926
+  ]
+ },
+ {
+  "video_id": 86,
+  "name": "students__007_506d9b",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\students__007.mp4",
+  "session_key": "students__007_506d9b",
+  "fps": 30.0,
+  "duration": 35.7,
+  "n_frames": 1071,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1217.0,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.292407,
+    -0.956204,
+    0.013147
+   ],
+   [
+    -0.203388,
+    -0.075618,
+    -0.976174
+   ],
+   [
+    0.934415,
+    0.282766,
+    -0.216591
+   ]
+  ],
+  "t": [
+   -0.4012,
+   0.4431,
+   2.8349
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.8,
+  "calib_frame": 64,
+  "n_calib_frames": 1,
+  "n_pai_labels": 20,
+  "cam_center_m": [
+   -2.441,
+   -1.152,
+   1.052
+  ]
+ },
+ {
+  "video_id": 87,
+  "name": "students__008_e736b2",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\students__008.mp4",
+  "session_key": "students__008_e736b2",
+  "fps": 60.015377120472074,
+  "duration": 161.40863333333334,
+  "n_frames": 9687,
+  "moving": false,
+  "kind": "fixed",
+  "f": 608.2,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.474452,
+    -0.880252,
+    -0.00723
+   ],
+   [
+    -0.217986,
+    -0.109528,
+    -0.969786
+   ],
+   [
+    0.852864,
+    0.461693,
+    -0.243848
+   ]
+  ],
+  "t": [
+   -2.6081,
+   0.0166,
+   3.6756
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.85,
+  "calib_frame": 581,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -1.894,
+   -3.991,
+   0.894
+  ]
+ },
+ {
+  "video_id": 88,
+  "name": "students__009_aa5f3f",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\students__009.mp4",
+  "session_key": "students__009_aa5f3f",
+  "fps": 60.01537749434809,
+  "duration": 106.60601111111112,
+  "n_frames": 6398,
+  "moving": false,
+  "kind": "fixed",
+  "f": 742.8,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.467807,
+    -0.883786,
+    -0.008857
+   ],
+   [
+    -0.124086,
+    -0.055753,
+    -0.990704
+   ],
+   [
+    0.875077,
+    0.464557,
+    -0.135747
+   ]
+  ],
+  "t": [
+   -2.6038,
+   0.4056,
+   3.6194
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.5,
+  "calib_frame": 383,
+  "n_calib_frames": 1,
+  "n_pai_labels": 19,
+  "cam_center_m": [
+   -1.899,
+   -3.96,
+   0.87
+  ]
+ },
+ {
+  "video_id": 89,
+  "name": "students__010_95227e",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\students__010.mp4",
+  "session_key": "students__010_95227e",
+  "fps": 60.015377248822396,
+  "duration": 99.75776666666667,
+  "n_frames": 5987,
+  "moving": true,
+  "kind": "moving",
+  "f": 671.2,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.615363,
+    -0.788217,
+    -0.006506
+   ],
+   [
+    -0.121118,
+    -0.086395,
+    -0.988871
+   ],
+   [
+    0.778883,
+    0.609302,
+    -0.148631
+   ]
+  ],
+  "t": [
+   -1.9878,
+   0.4091,
+   3.142
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.32,
+  "calib_frame": 1111,
+  "n_calib_frames": 2,
+  "n_pai_labels": 7,
+  "cam_center_m": [
+   -1.174,
+   -3.446,
+   0.859
+  ]
+ },
+ {
+  "video_id": 92,
+  "name": "students__013_318c14",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\students__013.mp4",
+  "session_key": "students__013_318c14",
+  "fps": 24.98846331333641,
+  "duration": 173.35999999999999,
+  "n_frames": 4332,
+  "moving": true,
+  "kind": "moving",
+  "f": 487.4,
+  "cx": 480.0,
+  "cy": 272.0,
+  "R": [
+   [
+    0.850252,
+    -0.525998,
+    -0.019931
+   ],
+   [
+    -0.063483,
+    -0.064883,
+    -0.995872
+   ],
+   [
+    0.522533,
+    0.848007,
+    -0.088559
+   ]
+  ],
+  "t": [
+   -1.7254,
+   0.5995,
+   4.155
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.18,
+  "calib_frame": 804,
+  "n_calib_frames": 2,
+  "n_pai_labels": 5,
+  "cam_center_m": [
+   -0.666,
+   -4.392,
+   0.931
+  ]
+ },
+ {
+  "video_id": 96,
+  "name": "students__017_376c93",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\students__017.mp4",
+  "session_key": "students__017_376c93",
+  "fps": 30.006501314559785,
+  "duration": 177.19493333333332,
+  "n_frames": 5317,
+  "moving": true,
+  "kind": "moving",
+  "f": 1193.3,
+  "cx": 960.0,
+  "cy": 540.0,
+  "R": [
+   [
+    0.636621,
+    -0.770484,
+    -0.032668
+   ],
+   [
+    -0.2376,
+    -0.155668,
+    -0.958808
+   ],
+   [
+    0.733662,
+    0.61816,
+    -0.282169
+   ]
+  ],
+  "t": [
+   -2.3011,
+   -0.0837,
+   3.0348
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.04,
+  "calib_frame": 987,
+  "n_calib_frames": 2,
+  "n_pai_labels": 27,
+  "cam_center_m": [
+   -0.781,
+   -3.662,
+   0.701
+  ]
+ },
+ {
+  "video_id": 97,
+  "name": "students__018_c3d918",
+  "path": "E:\\pingpong_data\\dataset\\unlabeled\\students__018.mp4",
+  "session_key": "students__018_c3d918",
+  "fps": 29.98575047498417,
+  "duration": 210.53333333333333,
+  "n_frames": 6313,
+  "moving": false,
+  "kind": "fixed",
+  "f": 910.5,
+  "cx": 960.0,
+  "cy": 540.0,
+  "R": [
+   [
+    0.610598,
+    -0.791158,
+    0.035215
+   ],
+   [
+    -0.082531,
+    -0.107794,
+    -0.990742
+   ],
+   [
+    0.787629,
+    0.602038,
+    -0.131114
+   ]
+  ],
+  "t": [
+   -2.3963,
+   0.2195,
+   3.2166
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.42,
+  "calib_frame": 378,
+  "n_calib_frames": 1,
+  "n_pai_labels": 2,
+  "cam_center_m": [
+   -1.052,
+   -3.809,
+   0.724
+  ]
+ },
+ {
+  "video_id": 98,
+  "name": "ok_0EnXattqA4Y_cam12.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_0EnXattqA4Y_cam12.mp4",
+  "session_key": "web_0EnXattqA4Y_cam12",
+  "fps": 50.0,
+  "duration": 66.12,
+  "n_frames": 3306,
+  "moving": false,
+  "kind": "fixed",
+  "f": 960.8,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    -0.02304,
+    -0.999709,
+    0.007138
+   ],
+   [
+    -0.128208,
+    -0.004127,
+    -0.991739
+   ],
+   [
+    0.99148,
+    -0.023765,
+    -0.128076
+   ]
+  ],
+  "t": [
+   -1.3773,
+   0.1187,
+   2.9835
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 5.04,
+  "calib_frame": 1029,
+  "n_calib_frames": 1,
+  "n_pai_labels": 55,
+  "cam_center_m": [
+   -2.975,
+   -1.305,
+   0.51
+  ]
+ },
+ {
+  "video_id": 105,
+  "name": "ok_KdxhX2PQdmk_cam2.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_KdxhX2PQdmk_cam2.mp4",
+  "session_key": "web_KdxhX2PQdmk_cam2",
+  "fps": 59.94005994005994,
+  "duration": 31.314616666666666,
+  "n_frames": 1877,
+  "moving": true,
+  "kind": "moving",
+  "f": 1480.1,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.756036,
+    -0.654392,
+    -0.013427
+   ],
+   [
+    -0.089211,
+    -0.082703,
+    -0.992573
+   ],
+   [
+    0.648421,
+    0.751619,
+    -0.120906
+   ]
+  ],
+  "t": [
+   -1.7934,
+   -0.0121,
+   6.8083
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.07,
+  "calib_frame": 112,
+  "n_calib_frames": 2,
+  "n_pai_labels": 27,
+  "cam_center_m": [
+   -3.06,
+   -6.292,
+   0.787
+  ]
+ },
+ {
+  "video_id": 106,
+  "name": "ok_KdxhX2PQdmk_cam4.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_KdxhX2PQdmk_cam4.mp4",
+  "session_key": "web_KdxhX2PQdmk_cam4",
+  "fps": 59.94005994005994,
+  "duration": 44.79475,
+  "n_frames": 2685,
+  "moving": false,
+  "kind": "fixed",
+  "f": 933.0,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.871927,
+    -0.487641,
+    -0.044153
+   ],
+   [
+    -0.105896,
+    -0.099767,
+    -0.98936
+   ],
+   [
+    0.478047,
+    0.867325,
+    -0.138629
+   ]
+  ],
+  "t": [
+   -1.3271,
+   0.1849,
+   3.5573
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 0.96,
+  "calib_frame": 161,
+  "n_calib_frames": 2,
+  "n_pai_labels": 28,
+  "cam_center_m": [
+   -0.524,
+   -3.714,
+   0.617
+  ]
+ },
+ {
+  "video_id": 108,
+  "name": "ok_KpfWFIHckKE_cam3.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_KpfWFIHckKE_cam3.mp4",
+  "session_key": "web_KpfWFIHckKE_cam3",
+  "fps": 30.0,
+  "duration": 83.3,
+  "n_frames": 2499,
+  "moving": true,
+  "kind": "moving",
+  "f": 1386.8,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.52865,
+    -0.848752,
+    0.012246
+   ],
+   [
+    -0.190881,
+    -0.132924,
+    -0.972572
+   ],
+   [
+    0.827099,
+    0.511813,
+    -0.232281
+   ]
+  ],
+  "t": [
+   -1.5928,
+   0.0491,
+   5.0518
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.38,
+  "calib_frame": 149,
+  "n_calib_frames": 2,
+  "n_pai_labels": 61,
+  "cam_center_m": [
+   -3.327,
+   -3.931,
+   1.241
+  ]
+ },
+ {
+  "video_id": 113,
+  "name": "ok_NpiQ5YIebaE_cam1.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_NpiQ5YIebaE_cam1.mp4",
+  "session_key": "web_NpiQ5YIebaE_cam1",
+  "fps": 25.0,
+  "duration": 222.08,
+  "n_frames": 5552,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1107.0,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.518763,
+    -0.854917,
+    -0.000991
+   ],
+   [
+    -0.006279,
+    -0.002651,
+    -0.999977
+   ],
+   [
+    0.854895,
+    0.518758,
+    -0.006743
+   ]
+  ],
+  "t": [
+   -1.1218,
+   0.6209,
+   3.5112
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.36,
+  "calib_frame": 333,
+  "n_calib_frames": 1,
+  "n_pai_labels": 96,
+  "cam_center_m": [
+   -2.416,
+   -2.779,
+   0.643
+  ]
+ },
+ {
+  "video_id": 117,
+  "name": "ok_OWxOQZlbuY8_cam4.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_OWxOQZlbuY8_cam4.mp4",
+  "session_key": "web_OWxOQZlbuY8_cam4",
+  "fps": 23.976023976023978,
+  "duration": 48.5485,
+  "n_frames": 1164,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1193.2,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.891374,
+    -0.452811,
+    -0.020341
+   ],
+   [
+    -0.08719,
+    -0.127252,
+    -0.988031
+   ],
+   [
+    0.444803,
+    0.882479,
+    -0.15291
+   ]
+  ],
+  "t": [
+   -1.0749,
+   0.1115,
+   4.2609
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 0.76,
+  "calib_frame": 362,
+  "n_calib_frames": 1,
+  "n_pai_labels": 21,
+  "cam_center_m": [
+   -0.927,
+   -4.233,
+   0.74
+  ]
+ },
+ {
+  "video_id": 119,
+  "name": "ok_OfDJZjwTLlg_cam4.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_OfDJZjwTLlg_cam4.mp4",
+  "session_key": "web_OfDJZjwTLlg_cam4",
+  "fps": 59.544,
+  "duration": 234.58282950423217,
+  "n_frames": 13968,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1201.3,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.42134,
+    -0.906902,
+    -0.000964
+   ],
+   [
+    -0.089347,
+    -0.040452,
+    -0.995179
+   ],
+   [
+    0.902491,
+    0.419395,
+    -0.098073
+   ]
+  ],
+  "t": [
+   -1.0621,
+   0.2534,
+   3.2834
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.51,
+  "calib_frame": 2594,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -2.493,
+   -2.33,
+   0.573
+  ]
+ },
+ {
+  "video_id": 123,
+  "name": "ok_ShDaoL1YBjE_cam4.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_ShDaoL1YBjE_cam4.mp4",
+  "session_key": "web_ShDaoL1YBjE_cam4",
+  "fps": 59.94005994005994,
+  "duration": 39.32261666666667,
+  "n_frames": 2357,
+  "moving": false,
+  "kind": "fixed",
+  "f": 967.3,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.871217,
+    -0.488954,
+    -0.043635
+   ],
+   [
+    -0.107066,
+    -0.102515,
+    -0.988953
+   ],
+   [
+    0.479079,
+    0.866265,
+    -0.141663
+   ]
+  ],
+  "t": [
+   -1.3441,
+   0.187,
+   3.5328
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 0.93,
+  "calib_frame": 734,
+  "n_calib_frames": 2,
+  "n_pai_labels": 12,
+  "cam_center_m": [
+   -0.502,
+   -3.698,
+   0.627
+  ]
+ },
+ {
+  "video_id": 124,
+  "name": "ok_WjtMv9mqrqw_cam1.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_WjtMv9mqrqw_cam1.mp4",
+  "session_key": "web_WjtMv9mqrqw_cam1",
+  "fps": 29.97002997002997,
+  "duration": 127.86106666666667,
+  "n_frames": 3832,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1376.0,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.995867,
+    -0.085541,
+    0.030538
+   ],
+   [
+    0.009577,
+    -0.235452,
+    -0.971839
+   ],
+   [
+    0.090322,
+    0.968114,
+    -0.23366
+   ]
+  ],
+  "t": [
+   -1.0913,
+   -0.4996,
+   7.9549
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.95,
+  "calib_frame": 711,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   0.373,
+   -7.912,
+   1.407
+  ]
+ },
+ {
+  "video_id": 125,
+  "name": "ok_WjtMv9mqrqw_cam2.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_WjtMv9mqrqw_cam2.mp4",
+  "session_key": "web_WjtMv9mqrqw_cam2",
+  "fps": 29.97002997002997,
+  "duration": 140.50703333333334,
+  "n_frames": 4211,
+  "moving": true,
+  "kind": "moving",
+  "f": 692.4,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.899215,
+    -0.437494,
+    0.003471
+   ],
+   [
+    -0.109406,
+    -0.232538,
+    -0.966414
+   ],
+   [
+    0.423607,
+    0.868634,
+    -0.256965
+   ]
+  ],
+  "t": [
+   -0.3901,
+   -0.1093,
+   3.9873
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.27,
+  "calib_frame": 252,
+  "n_calib_frames": 2,
+  "n_pai_labels": 21,
+  "cam_center_m": [
+   -1.35,
+   -3.66,
+   0.92
+  ]
+ },
+ {
+  "video_id": 126,
+  "name": "ok_XcS7ol2GP10_cam1.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_XcS7ol2GP10_cam1.mp4",
+  "session_key": "web_XcS7ol2GP10_cam1",
+  "fps": 25.0,
+  "duration": 88.24,
+  "n_frames": 2206,
+  "moving": true,
+  "kind": "moving",
+  "f": 967.0,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.572977,
+    -0.819413,
+    -0.016082
+   ],
+   [
+    -0.21109,
+    -0.128589,
+    -0.968972
+   ],
+   [
+    0.79192,
+    0.558594,
+    -0.246649
+   ]
+  ],
+  "t": [
+   -0.9711,
+   0.0952,
+   4.3126
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.72,
+  "calib_frame": 409,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -2.839,
+   -3.192,
+   1.14
+  ]
+ },
+ {
+  "video_id": 136,
+  "name": "ok_88o3uqbhxiY_cam2.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_88o3uqbhxiY_cam2.mp4",
+  "session_key": "web_88o3uqbhxiY_cam2",
+  "fps": 30.0,
+  "duration": 348.8,
+  "n_frames": 10464,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1072.9,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.59725,
+    -0.79907,
+    0.069141
+   ],
+   [
+    -0.231433,
+    -0.254233,
+    -0.939044
+   ],
+   [
+    0.76794,
+    0.544842,
+    -0.336772
+   ]
+  ],
+  "t": [
+   -0.0237,
+   -0.4053,
+   3.3858
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.62,
+  "calib_frame": 1943,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -2.68,
+   -1.967,
+   0.761
+  ]
+ },
+ {
+  "video_id": 137,
+  "name": "ok_Y4UyPjd5Rjg_cam1.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_Y4UyPjd5Rjg_cam1.mp4",
+  "session_key": "web_Y4UyPjd5Rjg_cam1",
+  "fps": 29.97002997002997,
+  "duration": 254.0538,
+  "n_frames": 7614,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1272.9,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.739032,
+    -0.672009,
+    0.047289
+   ],
+   [
+    -0.180154,
+    -0.264785,
+    -0.947329
+   ],
+   [
+    0.649135,
+    0.691587,
+    -0.31675
+   ]
+  ],
+  "t": [
+   -1.3057,
+   -0.0557,
+   2.0619
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.17,
+  "calib_frame": 1414,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -0.384,
+   -2.318,
+   0.662
+  ]
+ },
+ {
+  "video_id": 140,
+  "name": "ok_JVtQ1zDF9xk_cam1.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_JVtQ1zDF9xk_cam1.mp4",
+  "session_key": "web_JVtQ1zDF9xk_cam1",
+  "fps": 30.0,
+  "duration": 386.7,
+  "n_frames": 11601,
+  "moving": false,
+  "kind": "fixed",
+  "f": 825.5,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.633483,
+    -0.768741,
+    -0.087955
+   ],
+   [
+    -0.241625,
+    -0.088551,
+    -0.966321
+   ],
+   [
+    0.735062,
+    0.6334,
+    -0.241842
+   ]
+  ],
+  "t": [
+   -1.6061,
+   0.2106,
+   2.0846
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.94,
+  "calib_frame": 2154,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -0.464,
+   -2.536,
+   0.566
+  ]
+ },
+ {
+  "video_id": 142,
+  "name": "ok_Nnsje94YdZA_cam2.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_Nnsje94YdZA_cam2.mp4",
+  "session_key": "web_Nnsje94YdZA_cam2",
+  "fps": 30.0,
+  "duration": 163.83333333333334,
+  "n_frames": 4915,
+  "moving": false,
+  "kind": "fixed",
+  "f": 827.8,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.669452,
+    -0.742852,
+    0.002134
+   ],
+   [
+    -0.218207,
+    -0.19939,
+    -0.955316
+   ],
+   [
+    0.710084,
+    0.639073,
+    -0.295578
+   ]
+  ],
+  "t": [
+   -0.1665,
+   -0.2512,
+   2.736
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.49,
+  "calib_frame": 294,
+  "n_calib_frames": 2,
+  "n_pai_labels": 35,
+  "cam_center_m": [
+   -1.886,
+   -1.922,
+   0.569
+  ]
+ },
+ {
+  "video_id": 145,
+  "name": "ok_RyHWytHnhho_cam1.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_RyHWytHnhho_cam1.mp4",
+  "session_key": "web_RyHWytHnhho_cam1",
+  "fps": 30.0,
+  "duration": 103.46666666666667,
+  "n_frames": 3104,
+  "moving": true,
+  "kind": "moving",
+  "f": 725.7,
+  "cx": 427.0,
+  "cy": 240.0,
+  "R": [
+   [
+    0.910256,
+    -0.413344,
+    -0.024113
+   ],
+   [
+    -0.108349,
+    -0.181586,
+    -0.977388
+   ],
+   [
+    0.399619,
+    0.892285,
+    -0.210076
+   ]
+  ],
+  "t": [
+   -0.5793,
+   -0.1289,
+   4.1058
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 0.9,
+  "calib_frame": 186,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -1.127,
+   -3.926,
+   0.723
+  ]
+ },
+ {
+  "video_id": 146,
+  "name": "ok_RyHWytHnhho_cam3.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_RyHWytHnhho_cam3.mp4",
+  "session_key": "web_RyHWytHnhho_cam3",
+  "fps": 30.0,
+  "duration": 27.933333333333334,
+  "n_frames": 838,
+  "moving": false,
+  "kind": "fixed",
+  "f": 696.7,
+  "cx": 427.0,
+  "cy": 240.0,
+  "R": [
+   [
+    0.088676,
+    -0.99606,
+    0.001228
+   ],
+   [
+    -0.1844,
+    -0.017629,
+    -0.982693
+   ],
+   [
+    0.978843,
+    0.086915,
+    -0.185236
+   ]
+  ],
+  "t": [
+   -1.3141,
+   0.2503,
+   2.058
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 3.36,
+  "calib_frame": 366,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -1.852,
+   -1.483,
+   0.629
+  ]
+ },
+ {
+  "video_id": 147,
+  "name": "ok_6z2i0V0n6ow_cam1.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_6z2i0V0n6ow_cam1.mp4",
+  "session_key": "web_6z2i0V0n6ow_cam1",
+  "fps": 30.0,
+  "duration": 558.3,
+  "n_frames": 16749,
+  "moving": false,
+  "kind": "fixed",
+  "f": 783.4,
+  "cx": 427.0,
+  "cy": 240.0,
+  "R": [
+   [
+    0.854633,
+    -0.5187,
+    -0.023527
+   ],
+   [
+    -0.118641,
+    -0.150965,
+    -0.981394
+   ],
+   [
+    0.505497,
+    0.841523,
+    -0.190559
+   ]
+  ],
+  "t": [
+   -0.7374,
+   -0.119,
+   4.4623
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.0,
+  "calib_frame": 1004,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -1.64,
+   -4.156,
+   0.716
+  ]
+ },
+ {
+  "video_id": 148,
+  "name": "ok_6z2i0V0n6ow_cam2.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_6z2i0V0n6ow_cam2.mp4",
+  "session_key": "web_6z2i0V0n6ow_cam2",
+  "fps": 30.0,
+  "duration": 74.7,
+  "n_frames": 2241,
+  "moving": false,
+  "kind": "fixed",
+  "f": 689.4,
+  "cx": 427.0,
+  "cy": 240.0,
+  "R": [
+   [
+    0.819061,
+    -0.573671,
+    0.006426
+   ],
+   [
+    -0.104016,
+    -0.159506,
+    -0.981702
+   ],
+   [
+    0.564199,
+    0.803405,
+    -0.190316
+   ]
+  ],
+  "t": [
+   -0.6707,
+   -0.1322,
+   4.047
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.11,
+  "calib_frame": 416,
+  "n_calib_frames": 1,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -1.748,
+   -3.657,
+   0.645
+  ]
+ },
+ {
+  "video_id": 151,
+  "name": "ok_78Z6wNY7O6Q_cam1.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_78Z6wNY7O6Q_cam1.mp4",
+  "session_key": "web_78Z6wNY7O6Q_cam1",
+  "fps": 60.0,
+  "duration": 33.9,
+  "n_frames": 2034,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1125.4,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.755803,
+    -0.654797,
+    0.001957
+   ],
+   [
+    -0.079794,
+    -0.095069,
+    -0.992267
+   ],
+   [
+    0.649919,
+    0.749802,
+    -0.124102
+   ]
+  ],
+  "t": [
+   -1.7329,
+   0.069,
+   2.9043
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 0.92,
+  "calib_frame": 632,
+  "n_calib_frames": 2,
+  "n_pai_labels": 16,
+  "cam_center_m": [
+   -0.572,
+   -3.306,
+   0.432
+  ]
+ },
+ {
+  "video_id": 156,
+  "name": "video_20260701_163741.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\1788260913753_video_20260701_163741.mp4",
+  "session_key": null,
+  "fps": 30.037011033227884,
+  "duration": 26.001255555555556,
+  "n_frames": 781,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1869.5,
+  "cx": 960.0,
+  "cy": 540.0,
+  "R": [
+   [
+    0.674478,
+    -0.738183,
+    -0.012811
+   ],
+   [
+    -0.1374,
+    -0.108455,
+    -0.98456
+   ],
+   [
+    0.725397,
+    0.665825,
+    -0.174576
+   ]
+  ],
+  "t": [
+   -1.5713,
+   0.2111,
+   3.4532
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 0.87,
+  "calib_frame": 46,
+  "n_calib_frames": 2,
+  "n_pai_labels": 8,
+  "cam_center_m": [
+   -1.416,
+   -3.436,
+   0.791
+  ]
+ },
+ {
+  "video_id": 157,
+  "name": "ok_Uh_ezF9Lb14_cam1.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_Uh_ezF9Lb14_cam1.mp4",
+  "session_key": "web_Uh_ezF9Lb14_cam1",
+  "fps": 30.0,
+  "duration": 338.93333333333334,
+  "n_frames": 10168,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1131.5,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.274394,
+    -0.961592,
+    -0.00698
+   ],
+   [
+    -0.081041,
+    -0.015892,
+    -0.996584
+   ],
+   [
+    0.958196,
+    0.274022,
+    -0.082289
+   ]
+  ],
+  "t": [
+   -1.1207,
+   0.3096,
+   3.0149
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 2.07,
+  "calib_frame": 1888,
+  "n_calib_frames": 1,
+  "n_pai_labels": 36,
+  "cam_center_m": [
+   -2.556,
+   -1.899,
+   0.549
+  ]
+ },
+ {
+  "video_id": 164,
+  "name": "ok_T5XrEhi55EY_cam5.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_T5XrEhi55EY_cam5.mp4",
+  "session_key": "web_T5XrEhi55EY_cam5",
+  "fps": 59.94005994005994,
+  "duration": 72.23883333333333,
+  "n_frames": 4330,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1233.9,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.432076,
+    -0.901684,
+    -0.016598
+   ],
+   [
+    -0.132383,
+    -0.045209,
+    -0.990167
+   ],
+   [
+    0.892068,
+    0.430025,
+    -0.138901
+   ]
+  ],
+  "t": [
+   -0.9545,
+   0.1754,
+   5.1468
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 2.27,
+  "calib_frame": 137,
+  "n_calib_frames": 1,
+  "n_pai_labels": 27,
+  "cam_center_m": [
+   -4.156,
+   -3.066,
+   0.873
+  ]
+ },
+ {
+  "video_id": 169,
+  "name": "ok_lkqF9bq-3W4_cam3.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_lkqF9bq-3W4_cam3.mp4",
+  "session_key": "web_lkqF9bq-3W4_cam3",
+  "fps": 25.0,
+  "duration": 74.08,
+  "n_frames": 1852,
+  "moving": false,
+  "kind": "fixed",
+  "f": 934.9,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.356525,
+    -0.934192,
+    -0.013257
+   ],
+   [
+    -0.250478,
+    -0.081903,
+    -0.964652
+   ],
+   [
+    0.900084,
+    0.347243,
+    -0.263195
+   ]
+  ],
+  "t": [
+   -1.3907,
+   0.0699,
+   3.2488
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.89,
+  "calib_frame": 158,
+  "n_calib_frames": 1,
+  "n_pai_labels": 17,
+  "cam_center_m": [
+   -2.411,
+   -2.422,
+   0.904
+  ]
+ },
+ {
+  "video_id": 172,
+  "name": "ok_Y0uxtBs3aPw_cam1.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_Y0uxtBs3aPw_cam1.mp4",
+  "session_key": "web_Y0uxtBs3aPw_cam1",
+  "fps": 30.0,
+  "duration": 29.5,
+  "n_frames": 885,
+  "moving": true,
+  "kind": "moving",
+  "f": 712.4,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.204629,
+    -0.978836,
+    -0.002706
+   ],
+   [
+    -0.244544,
+    -0.048446,
+    -0.968427
+   ],
+   [
+    0.9478,
+    0.19883,
+    -0.249282
+   ]
+  ],
+  "t": [
+   -2.7318,
+   0.2054,
+   2.5505
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 1.71,
+  "calib_frame": 53,
+  "n_calib_frames": 2,
+  "n_pai_labels": 23,
+  "cam_center_m": [
+   -1.808,
+   -3.171,
+   0.827
+  ]
+ },
+ {
+  "video_id": 175,
+  "name": "ok_fVdvWhddRDo_cam1.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_fVdvWhddRDo_cam1.mp4",
+  "session_key": "web_fVdvWhddRDo_cam1",
+  "fps": 29.936,
+  "duration": 82.80999465526456,
+  "n_frames": 2479,
+  "moving": true,
+  "kind": "moving",
+  "f": 1259.7,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    -0.245516,
+    -0.969263,
+    0.015879
+   ],
+   [
+    -0.175174,
+    0.028249,
+    -0.984132
+   ],
+   [
+    0.953434,
+    -0.244402,
+    -0.176725
+   ]
+  ],
+  "t": [
+   -0.7917,
+   0.2239,
+   1.0738
+  ],
+  "y_sign": -1.0,
+  "long01": true,
+  "tier": "4线",
+  "unc_pct": 1.55,
+  "calib_frame": 148,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   -1.179,
+   -0.511,
+   0.423
+  ]
+ },
+ {
+  "video_id": 176,
+  "name": "ok_fVdvWhddRDo_cam3.mp4",
+  "path": "E:\\pingpong_data\\platform\\uploads\\ok_fVdvWhddRDo_cam3.mp4",
+  "session_key": "web_fVdvWhddRDo_cam3",
+  "fps": 29.936,
+  "duration": 48.971138428647784,
+  "n_frames": 1466,
+  "moving": false,
+  "kind": "fixed",
+  "f": 1322.9,
+  "cx": 640.0,
+  "cy": 360.0,
+  "R": [
+   [
+    0.958488,
+    -0.285091,
+    0.004907
+   ],
+   [
+    -0.027834,
+    -0.110681,
+    -0.993466
+   ],
+   [
+    0.283771,
+    0.952089,
+    -0.114022
+   ]
+  ],
+  "t": [
+   -1.3788,
+   0.034,
+   3.6796
+  ],
+  "y_sign": -1.0,
+  "long01": false,
+  "tier": "4线",
+  "unc_pct": 0.41,
+  "calib_frame": 79,
+  "n_calib_frames": 2,
+  "n_pai_labels": 0,
+  "cam_center_m": [
+   0.278,
+   -3.893,
+   0.46
+  ]
+ }
+]

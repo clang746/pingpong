@@ -1,0 +1,14 @@
+[
+ {
+  "who": "WorkBuddy-041",
+  "paths": [
+   "analysis/review35_server.py",
+   "analysis/review35_autosave.js",
+   "核对网页.bat"
+  ],
+  "why": "任务-041 核对台：共用两文件只加不改，bat 改开核对台",
+  "pid": 36696,
+  "at": "2026-11-09 02:59:10",
+  "_ts": 1794211150.9081376
+ }
+]

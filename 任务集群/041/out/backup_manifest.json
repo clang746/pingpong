@@ -1,0 +1,533 @@
+{
+ "created": "2026-11-09 03:00:35",
+ "backup_dir": "E:\\pingpong_data\\_wb_041\\backup_20261109_030032",
+ "data_root": "E:\\pingpong_data",
+ "judgment_files": [
+  "_wb_025\\判断_自动保存.json",
+  "_wb_025\\判断_记录.jsonl",
+  "_wb_027\\查看页\\判断_自动保存.json",
+  "_wb_027\\查看页\\判断_记录.jsonl",
+  "_wb_028\\判断_自动保存.json",
+  "_wb_028\\判断_记录.jsonl",
+  "_wb_032\\3D判断.csv",
+  "_wb_034\\judge_T.csv",
+  "_wb_034\\骨架判断_合并.csv",
+  "_wb_040\\对比页\\判断_自动保存.json",
+  "骨架判断.csv",
+  "骨架判断_备份_20261106_034040.csv"
+ ],
+ "entries": [
+  {
+   "rel": "table_corners.json",
+   "size": 453,
+   "md5": "a4be83def51804187b351a2d00516166",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "table_label_results.json",
+   "size": 13010,
+   "md5": "b6798894e2b89681472a54ff60ce6451",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "work_claims.json",
+   "size": 318,
+   "md5": "2665a48883a6e2b03f07bc8d38b09615",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "堵塞点定性.md",
+   "size": 13560,
+   "md5": "38c8530a9bfac00c205610349f647557",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "素材利用率盘点.csv",
+   "size": 16481,
+   "md5": "19277c7fd6588e9522508adbb8b38904",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "脱敏名单.txt",
+   "size": 40,
+   "md5": "22de4e175895ef20ac0769d735553c8a",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "骨架判断.csv",
+   "size": 3769,
+   "md5": "793881c358cda2aa5156923e9561fcce",
+   "judgment": true,
+   "count": 82,
+   "last": "2026-11-06 07:06:32"
+  },
+  {
+   "rel": "骨架判断_备份_20261106_034040.csv",
+   "size": 2586,
+   "md5": "92809753ffa790558c43de88a9fae99e",
+   "judgment": true,
+   "count": 11,
+   "last": "2026-11-05 20:37:52"
+  },
+  {
+   "rel": "_wb_025\\candidates.csv",
+   "size": 16617,
+   "md5": "f8c1bca1967a975992c4f671b8e0eae0",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_025\\frames_metrics.csv",
+   "size": 615792,
+   "md5": "d25d55bb5232f8b0496d4ac5b67f70f4",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_025\\review35_autosave.js",
+   "size": 8092,
+   "md5": "3716a501f5945eeb817e3fb5260d8f5d",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_025\\stats.json",
+   "size": 3653,
+   "md5": "68a28b09e884f8355e1776cc3c5bda64",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_025\\stats.md",
+   "size": 1175,
+   "md5": "7ef1d931535fd1f1e2c7fb951d0406d6",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_025\\判断_自动保存.json",
+   "size": 3455,
+   "md5": "fd2e61cba9781534f926d8bc3a50364b",
+   "judgment": true,
+   "count": 82,
+   "last": "2026-11-06 07:06:32"
+  },
+  {
+   "rel": "_wb_025\\判断_记录.jsonl",
+   "size": 1884536,
+   "md5": "bf52884ee281466f0cb58b6181810787",
+   "judgment": true,
+   "count": 948,
+   "last": "2026-11-06 07:06:32"
+  },
+  {
+   "rel": "_wb_025\\对比.html",
+   "size": 83712,
+   "md5": "9b67d6b48449dee8f29bcc58f3ba8b64",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_025\\挑中的画面.csv",
+   "size": 10670,
+   "md5": "0df5f85174015e8334c8aa0f42191b62",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_025\\挑画面.html",
+   "size": 29530,
+   "md5": "b29c6029f17678ebd10d9e87f5f59bf9",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_027\\查看页\\index.html",
+   "size": 52028,
+   "md5": "c8eb17e50acab69c8ed5d9c8dfa364a2",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_027\\查看页\\review35_autosave.js",
+   "size": 8092,
+   "md5": "3716a501f5945eeb817e3fb5260d8f5d",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_027\\查看页\\判断_自动保存.json",
+   "size": 3849,
+   "md5": "0ac8c1d8a035ecd0b368dff98e062839",
+   "judgment": true,
+   "count": 40,
+   "last": "2026-11-06 06:21:33"
+  },
+  {
+   "rel": "_wb_027\\查看页\\判断_记录.jsonl",
+   "size": 4017763,
+   "md5": "a808bf9fc9839d6a6c9ee3c10bb7705f",
+   "judgment": true,
+   "count": 2032,
+   "last": "2026-11-06 06:21:33"
+  },
+  {
+   "rel": "_wb_028\\index.html",
+   "size": 33050,
+   "md5": "dac1bbfa194fadf24db98a434ccb4901",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_028\\players.json",
+   "size": 1689,
+   "md5": "daadb16db2461b6d6772e8f99bddea0a",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_028\\review35_autosave.js",
+   "size": 8092,
+   "md5": "3716a501f5945eeb817e3fb5260d8f5d",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_028\\判断_自动保存.json",
+   "size": 461,
+   "md5": "43911254b18573da2b7fb94354c1f6bc",
+   "judgment": true,
+   "count": 5,
+   "last": "2026-11-06 06:43:30"
+  },
+  {
+   "rel": "_wb_028\\判断_记录.jsonl",
+   "size": 112429,
+   "md5": "4f53fb008e5572ba70698a09e22b4bb6",
+   "judgment": true,
+   "count": 314,
+   "last": "2026-11-06 06:43:30"
+  },
+  {
+   "rel": "_wb_032\\3D判断.csv",
+   "size": 858,
+   "md5": "421e23ba2432846125d5592d952925c9",
+   "judgment": true,
+   "count": 9,
+   "last": "2026-11-08 08:52:25"
+  },
+  {
+   "rel": "_wb_032\\clips.csv",
+   "size": 1200,
+   "md5": "1f1392c999bf7a6f96c1823b5d39204a",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_032\\inputs_check.md",
+   "size": 2233,
+   "md5": "ff42d9475f00a5c99a9b3a0fdbfe1988",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_032\\inventory.json",
+   "size": 3187,
+   "md5": "d73665c49e94668a7ba41d1b7643dbd5",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_032\\m0_vs_m2_v71.json",
+   "size": 1866,
+   "md5": "5c7e8da4ebcbf7a53921696e87f10c55",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_032\\person_map.json",
+   "size": 24465,
+   "md5": "2cd73242650acc89a1a013dc6fd51b51",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_032\\任务032-对比.html",
+   "size": 6927597,
+   "md5": "345f358670bf448be7c4fe907225fd1f",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_032\\发力指标.csv",
+   "size": 2243,
+   "md5": "b8cf580204e872847f184b2166b96ddf",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_032\\指标.csv",
+   "size": 2956,
+   "md5": "158355e222e4c1895914e825bdc7976a",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_032\\需要用户下载清单.md",
+   "size": 2912,
+   "md5": "3f23cba3ad1e409396ec16bd43ce7b5f",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\frame_hash_local.json",
+   "size": 6465,
+   "md5": "1944e9c6fc6868627b7db85bb869cac8",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\hash8_server.json",
+   "size": 37659,
+   "md5": "6aed843527c65ed20cd9568a1adeec3f",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\inputs_check.md",
+   "size": 1965,
+   "md5": "2bbca52c320010e81edf5773f649f1f5",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\judge_T.csv",
+   "size": 9806,
+   "md5": "df8f7e70e9f7d30314f6ee5f4e9b724b",
+   "judgment": true,
+   "count": 83,
+   "last": "2026-11-06 04:03:54"
+  },
+  {
+   "rel": "_wb_034\\models.md",
+   "size": 3708,
+   "md5": "5702d5678aa55061c9bf334b305b84d5",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\render_index_server.json",
+   "size": 21420,
+   "md5": "e97950d8a34cb90843e8ef2129c24310",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\seq_jitter_balanced.csv",
+   "size": 3348,
+   "md5": "44198c8e008c56e46e907dfa22105836",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\一致率.csv",
+   "size": 1234,
+   "md5": "b704a536a9c82fd7351bd41a78a57654",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\一致率.md",
+   "size": 1593,
+   "md5": "986214575ef0ca25e154bb8fe8118a45",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\一致率_仅A类11张.csv",
+   "size": 407,
+   "md5": "72e590bd3481e195af78a0f31c27b717",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\一致率_仅A类11张.md",
+   "size": 651,
+   "md5": "00bafa5c0e66eb7e4ab5445aa280b203",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\待复核.html",
+   "size": 69707,
+   "md5": "73111630458e449dec4b8a944fb7f0d3",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\补判.html",
+   "size": 23040,
+   "md5": "dced44a5b6b76ea2fe00e64c15c4c488",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\补判_检查.json",
+   "size": 5258,
+   "md5": "7cbe3b7ee9812f97951dea18d56b9811",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\错题考试_2B_v2_0.25.csv",
+   "size": 876,
+   "md5": "bbc7e2b40dd08357068999bc364465d4",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\错题考试_2B公开帧.csv",
+   "size": 4518,
+   "md5": "d2006a1aa06f58fb7632ef58e935e94a",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\错题考试_4B4bit_0.10.csv",
+   "size": 876,
+   "md5": "bbc7e2b40dd08357068999bc364465d4",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\错题考试_4B4bit_0.25.csv",
+   "size": 876,
+   "md5": "bbc7e2b40dd08357068999bc364465d4",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\错题考试_4Bbf16_0.10.csv",
+   "size": 876,
+   "md5": "bbc7e2b40dd08357068999bc364465d4",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\错题考试_4Bbf16_0.25.csv",
+   "size": 876,
+   "md5": "bbc7e2b40dd08357068999bc364465d4",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\错题考试_8B4bit_0.10.csv",
+   "size": 876,
+   "md5": "bbc7e2b40dd08357068999bc364465d4",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\错题考试_8B4bit_0.25.csv",
+   "size": 876,
+   "md5": "bbc7e2b40dd08357068999bc364465d4",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\错题考试_8B4bit_v2_0.25.csv",
+   "size": 876,
+   "md5": "bbc7e2b40dd08357068999bc364465d4",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_034\\骨架判断_合并.csv",
+   "size": 3078,
+   "md5": "e9efb72820cd5fb38f07156167e61c86",
+   "judgment": true,
+   "count": 11,
+   "last": "2026-11-06 04:53:25"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.html",
+   "size": 8648685,
+   "md5": "95fb2a15b601b44aaaafcb5a6db877e0",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_040\\对比页\\review35_autosave.js",
+   "size": 8338,
+   "md5": "21cc415b6868941eebbd569c4992ba67",
+   "judgment": false,
+   "count": null,
+   "last": null
+  },
+  {
+   "rel": "_wb_040\\对比页\\判断_自动保存.json",
+   "size": 3055,
+   "md5": "4287ac7df52b8ffcd2e4aed23e1015b0",
+   "judgment": true,
+   "count": 9,
+   "last": "2026-11-08 09:35:57"
+  }
+ ]
+}

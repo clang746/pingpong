@@ -1,0 +1,850 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="paper">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>球台标定</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/tokens.css">
+<style>
+ body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
+      background:var(--bg, #f2ead6);color:var(--text, #2a2419)}
+ /* 边距 22/16→34/20px：标题离顶栏的距离、页边距和其他页一样（内容宽 1180px 照旧，球台图要宽） */
+ .wrap{max-width:1180px;margin:0 auto;padding:34px 20px 60px}
+ /* 标题照样稿：600、行高 1.5、字距 .01em（首页、上传页、账号页同一个样子） */
+ h1{font-size:22px;margin:0 0 4px;font-weight:600;line-height:1.5;letter-spacing:.01em}
+ /* 副标题和三页一样用次一级正文色（7.8:1），原来的弱化灰在纸上偏淡 */
+ .sub{color:var(--text-3, #4f4535);margin-bottom:16px;font-size:var(--fs-m, 14px)}
+ .sub b{color:var(--text, #2a2419)}
+ .cols{display:flex;gap:18px;align-items:flex-start}
+ /* 限定在 .cols 下：.left / .right 和 topbar.js 顶栏里的两块撞名，不限定的话 78vh、自身滚动也会落到顶栏上 */
+ .cols > .left{flex:0 0 300px;max-height:78vh;overflow:auto}
+ .cols > .right{flex:1 1 auto;min-width:0}
+ /* 卡片照纸张皮 .pp-card：面板底 + 1px 线分层，不用浮起来的阴影；圆角和首页、上传页、账号页的卡片一样 */
+ .card{background:var(--surface-4, #f9f4e7);border:1px solid var(--border, #e0d5bb);border-radius:var(--radius-l, 6px);
+       padding:14px 16px;margin-bottom:12px}
+ h2{font-size:var(--fs-l, 15px);margin:0 0 10px;color:var(--accent-text, #244d88);font-weight:600}
+ /* 场次项：整块可点。控件底（比卡片亮一层）+ 介于分隔线和控件边框之间的线；悬停换蓝边。
+    选中：蓝色块底 + 2px 蓝框（1px 边 + 1px inset 阴影，不占尺寸），列表长，一眼要找得到选的是哪个 */
+ .ss{padding:9px 11px;border:1px solid var(--border-3, #d4c7a7);border-radius:var(--radius-m, 6px);
+     margin-bottom:7px;cursor:pointer;background:var(--surface-2, #fffcf3)}
+ /* 悬停只给有鼠标的设备：触屏上点过之后 :hover 会一直粘着（三页同一写法） */
+ @media (hover:hover){ .ss:hover{border-color:var(--accent-2, #4a72ad);background:var(--hover, #eeebe2)} }
+ .ss.on{border-color:var(--accent, #2b5797);background:var(--accent-bg, #e4e8e9);box-shadow:inset 0 0 0 1px var(--accent, #2b5797)}
+ .ss .k{font-size:var(--fs-s, 13px);color:var(--text-2, #3b3226);word-break:break-all}
+ .ss .m{font-size:var(--fs-xs, 12px);color:var(--muted-7, #6b5e4a);margin-top:3px}
+ /* 状态胶囊照纸张皮 .pp-pill：已标定绿、未标定橄榄金（纸上亮黄看不见），描边用 inset 阴影画，不占尺寸。
+    字号 11 → 12px 和上传页的胶囊一样，行高收到 1.6，胶囊高度和原来差不到 1px */
+ .tag{display:inline-block;padding:1px 7px;border-radius:var(--radius-pill, 20px);font-size:var(--fs-xs, 12px);line-height:1.6}
+ .tag.ok{background:var(--ok-bg, #e2e8d9);color:var(--ok, #2a6637);box-shadow:inset 0 0 0 1px var(--ok-border, #93af91)}
+ .tag.no{background:var(--warn-bg-2, #e3dcc9);color:var(--warn, #6b5300);box-shadow:inset 0 0 0 1px var(--warn-border, #ab9c75)}
+ /* 图和点击层。**必须按原始像素换算** —— 显示是缩放过的,
+    直接把鼠标坐标存下来,整套标定就偏了。 */
+ .stage{position:relative;display:inline-block;max-width:100%}
+ .stage img{display:block;max-width:100%;height:auto;border-radius:var(--radius-m, 6px);
+            cursor:crosshair}
+ .stage svg{position:absolute;left:0;top:0;width:100%;height:100%;
+            pointer-events:none}
+ /* 主按钮蓝底白字。原来字色用 --text-strong（深色皮里是最亮的白），纸上它是最深的墨，压在蓝底上看不清，改用 --on-accent。
+    次按钮（.ghost）原来借边框色当底，纸上边框色很淡，按钮几乎没有轮廓 —— 改成控件底 + 控件边框 + 墨色字（同 .pp-btn-secondary）。
+    加了 1px 边，内边距各减 1px 抵掉，按钮大小和原版一样；字重 500 和三页一样。
+    限定在 .wrap 下：顶栏未登录时的「注册」也叫 .btn，原来这条的 min-height:40px 会落到它身上，
+    把顶栏撑高到 75px（别的页 45px）；限定之后顶栏和首页、上传页、账号页一样高 */
+ .wrap .btn{background:var(--accent, #2b5797);color:var(--on-accent, #ffffff);border:1px solid var(--accent, #2b5797);padding:7px 14px;
+      border-radius:var(--radius-s, 4px);cursor:pointer;font-size:var(--fs-m, 14px);font-weight:500;min-height:40px;
+      transition:background-color .16s,border-color .16s}
+ .wrap .btn.ghost{background:var(--surface-2, #fffcf3);border-color:var(--border-strong, #c8b994);color:var(--text, #2a2419)}
+ /* 悬停只给有鼠标的设备：手机上点过之后 :hover 会一直粘着，看着像按钮卡在按下状态。浅底上悬停往深里走 */
+ @media (hover:hover){
+  .wrap .btn:hover{background:var(--accent-hover, #21467b);border-color:var(--accent-hover, #21467b)}
+  .wrap .btn.ghost:hover{background:var(--hover, #eeebe2);border-color:var(--border-strong, #c8b994)}
+ }
+ /* 禁用（没点满四个角的「保存这四个角」）：原来是蓝按钮半透明，纸上半透明的蓝发糊；照上传页改成禁用底 + 弱化字。
+    写在悬停后面：同样特异度，后写的赢，鼠标移上去也不会变回蓝色 */
+ .wrap .btn:disabled{background:var(--surface-6, #e7e4da);border-color:var(--border-3, #d4c7a7);color:var(--muted, #675a46);cursor:default}
+ @media (prefers-reduced-motion:reduce){ .wrap .btn{transition:none} }
+ .row{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:11px}
+ /* 自动提议的警告框。**做得比提议本身显眼是有意的** ——
+    落点组抽查 6 个自动结果全错,其中两个置信满分。
+    纸上照 .pp-note.is-warn：提醒底 + 一整圈 2px 橄榄金粗边，字一律墨色，加粗的用最深的墨。
+    原来的左侧 3px 色条换成整圈粗边（样稿禁用清单里有「左侧强调色竖条」），四边都重，比原来更显眼。
+    写 2px 不写 1.5px：Edge 把边框宽度向下取整，1.5px 画出来就是 1px。粗边多出的 1px 从内边距里扣（11/13 → 10/12） */
+ .warn{background:var(--warn-bg, #e7e1d0);border:2px solid var(--warn, #6b5300);
+       color:var(--text, #2a2419);padding:10px 12px;border-radius:var(--radius-m, 6px);font-size:var(--fs-s, 13px);
+       line-height:1.7;margin-top:11px}
+ .warn b{color:var(--text-strong, #17120b)}
+ .msg{margin-top:10px;font-size:var(--fs-m, 14px);min-height:22px}
+ .thin{color:var(--muted-5, #6f624e);font-size:var(--fs-xs, 12px);line-height:1.7}
+ /* 「N / 4」计数用数字字体，数位不跳 */
+ #cnt{font-family:var(--font-num, "Segoe UI Variable Text","Segoe UI","SF Pro Text",Roboto,"Microsoft YaHei UI",sans-serif);
+      font-variant-numeric:tabular-nums}
+ .steps{color:var(--text-3, #4f4535);font-size:var(--fs-s, 13px);line-height:1.9}
+ .steps b{color:var(--text, #2a2419)}
+ /* 读取中 / 合成背景帧 / 自动检测中：黑胶皮那一面的拍子来回挥（.pp-swing，减少动态效果时停住；同首页、账号页）。
+    颜色用类给，SVG 属性里的 var() 不可靠 */
+ .load{display:inline-flex;align-items:center;gap:8px}
+ .load .rk-wood{fill:var(--racket-wood, #c99a62)}
+ .load .rk-black{fill:var(--racket-black, #1c1c1e)}
+ .load .rk-ply{fill:none;stroke:var(--racket-wood-2, #8c5f33)}
+ /* 落点俯视图画的是一张真实颜色的球台（深蓝台面、白边、白网、黄落点），颜色一个不改。
+    四周 0.12 米留白是透明的，原来透出深色卡片；纸上白边贴着米黄几乎看不见，
+    所以给整张图垫一块放映框的暖黑（同标注台、我的视频的视频框） */
+ #landsvg{background:var(--well, #1f1b16);border-radius:var(--radius-m, 6px)}
+ /* 覆盖率说明是必须读到的实测口径（「这是抽样不是全量」），12px 小字再用最弱的灰就太淡；
+    照首页表下脚注用次一级正文色，加粗的用正文墨色 */
+ #landbox .thin{color:var(--text-3, #4f4535)}
+ #landbox .thin b{color:var(--text, #2a2419)}
+ /* 窄屏放最后 —— 同样特异度下后面的规则才生效,插在中间等于没写。 */
+ @media(max-width:820px){
+   .cols{display:block}
+   .cols > .left{max-height:none;margin-bottom:14px}
+ }
+ @media(max-width:560px){
+   /* 手机页边距和三页统一：左右 16px，上 24px —— 在各页之间切换，标题的位置不跳 */
+   .wrap{padding:24px 16px 48px}
+   /* 卡片左右内边距 15px（加 1px 边 = 16px，和页边距一样）：卡片里的字和三页一样离屏幕边 32px */
+   .card{padding:14px 15px}
+   /* 「去登录」是 12px 小字链接：上下加内边距凑够点击区。行内元素的上下内边距不占版面（同首页）。
+      12px 的字框比 14px 矮 3px，加 11px 只有 37px 高，要加 13px 才够 40px（实测 37px → 41px，同成长页的「去上传」） */
+   #list a{padding:13px 0}
+ }
+</style>
+<script src="/topbar.js"></script>
+<div class="wrap">
+  <h1>球台标定</h1>
+  <div class="sub">落点要先知道球台在画面里的哪四个角。
+    <b>标一次管一整个场次</b>（同一场次 = 同一机位）。</div>
+  <div class="cols">
+    <div class="left"><div class="card"><h2>选一个场次</h2>
+      <div id="list"><span class="load"><svg class="pp-swing" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g><g transform="rotate(45 12 12)"><ellipse class="rk-wood" cx="12" cy="8.6" rx="6.9" ry="7.4"/><ellipse class="rk-black" cx="12" cy="8.6" rx="6.1" ry="6.6"/><path class="rk-wood" d="M10.3 14.4h3.4l-.5 1.8h-2.4z"/><path class="rk-wood" d="M10.8 15.9h2.4l.6 6.7q-1.8 .9-3.6 0z"/><path class="rk-ply" d="M11.6 16.4v6.3M12.4 16.4v6.3" stroke-width=".5"/></g></g></svg>读取中…</span></div></div></div>
+    <div class="right"><div id="lastres" class="msg" style="margin:0 0 8px"></div><div class="card" id="panel">
+      <div class="thin">从左边选一个场次开始。</div></div></div>
+  </div>
+</div>
+<script>
+function q(i){ return document.getElementById(i); }
+function tok(){ try { return localStorage.getItem('pp_token')||''; } catch(e){ return ''; } }
+function esc(s){ return String(s==null?'':s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;'); }
+function api(u,o){ o=o||{}; o.headers=Object.assign({'X-Token':tok()},o.headers||{});
+  return fetch(u,o); }
+
+var SS = [], CUR = null, PTS = [], PROPOSAL = null;
+// LABN:每个场次上有几条生效标注(从 /api/videos 按场次加起来)。
+// 3D 对齐只用得上有标注的场次,所以默认只列这些、先标这些。
+// SKIP:这次打开页面时按了「跳过」的场次(球台看不清的),只在本页记着,不写库。
+// INFLIGHT:回车后正在后台保存的场次,存完之前也当它已标
+// NOTABLE:标成「标不了」的场次 → 原因(没有球台 / 台角被挡 / 没拍全)。从列表里收起来。
+//   用户 2026-11-02:台角被人挡住、台没拍全他也点这个 —— 意思是"这个场次没法用球台定尺度",
+//   所以要记原因,3D 对齐和落点据此跳过。
+//   服务器支持时(场次列表里带 unusable 字段)存进库,谁都看得到;
+//   老服务器上先记在这个浏览器里,等服务器支持了打开页面时自动搬进库(见 load)。
+//   **只是收起来,视频、标注、已有标定一样不动。** 标错了能在列表顶上恢复。
+var LABN = {}, SKIP = {}, INFLIGHT = {}, NOTABLE = {}, SHOW_NT = false, SERVER_NT = false,
+    ONLY_LAB = true, DRAG = -1, SAVING = false;
+var REASONS = ['没有球台', '台角被挡', '没拍全'];
+try { ONLY_LAB = localStorage.getItem('pp_table_only_lab') !== '0'; } catch(e){}
+function localNT(){
+  try { return JSON.parse(localStorage.getItem('pp_table_notable') || '{}') || {}; }
+  catch(e){ return {}; }
+}
+function saveLocalNT(m){
+  try {
+    if (Object.keys(m).length) localStorage.setItem('pp_table_notable', JSON.stringify(m));
+    else localStorage.removeItem('pp_table_notable');
+  } catch(e){}
+}
+// 早先的本地记号值是 1,没记原因
+function reasonText(v){ return typeof v === 'string' ? v : '没有球台（没记具体原因）'; }
+
+async function setNT(key, reason){
+  if (SERVER_NT){
+    var r = await api('/api/table/unusable', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({session_key: key, reason: reason})});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+  } else { var m = localNT(); m[key] = reason; saveLocalNT(m); }
+  NOTABLE[key] = reason;
+}
+
+async function clearNT(key){
+  if (SERVER_NT){
+    var r = await api('/api/table/unusable_clear', {method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({session_key: key})});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+  } else { var m = localNT(); delete m[key]; saveLocalNT(m); }
+  delete NOTABLE[key];
+}
+
+// 列表里显示的顺序(和左边看到的一致),「下一个」就按它走
+function shown(){
+  var idx = SS.map(function(s, i){ return i; });
+  if (!SHOW_NT) idx = idx.filter(function(i){ return !NOTABLE[SS[i].session_key]; });
+  if (ONLY_LAB){
+    idx = idx.filter(function(i){ return LABN[SS[i].session_key] > 0; });
+    idx.sort(function(a, b){
+      return ((SS[a].calib ? 1 : 0) - (SS[b].calib ? 1 : 0)) ||
+             ((LABN[SS[b].session_key] || 0) - (LABN[SS[a].session_key] || 0));
+    });
+  }
+  return idx;
+}
+
+// 当前场次之后第一个没标定、没跳过的
+function nextPending(){
+  var idx = shown(), start = 0;
+  if (CUR){
+    for (var k = 0; k < idx.length; k++)
+      if (SS[idx[k]].session_key === CUR.session_key){ start = k + 1; break; }
+  }
+  for (var n = 0; n < idx.length; n++){
+    var i = idx[(start + n) % idx.length], s = SS[i];
+    if (!s.calib && !SKIP[s.session_key] && !INFLIGHT[s.session_key] &&
+        !NOTABLE[s.session_key] &&
+        (!CUR || s.session_key !== CUR.session_key))
+      return i;
+  }
+  return -1;
+}
+
+function bgUrl(s){
+  return '/api/table/bg/' + s.ref_video_id + '?t=' + encodeURIComponent(tok());
+}
+// 等待时的挥拍图标（和上面「读取中…」那个同一份，同首页、账号页）。只是一段 SVG 字符串，拼在提示文字前面
+var SWING = '<svg class="pp-swing" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g><g transform="rotate(45 12 12)">' +
+  '<ellipse class="rk-wood" cx="12" cy="8.6" rx="6.9" ry="7.4"/><ellipse class="rk-black" cx="12" cy="8.6" rx="6.1" ry="6.6"/>' +
+  '<path class="rk-wood" d="M10.3 14.4h3.4l-.5 1.8h-2.4z"/><path class="rk-wood" d="M10.8 15.9h2.4l.6 6.7q-1.8 .9-3.6 0z"/>' +
+  '<path class="rk-ply" d="M11.6 16.4v6.3M12.4 16.4v6.3" stroke-width=".5"/></g></g></svg>';
+
+async function load(){
+  var r = await api('/api/table/sessions');
+  if (r.status === 403 || r.status === 401){
+    q('list').innerHTML = '<div class="thin">要工作人员权限。' +
+      '<a href="/account" style="color:var(--accent-text-3, #244d88)">去登录</a></div>';
+    return;
+  }
+  var d = await r.json();
+  SS = d.sessions || [];
+  // 服务器支不支持把「标不了」存进库:看场次里有没有 unusable 这个字段
+  SERVER_NT = SS.length > 0 && ('unusable' in SS[0]);
+  NOTABLE = {};
+  if (SERVER_NT){
+    SS.forEach(function(s){ if (s.unusable) NOTABLE[s.session_key] = s.unusable.reason; });
+    // 以前记在浏览器里的,搬进库(库里已有的不覆盖),搬完就清掉本地的
+    var loc = localNT(), left = {};
+    for (var k in loc){
+      if (NOTABLE[k]) continue;
+      try { await setNT(k, reasonText(loc[k])); }
+      catch(e){ left[k] = loc[k]; }        // 没搬成的留着,下次再搬
+    }
+    saveLocalNT(left);
+  } else {
+    var m = localNT();
+    for (var k2 in m) NOTABLE[k2] = reasonText(m[k2]);
+  }
+  // 标注数拿不到不要紧,只是不能筛 —— 列表照样出来
+  LABN = {};
+  try {
+    var rv = await api('/api/videos');
+    if (rv.ok) (await rv.json()).forEach(function(v){
+      if (v.labeled) LABN[v.subset] = (LABN[v.subset] || 0) + v.labeled;
+    });
+  } catch(e){}
+  renderList();
+}
+
+function renderList(){
+  var idx = shown();
+  var nLab = SS.filter(function(s){ return LABN[s.session_key] > 0; });
+  var left = nLab.filter(function(s){
+    return !s.calib && !NOTABLE[s.session_key]; }).length;
+  var nNT = SS.filter(function(s){ return NOTABLE[s.session_key]; }).length;
+  var h = '<label class="thin" style="display:block;margin-bottom:8px;cursor:pointer">' +
+          '<input type="checkbox" id="onlylab"' + (ONLY_LAB ? ' checked' : '') + '> ' +
+          '只看有组员标注的场次（' + nLab.length + ' 个，还差 <b>' + left + '</b> 个没标定）</label>';
+  if (nNT)
+    h += '<label class="thin" style="display:block;margin-bottom:8px;cursor:pointer">' +
+         '<input type="checkbox" id="shownt"' + (SHOW_NT ? ' checked' : '') + '> ' +
+         '显示标成「标不了」的 ' + nNT + ' 个（标错了点开它恢复）</label>';
+  idx.forEach(function(i){
+    var s = SS[i], c = s.calib, n = LABN[s.session_key] || 0;
+    h += '<div class="ss' + (CUR && CUR.session_key === s.session_key ? ' on' : '') +
+         '" data-i="' + i + '"><div class="k">' + esc(s.session_key) +
+         '</div><div class="m">' + s.n_videos + ' 个视频' +
+         (n ? ' · ' + n + ' 条标注' : '') + ' · ' +
+         (c ? '<span class="tag ok">已标定</span>' +
+              (s.n_landings ? ' 落点 ' + s.n_landings : '')
+            : INFLIGHT[s.session_key] ? '<span class="tag ok">保存中</span>'
+            : NOTABLE[s.session_key] ? '<span class="tag no">标不了：' +
+                                       esc(NOTABLE[s.session_key]) + '</span>'
+            : (SKIP[s.session_key] ? '<span class="tag no">跳过了</span>'
+                                   : '<span class="tag no">未标定</span>')) +
+         '</div></div>';
+  });
+  q('list').innerHTML = h + (idx.length ? '' : '<div class="thin">没有可标的场次。</div>');
+  q('onlylab').onchange = function(){
+    ONLY_LAB = this.checked;
+    try { localStorage.setItem('pp_table_only_lab', ONLY_LAB ? '1' : '0'); } catch(e){}
+    renderList();
+  };
+  if (q('shownt')) q('shownt').onchange = function(){
+    SHOW_NT = this.checked; renderList();
+  };
+  Array.prototype.forEach.call(document.querySelectorAll('.ss'), function(el){
+    el.onclick = function(){ pick(parseInt(el.getAttribute('data-i'), 10)); };
+  });
+}
+
+// note:上一个场次保存的结果,跳过来以后显示在新场次顶上
+function pick(i, note){
+  stopLandings();          // 换场次时把上一场的动画掐掉,不然定时器还在往
+                           // 已经被 innerHTML 换掉的节点上写
+  CUR = SS[i]; PTS = []; PROPOSAL = null; DRAG = -1; CHOOSING = false;
+  Array.prototype.forEach.call(document.querySelectorAll('.ss'), function(el){
+    el.classList.toggle('on', parseInt(el.getAttribute('data-i'),10) === i);
+  });
+  var c = CUR.calib;
+  var h = note ? '<div class="msg" style="margin:0 0 8px">' + note + '</div>' : '';
+  h += '<h2>' + esc(CUR.session_key) + '</h2>';
+  h += '<div class="steps"><b>怎么标：</b>沿着球台边，依次<b>点</b>它的四个角' +
+       '（顺时针逆时针都行）。<b>按住</b>一个已有的角<b>拖</b>就是改它的位置，' +
+       '拖的时候左上角有放大镜。<br>' +
+       '点够四个按 <b>回车</b> = 保存并跳到下一个场次；' +
+       '<b>F</b> = 背景糊了，换下一张真实画面（图下面的小图也能直接点）；<b>N</b> = 标不了（没有球台 / 台角被挡 / 没拍全），选个原因，收起来不再列出。<br>' +
+       '哪条边是长边不用你判断 —— 程序按中线自己认。</div>';
+  if (c)
+    h += '<div class="warn">这个场次已经标过了（' +
+         esc(c.src === 'human' ? '人工确认' : '自动') + '，' +
+         esc(c.at || '') + '）。重新点四个角会覆盖它。</div>';
+  // touch-action:none:触屏上按住拖动是挪角,不是滚页面
+  h += '<div class="stage" id="stage" style="margin-top:12px;touch-action:none">' +
+       '<img id="bg" alt="背景帧" draggable="false">' +
+       '<svg id="ov" viewBox="0 0 100 100" preserveAspectRatio="none"></svg>' +
+       '<canvas id="loupe" width="180" height="180" style="position:absolute;left:8px;top:8px;' +
+       'display:none;border:2px solid #fff;border-radius:6px;box-shadow:0 0 0 1px #10203d;' +
+       'pointer-events:none"></canvas></div>' +
+       '<div id="thumbs" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"></div>';
+  h += '<div class="row">' +
+       '<button class="btn" id="save" disabled>保存并下一个（回车）</button>' +
+       '<button class="btn ghost" id="clear">全部擦除</button>' +
+       (NOTABLE[CUR.session_key]
+         ? '<button class="btn ghost" id="hastable">其实标得了，恢复</button>'
+         : '<button class="btn ghost" id="notable">标不了（N）</button>') +
+       '<button class="btn ghost" id="frame">背景糊了？换下一张画面（F）</button>' +
+       (c ? '<button class="btn ghost" id="del">删掉已有标定</button>' : '') +
+       (c ? '<button class="btn" id="calc">算落点</button>' : '') +
+       '<span id="cnt" class="thin">0 / 4</span></div>';
+  h += '<div class="msg" id="msg"></div>';
+  h += '<div id="landbox"></div>';
+  q('panel').innerHTML = h;
+
+  var img = q('bg');
+  // 背景帧要读 25 帧合成,第一次会等一两秒 —— 先说一声,免得以为卡了
+  q('msg').innerHTML = '<span class="thin load">' + SWING + '正在合成背景帧（把人抹掉）…</span>';
+  img.onload = function(){ q('msg').innerHTML = ''; draw(); };
+  img.onerror = function(){
+    q('msg').innerHTML = '<span style="color:var(--danger, #a5221c)">背景帧读不出来 —— ' +
+      '这个场次的视频文件可能不在了</span>';
+  };
+  // ?t= 是令牌:<img> 发不出自定义头,和 /video 一个口径。
+  // 不加防缓存参数:背景帧不会变,预取时浏览器已经下好的这里直接用
+  img.src = bgUrl(CUR);
+  VIEW = 0;
+  // 先备好这个场次的备用帧,再备下一个场次的(背景帧 + 备用帧),回车跳过去就不用等
+  var me = CUR, nx = nextPending();
+  prepare(me).then(function(){ if (nx >= 0) prepare(SS[nx]); });
+  keepFrames([me.session_key, nx >= 0 ? SS[nx].session_key : '']);
+  thumbs();
+
+  var st = q('stage');
+  st.onpointerdown = function(ev){
+    var im = q('bg');
+    if (!im.naturalWidth || ev.button > 0) return;
+    ev.preventDefault();
+    var p = toImg(ev), k = nearest(ev);
+    if (k >= 0) DRAG = k;                       // 按在已有的角上 = 拖它
+    else if (PTS.length < 4){ PTS.push(p); DRAG = PTS.length - 1; }
+    else {
+      q('msg').innerHTML = '<span class="thin">已经有四个角了：拖已有的角来改，' +
+                           '或者按「全部擦除」重点。</span>';
+      return;
+    }
+    try { st.setPointerCapture(ev.pointerId); } catch(e){}
+    draw(); loupe(ev);
+  };
+  st.onpointermove = function(ev){
+    if (DRAG < 0){
+      // 鼠标停在角上时换成手形,告诉人这里能拖
+      if (q('bg')) q('bg').style.cursor = nearest(ev) >= 0 ? 'grab' : 'crosshair';
+      return;
+    }
+    PTS[DRAG] = toImg(ev); draw(); loupe(ev);
+  };
+  st.onpointerup = st.onpointercancel = function(){
+    DRAG = -1; q('loupe').style.display = 'none';
+  };
+  q('clear').onclick = function(){ PTS = []; draw(); };
+  if (q('notable')) q('notable').onclick = noTable;
+  if (q('hastable')) q('hastable').onclick = async function(){
+    var k = CUR.session_key;
+    try { await clearNT(k); }
+    catch(e){
+      q('msg').innerHTML = '<span style="color:var(--danger, #a5221c)">没恢复成：' +
+                           esc(e.message) + '</span>';
+      return;
+    }
+    renderList();
+    for (var i = 0; i < SS.length; i++) if (SS[i].session_key === k)
+      pick(i, '<span class="thin">已恢复，可以点四个角了。</span>');
+  };
+  if (NOTABLE[CUR.session_key])
+    q('msg').innerHTML = '<span class="thin">这个场次记的是「标不了：' +
+                         esc(NOTABLE[CUR.session_key]) + '」。</span>';
+  q('frame').onclick = videoFrame;
+  q('save').onclick = save;
+  if (q('del')) q('del').onclick = del;
+  if (q('calc')) q('calc').onclick = compute;
+  draw();
+  if (c) loadLandings();
+}
+
+// 鼠标位置 → 背景帧原始像素(**必须按原始像素存**,显示是缩放过的)。夹在图内
+function toImg(ev){
+  var im = q('bg'), r = im.getBoundingClientRect();
+  var x = (ev.clientX - r.left) / r.width * im.naturalWidth;
+  var y = (ev.clientY - r.top) / r.height * im.naturalHeight;
+  return [Math.max(0, Math.min(im.naturalWidth, x)),
+          Math.max(0, Math.min(im.naturalHeight, y))];
+}
+
+// 离鼠标最近、而且在屏幕上 16px 以内的那个角;没有就 -1。
+// 按屏幕像素判,不按原图像素 —— 图缩得再小,手指能按中的范围是一样的
+function nearest(ev){
+  var im = q('bg');
+  if (!im || !im.naturalWidth) return -1;
+  var r = im.getBoundingClientRect(), sx = r.width / im.naturalWidth;
+  var best = -1, bd = 16;
+  PTS.forEach(function(p, i){
+    var d = Math.hypot(r.left + p[0] * sx - ev.clientX, r.top + p[1] * sx - ev.clientY);
+    if (d <= bd){ bd = d; best = i; }
+  });
+  return best;
+}
+
+// 放大镜:原图上鼠标周围 45×45 像素放大 4 倍,十字对准的就是要存的点。
+// 角落在鼠标那一侧时挪到右上,免得挡住要点的地方
+function loupe(ev){
+  var im = q('bg'), cv = q('loupe');
+  if (!im || !cv || DRAG < 0) return;
+  var p = PTS[DRAG], R = 22.5, Z = cv.width;
+  var r = im.getBoundingClientRect();
+  cv.style.left = (ev.clientX - r.left < Z + 30 && ev.clientY - r.top < Z + 30)
+                  ? (r.width - Z - 12) + 'px' : '8px';
+  cv.style.display = 'block';
+  var g = cv.getContext('2d');
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#000'; g.fillRect(0, 0, Z, Z);
+  g.drawImage(im, p[0] - R, p[1] - R, R * 2, R * 2, 0, 0, Z, Z);
+  g.strokeStyle = '#ff3b30'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(Z / 2, 0); g.lineTo(Z / 2, Z);
+  g.moveTo(0, Z / 2); g.lineTo(Z, Z / 2); g.stroke();
+}
+
+// ---- 备用帧 ----
+// 背景帧是 25 帧取中位数合成的,人走来走去的场次会糊成一片(实测 students__011/017)。
+// 所以每个场次再从视频里**提前**抽 5 帧真实画面当备用:点缩略图或按 F 立刻换,不用等。
+// 同一段视频,像素坐标和背景帧是同一套,已经点的角不用动。
+// 一律画到和背景帧一样大的画布上 —— 万一尺寸不一样,存下来的坐标也还是背景帧那套。
+//
+// 只在浏览器里抽、只留当前和下一个场次的(一张约几百 KB),不往服务器存任何东西。
+var ALT_AT = [0.1, 0.28, 0.46, 0.64, 0.82];   // 在视频的哪些位置抽
+var FRAMES = {}, VIEW = 0;                    // FRAMES[场次] = {alts:[...], p:Promise}
+
+function prepare(s){
+  if (!s) return Promise.resolve();
+  var key = s.session_key;
+  if (FRAMES[key]) return FRAMES[key].p;
+  // times[i]:第 i 张备用帧在视频里的真实秒数(浏览器 seek 到的位置),存标定时一起交上去
+  var F = FRAMES[key] = {alts: [], times: [], done: false};
+  F.p = new Promise(function(resolve){
+    var bg = new Image();
+    bg.onerror = function(){ grab(0, 0); };   // 背景帧坏了也照样抽,按视频原尺寸
+    bg.onload = function(){ grab(bg.naturalWidth, bg.naturalHeight); };
+    bg.src = bgUrl(s);
+    function grab(W, H){
+      var v = document.createElement('video'), k = 0;
+      v.muted = true; v.preload = 'auto';
+      var stop = function(){
+        F.done = true; v.removeAttribute('src'); v.load(); thumbs(); resolve();
+      };
+      v.onloadedmetadata = function(){ v.currentTime = (v.duration || 1) * ALT_AT[0]; };
+      v.onseeked = function(){
+        var c = document.createElement('canvas');
+        c.width = W || v.videoWidth; c.height = H || v.videoHeight;
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        F.alts.push(c.toDataURL('image/jpeg', 0.9));
+        F.times.push(v.currentTime);
+        thumbs();
+        if (++k < ALT_AT.length) v.currentTime = (v.duration || 1) * ALT_AT[k];
+        else stop();
+      };
+      v.onerror = stop;
+      setTimeout(function(){ if (!F.done) stop(); }, 60000);   // 卡住了也别一直挂着
+      v.src = '/video/' + s.ref_video_id + '?t=' + encodeURIComponent(tok());
+    }
+  });
+  return F.p;
+}
+
+// 只留要用的几个场次,别的扔掉(一个场次 5 张大图,攒多了吃内存)
+function keepFrames(keys){
+  Object.keys(FRAMES).forEach(function(k){
+    if (keys.indexOf(k) < 0 && FRAMES[k].done) delete FRAMES[k];
+  });
+}
+
+// 第 i 张:0 = 合成背景帧,1~5 = 备用帧
+function showView(i){
+  var im = q('bg'), F = CUR && FRAMES[CUR.session_key];
+  if (!im) return;
+  if (i > 0 && !(F && F.alts[i - 1])){
+    q('msg').innerHTML = '<span class="thin load">' + SWING + '备用帧还在准备…</span>';
+    return;
+  }
+  VIEW = i;
+  im.src = i === 0 ? bgUrl(CUR) : F.alts[i - 1];   // onload 里会 draw()
+  thumbs();
+}
+
+function videoFrame(){
+  var F = CUR && FRAMES[CUR.session_key];
+  var n = F ? F.alts.length : 0;
+  if (!n){ showView(1); return; }
+  showView((VIEW + 1) % (n + 1));
+}
+
+function thumbs(){
+  var box = q('thumbs');
+  if (!box || !CUR) return;
+  var F = FRAMES[CUR.session_key], alts = F ? F.alts : [];
+  var list = [bgUrl(CUR)].concat(alts), h = '';
+  list.forEach(function(src, i){
+    h += '<img data-v="' + i + '" src="' + esc(src) + '" title="' +
+         (i ? '备用帧 ' + i : '合成背景（人被抹掉）') + '" style="width:92px;height:auto;' +
+         'cursor:pointer;border-radius:4px;border:2px solid ' +
+         (i === VIEW ? 'var(--accent, #2b5797)' : 'transparent') + '">';
+  });
+  if (F && !F.done) h += '<span class="thin load" style="align-self:center">' + SWING +
+                         '备用帧 ' + alts.length + '/' + ALT_AT.length + '</span>';
+  box.innerHTML = h;
+  Array.prototype.forEach.call(box.querySelectorAll('img'), function(el){
+    el.onclick = function(){ showView(parseInt(el.getAttribute('data-v'), 10)); };
+  });
+}
+
+function goNext(note){
+  var i = nextPending();
+  if (i >= 0){ pick(i, note); return; }
+  stopLandings(); CUR = null;
+  renderList();
+  q('panel').innerHTML = (note ? '<div class="msg">' + note + '</div>' : '') +
+    '<div class="thin">列表里的场次都标完了（或跳过了）。' +
+    '取消左上角的「只看有组员标注的场次」可以看到全部场次。</div>';
+}
+
+// 按 N:先选原因(按 1/2/3 或点按钮),Esc 取消
+var CHOOSING = false;
+function noTable(){
+  if (!CUR || NOTABLE[CUR.session_key]) return;
+  CHOOSING = true;
+  var h = '<div class="warn"><b>为什么标不了？</b> 按数字键或点一下：<div class="row" style="margin-top:6px">';
+  REASONS.forEach(function(r, i){
+    h += '<button class="btn ghost" data-r="' + i + '">' + (i + 1) + '　' + esc(r) + '</button>';
+  });
+  h += '<button class="btn ghost" data-r="-1">取消（Esc）</button></div></div>';
+  q('msg').innerHTML = h;
+  Array.prototype.forEach.call(q('msg').querySelectorAll('button'), function(b){
+    b.onclick = function(){ chooseReason(parseInt(b.getAttribute('data-r'), 10)); };
+  });
+}
+
+async function chooseReason(i){
+  if (!CHOOSING) return;
+  CHOOSING = false;
+  if (i < 0 || !REASONS[i]){ q('msg').innerHTML = ''; return; }
+  var k = CUR.session_key, why = REASONS[i];
+  try { await setNT(k, why); }
+  catch(e){
+    q('msg').innerHTML = '<span style="color:var(--danger, #a5221c)">没记上：' +
+                         esc(e.message) + '，再按一次 N 试试</span>';
+    return;
+  }
+  renderList();
+  goNext('<span class="thin">' + esc(k) + ' 记成了「标不了：' + esc(why) + '」，已从列表收起' +
+         '（视频和标注都没动；标错了在左边勾「显示标成标不了的」点回它恢复）。</span>');
+}
+
+document.addEventListener('keydown', function(ev){
+  if (!CUR || !q('bg')) return;
+  var t = ev.target && ev.target.tagName;
+  if (t === 'INPUT' || t === 'TEXTAREA' || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+  // 正在选「标不了」的原因:只认 1/2/3 和 Esc,别的键不生效(免得回车把四个角存了)
+  if (CHOOSING){
+    ev.preventDefault();
+    if (ev.key === 'Escape') chooseReason(-1);
+    else if (/^[1-9]$/.test(ev.key)) chooseReason(parseInt(ev.key, 10) - 1);
+    return;
+  }
+  if (ev.key === 'Enter'){
+    // 拦住浏览器默认:焦点在「全清」之类按钮上时,回车会顺带点了它
+    ev.preventDefault();
+    if (SAVING) return;
+    if (PTS.length === 4) save();
+    else q('msg').innerHTML = '<span class="thin">还差 ' + (4 - PTS.length) +
+                              ' 个角才能保存。</span>';
+  } else if (ev.key === 'n' || ev.key === 'N'){
+    ev.preventDefault(); noTable();
+  } else if (ev.key === 'f' || ev.key === 'F'){
+    ev.preventDefault(); videoFrame();
+  }
+});
+
+// ---- 落点 ----
+// 画成球台俯视图。**不画成热力图** —— 点少的时候热力图会把 7 个点
+// 糊成一大片红,看着像"大量落点集中在这里",而实际只有 7 个。
+function landSVG(pts, L, W){
+  var pad = 0.12, s = 300 / L;                    // 每米多少像素
+  var w = (L + pad * 2) * s, h = (W + pad * 2) * s, o = pad * s;
+  var g = '<svg id="landsvg" width="' + Math.round(w) + '" height="' + Math.round(h) +
+          '" viewBox="0 0 ' + w + ' ' + h + '" style="max-width:100%;height:auto">';
+  g += '<rect x="' + o + '" y="' + o + '" width="' + (L*s) + '" height="' + (W*s) +
+       '" fill="#1b3a6b" stroke="#dfe7f5" stroke-width="2"/>';
+  // 中线(球网)和边线
+  g += '<line x1="' + (o + L*s/2) + '" y1="' + o + '" x2="' + (o + L*s/2) +
+       '" y2="' + (o + W*s) + '" stroke="#fff" stroke-width="3"/>';
+  g += '<line x1="' + o + '" y1="' + (o + W*s/2) + '" x2="' + (o + L*s) +
+       '" y2="' + (o + W*s/2) + '" stroke="#7f9dc9" stroke-width="1"/>';
+  // 每个落点两个圈:外面那圈是砸下去扩散的波,里面那个是留在台上的印子。
+  // 一开始都是不可见的,由 playLandings() 按真实节奏一个一个放出来。
+  pts.forEach(function(p, i){
+    var cx = o + p.x * s, cy = o + p.y * s;
+    g += '<circle class="lw" data-i="' + i + '" cx="' + cx + '" cy="' + cy +
+         '" r="4" fill="none" stroke="#ffd23f" stroke-width="2" opacity="0"/>';
+    g += '<circle class="ld" data-i="' + i + '" cx="' + cx + '" cy="' + cy +
+         '" r="6" fill="rgba(255,210,63,.85)" stroke="#8a6a10" stroke-width="1"' +
+         ' opacity="0"/>';
+  });
+  return g + '</svg>';
+}
+
+// 按**真实时间顺序**一个一个砸出来。
+//
+// 用真实间隔而不是等间距:同一回合里连着几板,回合之间隔好几秒 ——
+// 等间距会把这个节奏抹平,看着就只是"点在冒出来"。
+// 但真实间隔直接用又太拖(实测两个回合之间隔 6 秒),所以按比例压缩再封顶。
+//
+// **动画结束后所有点都留在图上**,这张图首先得能看,其次才是好看。
+var LAND_TIMERS = [];
+function stopLandings(){
+  LAND_TIMERS.forEach(function(t){ clearTimeout(t); });
+  LAND_TIMERS = [];
+}
+
+function playLandings(pts){
+  stopLandings();
+  var svg = q('landsvg');
+  if (!svg) return;
+  var dots = svg.querySelectorAll('.ld'), waves = svg.querySelectorAll('.lw');
+  // 有人开了"减少动态效果"(前庭敏感),直接全部显示,不做动画
+  var still = window.matchMedia &&
+              window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still){
+    Array.prototype.forEach.call(dots, function(d){ d.setAttribute('opacity','1'); });
+    return;
+  }
+  Array.prototype.forEach.call(dots, function(d){ d.setAttribute('opacity','0'); });
+  Array.prototype.forEach.call(waves, function(d){ d.setAttribute('opacity','0'); });
+
+  var acc = 260;                       // 开场稍等一下,别一进来就闪
+  for (var i = 0; i < pts.length; i++){
+    (function(i, at){
+      LAND_TIMERS.push(setTimeout(function(){ smack(dots[i], waves[i]); }, at));
+    })(i, acc);
+    if (i + 1 < pts.length){
+      var gap = Math.max(0, (pts[i+1].t || 0) - (pts[i].t || 0));
+      acc += Math.min(900, Math.max(140, gap * 350));   // 压缩到 0.35 倍并封顶
+    }
+  }
+}
+
+// 一次"砸"。用 rAF 自己算,不靠 CSS 动画 —— SVG 的 transform-origin
+// 各浏览器行为不一致,直接写 r 和 opacity 最稳。
+function smack(dot, wave){
+  if (!dot) return;
+  var t0 = 0, DUR = 420;
+  function step(ts){
+    if (!t0) t0 = ts;
+    var k = Math.min(1, (ts - t0) / DUR);
+    var e = 1 - Math.pow(1 - k, 3);            // 先快后慢,像砸下去
+    dot.setAttribute('r', (14 - 8 * e).toFixed(2));
+    dot.setAttribute('opacity', Math.min(1, k * 2.4).toFixed(2));
+    if (wave){
+      wave.setAttribute('r', (4 + 24 * e).toFixed(2));
+      wave.setAttribute('opacity', (0.85 * (1 - e)).toFixed(2));
+    }
+    if (k < 1) requestAnimationFrame(step);
+    else { dot.setAttribute('r', 6); dot.setAttribute('opacity', 1);
+           if (wave) wave.setAttribute('opacity', 0); }
+  }
+  requestAnimationFrame(step);
+}
+
+async function loadLandings(){
+  var r = await api('/api/table/landings/' + encodeURIComponent(CUR.session_key));
+  if (!r.ok) return;
+  var d = await r.json();
+  var pts = d.landings || [];
+  var h = '<h2 style="margin-top:18px">落点</h2>';
+  if (!pts.length){
+    h += '<div class="thin">还没算，或者这个场次没解出落点。' +
+         '点上面的「算落点」试试。</div>';
+    q('landbox').innerHTML = h;
+    return;
+  }
+  // **按时间排序再放。** 后端是按 (video_id, frame) 出的,多个视频混在一起时
+  // 顺序不一定是时间序;不排的话"一个一个砸出来"就砸乱了。
+  pts = pts.slice().sort(function(a, b){
+    return (a.video_id - b.video_id) || ((a.t || 0) - (b.t || 0));
+  });
+  h += landSVG(pts, d.table.L, d.table.W);
+  h += '<div class="row" style="margin-top:6px">' +
+       '<button class="btn ghost" id="replay">重播</button></div>';
+  // **覆盖率必须显示。** 实测 69 拍只解出 7 个落点,只有近端那次落台被检出来;
+  // 不说清楚,用户会把这几个点当成"我这一段所有的落点"。
+  var cov = d.n_strokes ? Math.round(100 * pts.length / d.n_strokes) : null;
+  h += '<div class="thin" style="margin-top:8px">' +
+       '这个场次解出 <b>' + pts.length + '</b> 个落点' +
+       (cov !== null ? '，而系统检出 ' + d.n_strokes + ' 次挥拍 —— 覆盖约 ' +
+        cov + '%' : '') + '。落点按<b>真实先后</b>放出来，' +
+       '连着砸的是同一个回合，停顿是回合之间。<br>' +
+       '<b>这是抽样不是全量</b>：球被遮挡、飞得太快或离镜头太远时跟不住，' +
+       '而且常常只有近端那一次落台被检出来。所以可以看“落在哪一带”，' +
+       '不能据此算“我有多少球落在某个区”。</div>';
+  q('landbox').innerHTML = h;
+  q('replay').onclick = function(){ playLandings(pts); };
+  playLandings(pts);
+}
+
+async function compute(){
+  q('msg').innerHTML = '<span class="thin">正在启动后台计算…</span>';
+  var r = await api('/api/table/compute', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({session_key: CUR.session_key})});
+  var d = await r.json().catch(function(){ return {}; });
+  if (!r.ok || d.error){
+    q('msg').innerHTML = '<span style="color:var(--danger, #a5221c)">' +
+      esc(d.error || ('HTTP ' + r.status)) + '</span>';
+    return;
+  }
+  q('msg').innerHTML = '<span style="color:var(--ok, #2a6637)">✓ ' +
+    esc(d.message || '已开算') + '</span>';
+}
+
+function draw(){
+  var im = q('bg'), ov = q('ov');
+  if (!im || !ov || !im.naturalWidth) return;
+  var W = im.naturalWidth, H = im.naturalHeight;
+  ov.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  var s = Math.max(W, H) / 220;      // 点和线的粗细跟着图的尺寸走
+  var g = '';
+  if (PROPOSAL && PROPOSAL.length === 4)
+    g += '<polygon points="' + PROPOSAL.map(function(p){ return p[0]+','+p[1]; })
+         .join(' ') + '" fill="none" stroke="#d9a441" stroke-width="' + s +
+         '" stroke-dasharray="' + (s*4) + ' ' + (s*3) + '"/>';
+  if (PTS.length > 1)
+    g += '<polygon points="' + PTS.map(function(p){ return p[0]+','+p[1]; })
+         .join(' ') + '" fill="rgba(91,141,239,.18)" stroke="#5b8def" ' +
+         'stroke-width="' + s + '"/>';
+  // 序号 1~4 的浅蓝字压在照片亮处（白墙、灯光）原来就看不清：垫一圈深蓝描边（paint-order 让描边画在字底下），
+  // 亮处暗处都认得出。点、线、虚线都画在照片上，和纸张底色无关，颜色照旧
+  PTS.forEach(function(p, i){
+    g += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="' + (s*3.2) +
+         '" fill="#5b8def"/>' +
+         '<text x="' + (p[0] + s*5) + '" y="' + (p[1] + s*2) +
+         '" fill="#cfe0ff" stroke="#10203d" stroke-width="' + (s*1.4) +
+         '" stroke-linejoin="round" paint-order="stroke" font-size="' + (s*7) + '">' + (i+1) + '</text>';
+  });
+  ov.innerHTML = g;
+  q('cnt').textContent = PTS.length + ' / 4';
+  q('save').disabled = PTS.length !== 4;
+}
+
+// 回车 = 先跳到下一个,保存在后台跑。
+// 服务器保存时要重新读 25 帧算中线朝向,一次 5~10 秒;等它再跳,
+// 标几十个场次就是干等好几分钟。结果写在页面最上面那一行(#lastres),
+// 换场次也不会被冲掉 —— **失败和中线得分低的警告必须让人看得见**,
+// 不然人已经跳走了,永远不知道上一个没存上或者点偏了。
+var PENDING = 0;
+function save(){
+  if (SAVING || !CUR || PTS.length !== 4) return;
+  SAVING = true;                       // 只挡住连按两下回车,不等网络
+  var key = CUR.session_key, body = JSON.stringify(
+    {session_key: key, video_id: CUR.ref_video_id, corners: PTS,
+     // 点角时看的是哪一张:0 = 合成背景帧;1~5 = 第几张备用帧,带上它在视频里的秒数。
+     // 镜头会动的场次,四个角只对这一刻有效(用户 11-03 同意记下来)
+     ref_view: VIEW === 0 ? '背景' : '备用' + VIEW,
+     ref_t: (VIEW > 0 && FRAMES[key] && FRAMES[key].times[VIEW - 1] != null)
+            ? FRAMES[key].times[VIEW - 1] : null});
+  INFLIGHT[key] = 1;                   // 先当已标,「下一个」才不会又跳回它
+  PENDING++; lastRes();
+  saveOne(key, body);
+  goNext('');
+  SAVING = false;
+}
+
+async function saveOne(key, body){
+  var line;
+  try {
+    var r = await api('/api/table/calib', {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: body});
+    var d = await r.json().catch(function(){ return {}; });
+    if (!r.ok || d.error) throw new Error(d.error || ('HTTP ' + r.status));
+    line = '<span style="color:var(--ok, #2a6637)">✓ ' + esc(key) + ' 已保存（中线得分 ' +
+           d.center_score + '）</span>';
+    if (d.warn) line = '<div class="warn"><b>' + esc(key) + '</b>：' + esc(d.warn) +
+                       ' 想重标就在左边点回它。</div>';
+  } catch(e){
+    line = '<div class="warn"><b>' + esc(key) + ' 没存上</b>：' + esc(e.message) +
+           '。在左边点回它重标一次。</div>';
+  }
+  delete INFLIGHT[key];
+  PENDING--;
+  lastRes(line);
+  // 刷新左边列表(谁已标定、还差几个);不动右边正在标的场次
+  var keep = CUR;
+  await load();
+  if (keep) for (var i = 0; i < SS.length; i++)
+    if (SS[i].session_key === keep.session_key){ CUR = SS[i]; renderList(); break; }
+}
+
+var LAST = [];
+function lastRes(line){
+  if (line){ LAST.unshift(line); LAST = LAST.slice(0, 3); }
+  var el = q('lastres');
+  if (!el) return;
+  el.innerHTML = (PENDING ? '<div class="thin">后台还有 ' + PENDING + ' 个在保存…</div>' : '') +
+                 LAST.join('');
+}
+
+async function del(){
+  if (!confirm('删掉这个场次的标定？这个场次的落点会跟着失效。')) return;
+  await api('/api/table/calib_clear', {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({session_key: CUR.session_key})});
+  PTS = []; await load();
+  q('panel').innerHTML = '<div class="thin">已删掉。从左边重新选一个场次。</div>';
+}
+
+load();
+</script>

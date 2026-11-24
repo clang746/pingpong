@@ -1,0 +1,2081 @@
+{
+ "scanned_at": "2026-11-21 20:21:15",
+ "count": 96,
+ "pages": [
+  {
+   "rel": "_check_contact\\index.html",
+   "path": "E:\\pingpong_data\\_check_contact\\index.html",
+   "dir": "E:\\pingpong_data\\_check_contact",
+   "title": "击球帧核对",
+   "task": "021（主会话做的击球帧核对）",
+   "topic": "击球帧",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": 161,
+   "last": "",
+   "size": 36774,
+   "mtime": "2026-11-03 09:04"
+  },
+  {
+   "rel": "_claude_手部诊断\\握拍调整台\\index.html",
+   "path": "E:\\pingpong_data\\_claude_手部诊断\\握拍调整台\\index.html",
+   "dir": "E:\\pingpong_data\\_claude_手部诊断\\握拍调整台",
+   "title": "握拍调整台",
+   "task": "_claude_手部诊断",
+   "topic": "_claude_手部诊断",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "p045g"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_claude_手部诊断\\握拍调整台\\判断_自动保存.json",
+    "_claude_手部诊断\\握拍调整台\\判断_自动保存.bak_1114_加已确认版前.json",
+    "_claude_手部诊断\\握拍调整台\\判断_自动保存.bak_用户0647_换OK起点前.json",
+    "_claude_手部诊断\\握拍调整台\\判断_自动保存.bak_确认前_0719.json",
+    "_claude_手部诊断\\握拍调整台\\判断_记录.jsonl"
+   ],
+   "judged": 0,
+   "total": 2,
+   "last": "2026-11-14 07:27:37",
+   "size": 1826373,
+   "mtime": "2026-11-21 20:15"
+  },
+  {
+   "rel": "_wb_011\\垃圾样本\\待确认14_15.html",
+   "path": "E:\\pingpong_data\\_wb_011\\垃圾样本\\待确认14_15.html",
+   "dir": "E:\\pingpong_data\\_wb_011\\垃圾样本",
+   "title": "待确认14_15",
+   "task": "011",
+   "topic": "3D 火柴人（旧）",
+   "status": "已被 038 合成页替代（留着倒回去看）",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 1322,
+   "mtime": "2026-11-02 21:08"
+  },
+  {
+   "rel": "_wb_011\\垃圾样本\\核对.html",
+   "path": "E:\\pingpong_data\\_wb_011\\垃圾样本\\核对.html",
+   "dir": "E:\\pingpong_data\\_wb_011\\垃圾样本",
+   "title": "垃圾样本核对",
+   "task": "011",
+   "topic": "3D 火柴人（旧）",
+   "status": "已被 038 合成页替代（留着倒回去看）",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 1696,
+   "mtime": "2026-11-02 08:59"
+  },
+  {
+   "rel": "_wb_011\\对照\\3D查看.html",
+   "path": "E:\\pingpong_data\\_wb_011\\对照\\3D查看.html",
+   "dir": "E:\\pingpong_data\\_wb_011\\对照",
+   "title": "3D 骨架查看",
+   "task": "011",
+   "topic": "3D 火柴人（旧）",
+   "status": "已被 038 合成页替代（留着倒回去看）",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 52262,
+   "mtime": "2026-11-03 05:56"
+  },
+  {
+   "rel": "_wb_011\\对照\\对比.html",
+   "path": "E:\\pingpong_data\\_wb_011\\对照\\对比.html",
+   "dir": "E:\\pingpong_data\\_wb_011\\对照",
+   "title": "2D vs 3D 骨架对照",
+   "task": "011",
+   "topic": "3D 火柴人（旧）",
+   "status": "已被 038 合成页替代（留着倒回去看）",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 6964,
+   "mtime": "2026-11-03 03:31"
+  },
+  {
+   "rel": "_wb_012\\3D动图.html",
+   "path": "E:\\pingpong_data\\_wb_012\\3D动图.html",
+   "dir": "E:\\pingpong_data\\_wb_012",
+   "title": "3D 动图",
+   "task": "012",
+   "topic": "3D 火柴人（旧）",
+   "status": "已被 038 合成页替代（留着倒回去看）",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 560006,
+   "mtime": "2026-11-03 05:59"
+  },
+  {
+   "rel": "_wb_018\\3D动图.html",
+   "path": "E:\\pingpong_data\\_wb_018\\3D动图.html",
+   "dir": "E:\\pingpong_data\\_wb_018",
+   "title": "3D 动图",
+   "task": "018",
+   "topic": "3D 火柴人（旧）",
+   "status": "已被 038 合成页替代（留着倒回去看）",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 561190,
+   "mtime": "2026-11-03 07:13"
+  },
+  {
+   "rel": "_wb_025\\对比.html",
+   "path": "E:\\pingpong_data\\_wb_025\\对比.html",
+   "dir": "E:\\pingpong_data\\_wb_025",
+   "title": "任务-025 骨架对比",
+   "task": "025",
+   "topic": "骨架对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp025_cmp"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_025\\判断_自动保存.json",
+    "_wb_025\\判断_记录.jsonl"
+   ],
+   "judged": 82,
+   "total": 82,
+   "last": "2026-11-06 07:06:32",
+   "size": 83110,
+   "mtime": "2026-11-09 03:12"
+  },
+  {
+   "rel": "_wb_025\\挑画面.html",
+   "path": "E:\\pingpong_data\\_wb_025\\挑画面.html",
+   "dir": "E:\\pingpong_data\\_wb_025",
+   "title": "任务-025 挑画面",
+   "task": "025",
+   "topic": "骨架对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp025_pick"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_025\\判断_自动保存.json",
+    "_wb_025\\判断_记录.jsonl"
+   ],
+   "judged": 0,
+   "total": 83,
+   "last": "",
+   "size": 29430,
+   "mtime": "2026-11-09 03:12"
+  },
+  {
+   "rel": "_wb_027\\查看页\\index.html",
+   "path": "E:\\pingpong_data\\_wb_027\\查看页\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_027\\查看页",
+   "title": "深度模型检查（本机查看）",
+   "task": "027",
+   "topic": "深度",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_027\\查看页\\判断_自动保存.json",
+    "_wb_027\\查看页\\判断_记录.jsonl"
+   ],
+   "judged": 40,
+   "total": 40,
+   "last": "2026-11-06 06:21:33",
+   "size": 52066,
+   "mtime": "2026-11-09 03:12"
+  },
+  {
+   "rel": "_wb_028\\index.html",
+   "path": "E:\\pingpong_data\\_wb_028\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_028",
+   "title": "任务-028 SAM 2 核对",
+   "task": "028",
+   "topic": "抠图",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "sam28_judge_v1"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_028\\判断_自动保存.json",
+    "_wb_028\\判断_记录.jsonl"
+   ],
+   "judged": 5,
+   "total": 5,
+   "last": "2026-11-06 06:43:30",
+   "size": 33086,
+   "mtime": "2026-11-09 03:12"
+  },
+  {
+   "rel": "_wb_028\\p1\\index.html",
+   "path": "E:\\pingpong_data\\_wb_028\\p1\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_028\\p1",
+   "title": "任务-028 SAM 2 核对",
+   "task": "028",
+   "topic": "抠图",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "sam28_judge_p1_v1"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [],
+   "judged": 0,
+   "total": 95,
+   "last": "",
+   "size": 22020,
+   "mtime": "2026-11-09 03:21"
+  },
+  {
+   "rel": "_wb_029\\核对页.html",
+   "path": "E:\\pingpong_data\\_wb_029\\核对页.html",
+   "dir": "E:\\pingpong_data\\_wb_029",
+   "title": "Sapiens 体检核对页",
+   "task": "029",
+   "topic": "人体（029）",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": true,
+   "export": true,
+   "judge_files": [],
+   "judged": 0,
+   "total": 992,
+   "last": "",
+   "size": 741695,
+   "mtime": "2026-11-09 03:12"
+  },
+  {
+   "rel": "_wb_032\\任务032-对比.html",
+   "path": "E:\\pingpong_data\\_wb_032\\任务032-对比.html",
+   "dir": "E:\\pingpong_data\\_wb_032",
+   "title": "任务-032 · 3D 人对比",
+   "task": "032",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": true,
+   "judge_files": [
+    "_wb_032\\3D判断.csv"
+   ],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 6927597,
+   "mtime": "2026-11-08 09:24"
+  },
+  {
+   "rel": "_wb_034\\待复核.html",
+   "path": "E:\\pingpong_data\\_wb_034\\待复核.html",
+   "dir": "E:\\pingpong_data\\_wb_034",
+   "title": "任务-034 待复核（71 张，盲判）",
+   "task": "034",
+   "topic": "判图（034）",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp034_review"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_034\\judge_T.csv",
+    "_wb_034\\骨架判断_合并.csv"
+   ],
+   "judged": 0,
+   "total": 71,
+   "last": "",
+   "size": 69249,
+   "mtime": "2026-11-09 03:12"
+  },
+  {
+   "rel": "_wb_034\\补判.html",
+   "path": "E:\\pingpong_data\\_wb_034\\补判.html",
+   "dir": "E:\\pingpong_data\\_wb_034",
+   "title": "任务-034 补判（25 张，盲判）",
+   "task": "034",
+   "topic": "判图（034）",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp034_calib"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_034\\judge_T.csv",
+    "_wb_034\\骨架判断_合并.csv"
+   ],
+   "judged": 0,
+   "total": 25,
+   "last": "",
+   "size": 22925,
+   "mtime": "2026-11-09 03:12"
+  },
+  {
+   "rel": "_wb_036\\核对页\\036vs千问.html",
+   "path": "E:\\pingpong_data\\_wb_036\\核对页\\036vs千问.html",
+   "dir": "E:\\pingpong_data\\_wb_036\\核对页",
+   "title": "球台四角精化 · 逐边直线拟合 + 多帧池化",
+   "task": "036",
+   "topic": "球台四角",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [
+    "_wb_036\\核对页\\判断_第二轮_自动保存.json",
+    "_wb_036\\核对页\\判断_第二轮_记录.jsonl"
+   ],
+   "judged": 12,
+   "total": null,
+   "last": "2026-11-11 08:12:50",
+   "size": 2916049,
+   "mtime": "2026-11-12 05:39"
+  },
+  {
+   "rel": "_wb_036\\核对页\\036最终标注.html",
+   "path": "E:\\pingpong_data\\_wb_036\\核对页\\036最终标注.html",
+   "dir": "E:\\pingpong_data\\_wb_036\\核对页",
+   "title": "最终球台四角标注 · 24 场",
+   "task": "036",
+   "topic": "球台四角",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [
+    "_wb_036\\核对页\\判断_第二轮_自动保存.json",
+    "_wb_036\\核对页\\判断_第二轮_记录.jsonl"
+   ],
+   "judged": 12,
+   "total": null,
+   "last": "2026-11-11 08:12:50",
+   "size": 1206869,
+   "mtime": "2026-11-13 00:50"
+  },
+  {
+   "rel": "_wb_036\\核对页\\036验收.html",
+   "path": "E:\\pingpong_data\\_wb_036\\核对页\\036验收.html",
+   "dir": "E:\\pingpong_data\\_wb_036\\核对页",
+   "title": "球台标注验收 · 多帧抽检",
+   "task": "036",
+   "topic": "球台四角",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [
+    "_wb_036\\核对页\\判断_第二轮_自动保存.json",
+    "_wb_036\\核对页\\判断_第二轮_记录.jsonl"
+   ],
+   "judged": 12,
+   "total": null,
+   "last": "2026-11-11 08:12:50",
+   "size": 5044814,
+   "mtime": "2026-11-13 00:50"
+  },
+  {
+   "rel": "_wb_036\\核对页\\index.html",
+   "path": "E:\\pingpong_data\\_wb_036\\核对页\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_036\\核对页",
+   "title": "036 球台四角提议",
+   "task": "036",
+   "topic": "球台四角",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp036_table"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_036\\核对页\\判断_第二轮_自动保存.json",
+    "_wb_036\\核对页\\判断_第二轮_记录.jsonl"
+   ],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 11278,
+   "mtime": "2026-11-09 03:12"
+  },
+  {
+   "rel": "_wb_036\\核对页\\第二轮-13点全览.html",
+   "path": "E:\\pingpong_data\\_wb_036\\核对页\\第二轮-13点全览.html",
+   "dir": "E:\\pingpong_data\\_wb_036\\核对页",
+   "title": "036 方向 · 学长 13 点模型（准的场次）",
+   "task": "036",
+   "topic": "球台四角",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [
+    "_wb_036\\核对页\\判断_第二轮_自动保存.json",
+    "_wb_036\\核对页\\判断_第二轮_记录.jsonl"
+   ],
+   "judged": 12,
+   "total": null,
+   "last": "2026-11-11 08:12:50",
+   "size": 2112374,
+   "mtime": "2026-11-11 22:21"
+  },
+  {
+   "rel": "_wb_036\\核对页\\第二轮.html",
+   "path": "E:\\pingpong_data\\_wb_036\\核对页\\第二轮.html",
+   "dir": "E:\\pingpong_data\\_wb_036\\核对页",
+   "title": "任务-036 第二轮核对：人标 vs 学长模型",
+   "task": "036",
+   "topic": "球台四角",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp036_r2"
+   ],
+   "autosave": true,
+   "export": false,
+   "judge_files": [
+    "_wb_036\\核对页\\判断_第二轮_自动保存.json",
+    "_wb_036\\核对页\\判断_第二轮_记录.jsonl"
+   ],
+   "judged": 12,
+   "total": null,
+   "last": "2026-11-11 08:12:50",
+   "size": 7415,
+   "mtime": "2026-11-11 22:45"
+  },
+  {
+   "rel": "_wb_038\\3D火柴人.html",
+   "path": "E:\\pingpong_data\\_wb_038\\3D火柴人.html",
+   "dir": "E:\\pingpong_data\\_wb_038",
+   "title": "3D 火柴人 · 合成版（任务-038）",
+   "task": "038",
+   "topic": "3D 火柴人",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp038_3d",
+    "pp038_3d_hud"
+   ],
+   "autosave": true,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": 8,
+   "last": "",
+   "size": 2097346,
+   "mtime": "2026-11-09 03:12"
+  },
+  {
+   "rel": "_wb_040\\exam\\dexycb_home.html",
+   "path": "E:\\pingpong_data\\_wb_040\\exam\\dexycb_home.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\exam",
+   "title": "DexYCB: A Benchmark for Capturing Hand Grasping of Objects",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 14026,
+   "mtime": "2026-11-11 23:12"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261110_084150.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261110_084150.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 16540594,
+   "mtime": "2026-11-10 07:31"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261110_215007.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261110_215007.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 16540594,
+   "mtime": "2026-11-10 08:42"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261110_225707.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261110_225707.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 16684142,
+   "mtime": "2026-11-10 21:50"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261110_233745.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261110_233745.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 16685886,
+   "mtime": "2026-11-10 22:57"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261110_233856.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261110_233856.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 16693989,
+   "mtime": "2026-11-10 23:37"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261111_052827.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261111_052827.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 16692408,
+   "mtime": "2026-11-10 23:39"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261111_052927.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261111_052927.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 16695378,
+   "mtime": "2026-11-11 05:28"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261111_062205.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261111_062205.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 16696230,
+   "mtime": "2026-11-11 05:29"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261111_080820.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261111_080820.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 17631657,
+   "mtime": "2026-11-11 06:22"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261111_222334.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261111_222334.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 17632292,
+   "mtime": "2026-11-11 08:08"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261112_210304.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261112_210304.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19398206,
+   "mtime": "2026-11-11 22:23"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261112_210348.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261112_210348.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19398378,
+   "mtime": "2026-11-12 21:03"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261112_211241.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261112_211241.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19398394,
+   "mtime": "2026-11-12 21:04"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_001731.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_001731.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19398802,
+   "mtime": "2026-11-12 21:12"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_001814.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_001814.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19609198,
+   "mtime": "2026-11-13 00:17"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_015148.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_015148.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19609198,
+   "mtime": "2026-11-13 00:18"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_015236.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_015236.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19609927,
+   "mtime": "2026-11-13 01:52"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_015441.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_015441.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19609927,
+   "mtime": "2026-11-13 01:52"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_015510.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_015510.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19609927,
+   "mtime": "2026-11-13 01:54"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_015532.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_015532.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19609927,
+   "mtime": "2026-11-13 01:55"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_015913.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_015913.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19610026,
+   "mtime": "2026-11-13 01:55"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_015937.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_015937.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19609927,
+   "mtime": "2026-11-13 01:59"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_020814.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_020814.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19609927,
+   "mtime": "2026-11-13 01:59"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_021255.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_021255.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19610410,
+   "mtime": "2026-11-13 02:08"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_031054.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_031054.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19611757,
+   "mtime": "2026-11-13 02:13"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_031840.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_031840.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19611737,
+   "mtime": "2026-11-13 03:11"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_032244.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_032244.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19611554,
+   "mtime": "2026-11-13 03:18"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_032359.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_032359.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19611690,
+   "mtime": "2026-11-13 03:22"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_045637.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_045637.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19612489,
+   "mtime": "2026-11-13 03:24"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_053317.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_053317.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19612735,
+   "mtime": "2026-11-13 04:57"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_053659.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_053659.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19612728,
+   "mtime": "2026-11-13 05:33"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261113_072551.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261113_072551.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19612748,
+   "mtime": "2026-11-13 05:37"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261114_045800.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261114_045800.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19613003,
+   "mtime": "2026-11-13 07:26"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261114_052818.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261114_052818.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19612958,
+   "mtime": "2026-11-14 04:58"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261114_062827.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261114_062827.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19613079,
+   "mtime": "2026-11-14 05:28"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261114_071705.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261114_071705.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19613449,
+   "mtime": "2026-11-14 06:28"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261114_102542.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261114_102542.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 19613449,
+   "mtime": "2026-11-14 07:17"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261115_224831.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261115_224831.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 22031155,
+   "mtime": "2026-11-15 22:48"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261115_230310.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261115_230310.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 31590685,
+   "mtime": "2026-11-15 22:48"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261115_231617.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261115_231617.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 25041481,
+   "mtime": "2026-11-15 23:03"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261115_235655.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261115_235655.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 27646691,
+   "mtime": "2026-11-15 23:56"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261117_231124.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261117_231124.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26483338,
+   "mtime": "2026-11-15 23:57"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261117_232216.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261117_232216.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26304757,
+   "mtime": "2026-11-17 23:11"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261117_232403.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261117_232403.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26523490,
+   "mtime": "2026-11-17 23:22"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261117_232739.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261117_232739.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26529005,
+   "mtime": "2026-11-17 23:24"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261117_232912.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261117_232912.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26529244,
+   "mtime": "2026-11-17 23:27"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261117_232940.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261117_232940.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26528488,
+   "mtime": "2026-11-17 23:29"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261118_002115.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261118_002115.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26529968,
+   "mtime": "2026-11-17 23:29"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261118_002124.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261118_002124.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26529968,
+   "mtime": "2026-11-17 23:29"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261118_002200.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261118_002200.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26530486,
+   "mtime": "2026-11-18 00:21"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261118_092020.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261118_092020.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26530124,
+   "mtime": "2026-11-18 00:22"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261118_230324.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261118_230324.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26530123,
+   "mtime": "2026-11-18 09:20"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261119_093342.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261119_093342.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26530124,
+   "mtime": "2026-11-18 23:03"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.bak_20261119_093412.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.bak_20261119_093412.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": null,
+   "last": "2026-11-13 08:15:24",
+   "size": 26530124,
+   "mtime": "2026-11-19 09:33"
+  },
+  {
+   "rel": "_wb_040\\对比页\\compare.html",
+   "path": "E:\\pingpong_data\\_wb_040\\对比页\\compare.html",
+   "dir": "E:\\pingpong_data\\_wb_040\\对比页",
+   "title": "任务-040 · 3D 人对比（批注存本机）",
+   "task": "040（3D 人对比）",
+   "topic": "3D 人对比",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp040_notes"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [
+    "_wb_040\\对比页\\判断_自动保存.json",
+    "_wb_040\\对比页\\判断_记录.jsonl"
+   ],
+   "judged": 13,
+   "total": 17,
+   "last": "2026-11-13 08:15:24",
+   "size": 26530157,
+   "mtime": "2026-11-21 20:15"
+  },
+  {
+   "rel": "_wb_044\\036方向\\index.html",
+   "path": "E:\\pingpong_data\\_wb_044\\036方向\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_044\\036方向",
+   "title": "036 方向 · 学长 13 点模型（准的场次）",
+   "task": "_wb_044",
+   "topic": "_wb_044",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": 27,
+   "last": "",
+   "size": 2112374,
+   "mtime": "2026-11-11 22:21"
+  },
+  {
+   "rel": "_wb_044\\千问核对台\\index.html",
+   "path": "E:\\pingpong_data\\_wb_044\\千问核对台\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_044\\千问核对台",
+   "title": "Qwen3-VL 球台定位核对台",
+   "task": "_wb_044",
+   "topic": "_wb_044",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": 20,
+   "last": "",
+   "size": 1605258,
+   "mtime": "2026-11-11 09:13"
+  },
+  {
+   "rel": "_wb_044\\对比台\\index.html",
+   "path": "E:\\pingpong_data\\_wb_044\\对比台\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_044\\对比台",
+   "title": "球台四角精化 · 逐边直线拟合 + 多帧池化",
+   "task": "_wb_044",
+   "topic": "_wb_044",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": 20,
+   "last": "",
+   "size": 2414783,
+   "mtime": "2026-11-13 00:47"
+  },
+  {
+   "rel": "_wb_044\\最终标注\\index.html",
+   "path": "E:\\pingpong_data\\_wb_044\\最终标注\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_044\\最终标注",
+   "title": "最终球台四角标注 · 24 场",
+   "task": "_wb_044",
+   "topic": "_wb_044",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": 27,
+   "last": "",
+   "size": 1206869,
+   "mtime": "2026-11-13 00:47"
+  },
+  {
+   "rel": "_wb_044\\核对台\\index.html",
+   "path": "E:\\pingpong_data\\_wb_044\\核对台\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_044\\核对台",
+   "title": "球台识别核对台",
+   "task": "_wb_044",
+   "topic": "_wb_044",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp044_judge"
+   ],
+   "autosave": true,
+   "export": false,
+   "judge_files": [
+    "_wb_044\\核对台\\判断_自动保存.json",
+    "_wb_044\\核对台\\判断_记录.jsonl"
+   ],
+   "judged": 20,
+   "total": 20,
+   "last": "2026-11-11 08:31:39",
+   "size": 1617453,
+   "mtime": "2026-11-11 08:26"
+  },
+  {
+   "rel": "_wb_044\\点角页\\index.html",
+   "path": "E:\\pingpong_data\\_wb_044\\点角页\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_044\\点角页",
+   "title": "球台标定 · 拖边连线（v3）",
+   "task": "_wb_044",
+   "topic": "_wb_044",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": 3,
+   "last": "",
+   "size": 8055,
+   "mtime": "2026-11-13 00:00"
+  },
+  {
+   "rel": "_wb_044\\球台结果\\index.html",
+   "path": "E:\\pingpong_data\\_wb_044\\球台结果\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_044\\球台结果",
+   "title": "球台识别与 3D 还原（任务-044）",
+   "task": "_wb_044",
+   "topic": "_wb_044",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 2167945,
+   "mtime": "2026-11-11 06:46"
+  },
+  {
+   "rel": "_wb_044\\验收页\\index.html",
+   "path": "E:\\pingpong_data\\_wb_044\\验收页\\index.html",
+   "dir": "E:\\pingpong_data\\_wb_044\\验收页",
+   "title": "球台标注验收 · 多帧抽检",
+   "task": "_wb_044",
+   "topic": "_wb_044",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": 26,
+   "last": "",
+   "size": 5044814,
+   "mtime": "2026-11-13 00:50"
+  },
+  {
+   "rel": "_wb_050\\video核对页\\任务-050-主台视频核对页.html",
+   "path": "E:\\pingpong_data\\_wb_050\\video核对页\\任务-050-主台视频核对页.html",
+   "dir": "E:\\pingpong_data\\_wb_050\\video核对页",
+   "title": "任务-050 主台视频核对",
+   "task": "_wb_050",
+   "topic": "_wb_050",
+   "status": "还在用 / 待确认",
+   "ls_keys": [
+    "pp050v_judge"
+   ],
+   "autosave": true,
+   "export": true,
+   "judge_files": [],
+   "judged": 0,
+   "total": 58,
+   "last": "",
+   "size": 29343,
+   "mtime": "2026-11-21 20:15"
+  },
+  {
+   "rel": "_wb_050\\交付\\球台识别-结果.html",
+   "path": "E:\\pingpong_data\\_wb_050\\交付\\球台识别-结果.html",
+   "dir": "E:\\pingpong_data\\_wb_050\\交付",
+   "title": "任务-050 球台识别 · 结果",
+   "task": "_wb_050",
+   "topic": "_wb_050",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 676373,
+   "mtime": "2026-11-18 09:56"
+  },
+  {
+   "rel": "_wb_050\\核对页\\任务-050-主台核对页.html",
+   "path": "E:\\pingpong_data\\_wb_050\\核对页\\任务-050-主台核对页.html",
+   "dir": "E:\\pingpong_data\\_wb_050\\核对页",
+   "title": "任务-050 主台核对页",
+   "task": "_wb_050",
+   "topic": "_wb_050",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": 167,
+   "last": "",
+   "size": 17315531,
+   "mtime": "2026-11-21 09:42"
+  },
+  {
+   "rel": "_wb_056\\核对页\\任务-056-相机标定核对页.html",
+   "path": "E:\\pingpong_data\\_wb_056\\核对页\\任务-056-相机标定核对页.html",
+   "dir": "E:\\pingpong_data\\_wb_056\\核对页",
+   "title": "任务-056 组员球台线相机标定 · 核对页",
+   "task": "_wb_056",
+   "topic": "_wb_056",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": 72,
+   "last": "",
+   "size": 12444332,
+   "mtime": "2026-11-19 07:07"
+  },
+  {
+   "rel": "_wb_056\\核对页_v2\\任务-056-相机标定核对页-v2.html",
+   "path": "E:\\pingpong_data\\_wb_056\\核对页_v2\\任务-056-相机标定核对页-v2.html",
+   "dir": "E:\\pingpong_data\\_wb_056\\核对页_v2",
+   "title": "任务-056 第二步 · 相机标定 v2 核对页",
+   "task": "_wb_056",
+   "topic": "_wb_056",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 17338003,
+   "mtime": "2026-11-19 09:54"
+  },
+  {
+   "rel": "_堵塞点图集\\index.html",
+   "path": "E:\\pingpong_data\\_堵塞点图集\\index.html",
+   "dir": "E:\\pingpong_data\\_堵塞点图集",
+   "title": "堵塞点图集",
+   "task": "堵塞点图集（第一轮）",
+   "topic": "堵塞点图集",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": true,
+   "export": true,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 233473,
+   "mtime": "2026-11-09 03:12"
+  },
+  {
+   "rel": "_堵塞点图集_第二轮\\index.html",
+   "path": "E:\\pingpong_data\\_堵塞点图集_第二轮\\index.html",
+   "dir": "E:\\pingpong_data\\_堵塞点图集_第二轮",
+   "title": "堵塞点第二轮",
+   "task": "堵塞点图集（第二轮）",
+   "topic": "堵塞点图集",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": true,
+   "export": true,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 177940,
+   "mtime": "2026-11-09 03:12"
+  },
+  {
+   "rel": "参考论文\\横板直板正手反手运动学对比_2020_网页全文.html",
+   "path": "E:\\pingpong_data\\参考论文\\横板直板正手反手运动学对比_2020_网页全文.html",
+   "dir": "E:\\pingpong_data\\参考论文",
+   "title": "Kinematic Comparisons of the Shakehand and Penhold Grips in ",
+   "task": "参考论文",
+   "topic": "参考论文",
+   "status": "还在用 / 待确认",
+   "ls_keys": [],
+   "autosave": false,
+   "export": false,
+   "judge_files": [],
+   "judged": 0,
+   "total": null,
+   "last": "",
+   "size": 179077,
+   "mtime": "2026-11-19 00:30"
+  }
+ ]
+}

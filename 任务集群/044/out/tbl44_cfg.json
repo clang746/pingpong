@@ -1,0 +1,52 @@
+{
+ "rules": {
+  "version": "tbl44-accept-1",
+  "note": "开工前写死。误差一律同时报 px@原生分辨率 与 相对台长百分比（= px / 台面最长边 px）。",
+  "corner_p95_px1920": 6.0,
+  "corner_max_px1920": 12.0,
+  "frac_len_p95": 0.006,
+  "corner_3d_cm_p95": 2.5,
+  "normal_deg_p95": 1.0,
+  "reproj_rms_px": 3.0,
+  "pass_min_sessions_fixed": 10,
+  "severe_px1920": 30.0
+ },
+ "test": [
+  "ball_trajectory__front_side",
+  "matches__001_e6d12a",
+  "matches__006_944c3d",
+  "matches__007_c93429",
+  "matches__004_17961f",
+  "school_team__closeup"
+ ],
+ "val": [
+  "matches__009_8dc3d0",
+  "students__011_d51e49",
+  "students__013_318c14"
+ ],
+ "fixed12": [
+  "ball_trajectory__side",
+  "联调测试",
+  "ball_trajectory__back",
+  "ball_trajectory__front_side",
+  "matches__009_8dc3d0",
+  "matches__010_d3938c",
+  "matches__007_c93429",
+  "matches__006_944c3d",
+  "matches__002_7fa8c6",
+  "matches__008_6f0887",
+  "matches__001_e6d12a",
+  "lessons__023_35fdd2"
+ ],
+ "moving8": [
+  "school_team__closeup",
+  "students__001_d2287b",
+  "students__005_c18390",
+  "students__009_aa5f3f",
+  "students__010_95227e",
+  "students__011_d51e49",
+  "students__013_318c14",
+  "matches__004_17961f"
+ ],
+ "frozen_at": "2026-11-10 23:40"
+}

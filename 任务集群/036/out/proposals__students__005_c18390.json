@@ -1,0 +1,23 @@
+{
+ "session_key": "students__005_c18390",
+ "video_id": 84,
+ "W": 1280,
+ "H": 720,
+ "image": "背景",
+ "ref_t": null,
+ "mode": "auto",
+ "cfg_version": "tbl36-cfg-5",
+ "code_commit": null,
+ "status": "标不了",
+ "unusable_reason": "6 张图角点分散 821 px@1920，且没有 ≥3 张互相咬合",
+ "corners": null,
+ "confidence": "标不了",
+ "reasons": [
+  "深度说的近边和相机几何说的不一致"
+ ],
+ "checks": {
+  "6帧分散px1920": 820.5,
+  "候选数": 162
+ },
+ "bg_source": "本机原图"
+}

@@ -1,0 +1,23 @@
+{
+ "session_key": "matches__001_e6d12a",
+ "video_id": 65,
+ "W": 1920,
+ "H": 1080,
+ "image": "背景",
+ "ref_t": null,
+ "mode": "auto",
+ "cfg_version": "tbl36-cfg-5",
+ "code_commit": null,
+ "status": "标不了",
+ "unusable_reason": "6 张图角点分散 873 px@1920，且没有 ≥3 张互相咬合",
+ "corners": null,
+ "confidence": "标不了",
+ "reasons": [
+  "几何检查通过但有一项不够硬"
+ ],
+ "checks": {
+  "6帧分散px1920": 872.8,
+  "候选数": 222
+ },
+ "bg_source": "本机原图"
+}

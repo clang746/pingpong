@@ -1,0 +1,22 @@
+{
+ "session_key": "students__010_95227e",
+ "video_id": 89,
+ "W": 1280,
+ "H": 720,
+ "image": "背景",
+ "ref_t": null,
+ "mode": "auto",
+ "cfg_version": "tbl36-cfg-5",
+ "code_commit": null,
+ "status": "标不了",
+ "unusable_reason": "没有球台",
+ "corners": null,
+ "confidence": "标不了",
+ "reasons": [
+  "6 张图都没有过得了几何检查的台面候选；主要落选原因：有边拟合不出直线（掩膜碎/被挡太多）×54；62% 的边贴着画面边缘（多半是墙/地板）×46；四边形面积和台面区域差 29%×22"
+ ],
+ "checks": {
+  "candidates": 135
+ },
+ "bg_source": "本机原图"
+}

@@ -1,0 +1,22 @@
+{
+ "session_key": "matches__002_7fa8c6",
+ "video_id": 66,
+ "W": 1920,
+ "H": 1080,
+ "image": "背景",
+ "ref_t": null,
+ "mode": "auto",
+ "cfg_version": "tbl36-cfg-5",
+ "code_commit": null,
+ "status": "标不了",
+ "unusable_reason": "没拍全",
+ "corners": null,
+ "confidence": "标不了",
+ "reasons": [
+  "6 张图都没有过得了几何检查的台面候选；主要落选原因：有边拟合不出直线（掩膜碎/被挡太多）×75；面积太小×41；四边形面积和台面区域差 43%×16"
+ ],
+ "checks": {
+  "candidates": 201
+ },
+ "bg_source": "本机原图"
+}

@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="paper">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>账号 · 乒乓动作分析平台</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/tokens.css">
+<style>
+ body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
+      background:var(--bg, #f2ead6);color:var(--text, #2a2419)}
+ .wrap{max-width:560px;margin:0 auto;padding:34px 20px 60px}
+ /* 标题照样稿：600、行高 1.5、字距 .01em（首页、上传页同一个样子） */
+ h1{font-size:22px;margin:0 0 20px;font-weight:600;line-height:1.5;letter-spacing:.01em}
+ /* 纸张皮：卡片靠 1px 线和底色分层（页面底 < 卡片 < 控件），不用浮起来的阴影（同 .pp-card）。
+    内边距从 20px 减成 19px 抵掉这 1px 边，卡片里每个控件的位置和宽度和原版一样 */
+ .card{background:var(--surface, #f9f4e7);border:1px solid var(--border, #e0d5bb);border-radius:var(--radius-l, 6px);padding:19px;margin-bottom:16px}
+ .card h2{font-size:var(--fs-l, 15px);margin:0 0 12px;color:var(--accent-text-2, #244d88);font-weight:600}
+ label{display:block;color:var(--muted-3, #574b3a);font-size:var(--fs-s, 13px);margin:10px 0 4px}
+ input,textarea,button{font:inherit;background:var(--surface-2, #fffcf3);color:var(--text, #2a2419);
+      border:1px solid var(--border-strong, #c8b994);border-radius:var(--radius-s, 4px);padding:9px 11px;
+      width:100%;box-sizing:border-box}
+ /* 输入框聚焦：边框换蓝、外加 1px 蓝圈（同 .pp-input:focus）。尺寸不变。
+    焦点框写透明而不是 none：平时看不见，Windows 高对比度模式会去掉阴影、把框线换成系统色，
+    写 none 的话那时聚焦的输入框就一点标记都没有了（原版靠浏览器默认焦点框，那种模式下看得见） */
+ input:focus,textarea:focus{outline:2px solid transparent;border-color:var(--accent, #2b5797);box-shadow:0 0 0 1px var(--accent, #2b5797)}
+ textarea{min-height:70px;resize:vertical}
+ /* 占位字（申请说明的「例如：……」）：最弱的小字色，控件底上 5.8:1。tokens.css 里也有这条，这里写一遍是为了样式表没加载上时不落回浏览器默认灰 */
+ input::placeholder,textarea::placeholder{color:var(--muted-5, #6f624e)}
+ /* 主按钮蓝底白字。原来字色继承 --text，纸上 --text 是深墨，压在蓝底上看不清，所以改用 --on-accent */
+ button{cursor:pointer;background:var(--accent, #2b5797);border-color:var(--accent, #2b5797);color:var(--on-accent, #ffffff);
+      padding:12px;margin-top:14px;font-size:var(--fs-l, 15px);font-weight:500;
+      transition:background-color .16s,border-color .16s}
+ /* 次要按钮（退出登录）：控件底 + 控件边框 + 墨色字（同 .pp-btn-secondary） */
+ button.ghost{background:var(--surface-2, #fffcf3);border-color:var(--border-strong, #c8b994);color:var(--text, #2a2419)}
+ .tab{display:flex;gap:8px;margin-bottom:14px}
+ /* 页签：没选中的是页签底 + 一圈细线（inset 阴影画，不占尺寸）；选中的蓝底白字，
+    原来用 --text-strong（深色皮里是最亮的白），纸上它是最深的墨，压在蓝底上看不清，改用 --on-accent */
+ .tab span{flex:1;text-align:center;padding:9px;border-radius:var(--radius-s, 4px);
+      background:var(--surface-3, #eeebe2);cursor:pointer;color:var(--muted-2, #5f5341);font-size:var(--fs-m, 14px);
+      box-shadow:inset 0 0 0 1px var(--border-3, #d4c7a7)}
+ .tab span.on{background:var(--accent, #2b5797);color:var(--on-accent, #ffffff);box-shadow:none;font-weight:500}
+ /* 消息（同 .pp-note）：字一律墨色，颜色只放在底和边上；失败用粗红边，比成功更醒目。
+    粗边写 2px，不写 1.5px：Edge/Chrome 把边框宽度向下取整到整像素（实测 1x、2x、3x 屏都是），
+    1.5px 画出来就是 1px，和成功框一样细。内边距 12→11px 抵掉多出的 1px，框的大小、字的位置和原版一样 */
+ .msg{padding:12px;border-radius:var(--radius-s, 4px);margin-top:12px;font-size:var(--fs-m, 14px)}
+ .msg.ok{background:var(--ok-bg-2, #ebeee1);border:1px solid var(--ok-border, #93af91);color:var(--text, #2a2419)}
+ .msg.bad{background:var(--danger-bg, #f7e3d8);border:2px solid var(--danger-3, #a5221c);padding:11px;color:var(--text, #2a2419)}
+ /* 身份胶囊：普通用户灰、工作人员绿、管理员金，和顶栏纸张分支同一套颜色；描边用 inset 阴影，不占尺寸 */
+ .role{display:inline-block;padding:3px 10px;border-radius:var(--radius-pill, 20px);font-size:var(--fs-s, 13px)}
+ .r-uploader{background:var(--hover, #eeebe2);color:var(--text-3, #4f4535);box-shadow:inset 0 0 0 1px var(--border-strong, #c8b994)}
+ .r-annotator{background:var(--ok-bg, #e2e8d9);color:var(--ok, #2a6637);box-shadow:inset 0 0 0 1px var(--ok-border, #93af91)}
+ .r-admin{background:var(--warn-bg-3, #e7e1d0);color:var(--warn, #6b5300);box-shadow:inset 0 0 0 1px var(--warn-border, #ab9c75)}
+ a{color:var(--accent-text-3, #244d88);text-underline-offset:3px}
+ .nav{margin-bottom:18px;font-size:var(--fs-m, 14px)}
+ .hint{color:var(--muted, #675a46);font-size:var(--fs-s, 13px);margin-top:8px}
+ .hint b{color:var(--text, #2a2419)}
+ /* 读取中：黑胶皮那一面的拍子来回挥（.pp-swing，减少动态效果时停住）。颜色用类给，SVG 属性里的 var() 不可靠 */
+ .load{display:inline-flex;align-items:center;gap:8px;color:var(--text-3, #4f4535)}
+ .load .rk-wood{fill:var(--racket-wood, #c99a62)}
+ .load .rk-black{fill:var(--racket-black, #1c1c1e)}
+ .load .rk-ply{fill:none;stroke:var(--racket-wood-2, #8c5f33)}
+ /* 悬停只给有鼠标的设备：手机上点过之后 :hover 会一直粘着，看着像按钮卡在按下状态 */
+ @media (hover:hover){
+  button:hover{background:var(--accent-hover, #21467b);border-color:var(--accent-hover, #21467b)}
+  button.ghost:hover{background:var(--hover, #eeebe2);border-color:var(--border-strong, #c8b994)}
+  .tab span:hover{color:var(--text, #2a2419);box-shadow:inset 0 0 0 1px var(--border-strong, #c8b994)}
+  .tab span.on:hover{color:var(--on-accent, #ffffff);box-shadow:none}
+  a:hover{color:var(--accent-hover, #21467b)}
+ }
+ @media (prefers-reduced-motion:reduce){button{transition:none}}
+ /* 手机（媒体查询放在样式表最后，同优先级后写的赢） */
+ @media (max-width:560px){
+  /* 页边距三页统一：左右 16px，上 24px —— 在首页、上传、账号之间切换，标题和内容的左边缘不跳 */
+  .wrap{padding:24px 16px 48px}
+  /* 卡片左右内边距三页统一 15px（加 1px 边 = 16px，和页边距一样）：卡片里的字在三页都离屏幕边 32px */
+  .card{padding:19px 15px}
+  /* 提示里的文字链接（上传视频、进标注台打分……）：13px 小字本身只有 16px 高，上下各加 12px 内边距凑够 40px。
+     行内元素的上下内边距不占版面，只扩点击区（同首页、上传页） */
+  .hint a{padding:12px 0}
+ }
+</style>
+<script src="/topbar.js"></script>
+<div class="wrap">
+  <h1>账号</h1>
+  <div id="body"><span class="load"><svg class="pp-swing" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g><g transform="rotate(45 12 12)"><ellipse class="rk-wood" cx="12" cy="8.6" rx="6.9" ry="7.4"/><ellipse class="rk-black" cx="12" cy="8.6" rx="6.1" ry="6.6"/><path class="rk-wood" d="M10.3 14.4h3.4l-.5 1.8h-2.4z"/><path class="rk-wood" d="M10.8 15.9h2.4l.6 6.7q-1.8 .9-3.6 0z"/><path class="rk-ply" d="M11.6 16.4v6.3M12.4 16.4v6.3" stroke-width=".5"/></g></g></svg>读取中…</span></div>
+</div>
+<script>
+function q(s){ return document.getElementById(s); }
+function esc(s){ return String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function tok(){ try { return localStorage.getItem('pp_token') || ''; } catch(e){ return ''; } }
+function setTok(t){ try { localStorage.setItem('pp_token', t); } catch(e){} }
+
+async function api(path, body){
+  var opt = {headers: {'X-Token': tok()}};
+  if (body){ opt.method='POST'; opt.headers['Content-Type']='application/json';
+             opt.body = JSON.stringify(body); }
+  var r = await fetch(path, opt);
+  return {status: r.status, data: await r.json().catch(function(){ return {}; })};
+}
+
+var ROLE_CN = {uploader:'普通用户', annotator:'工作人员', admin:'管理员'};
+
+async function refresh(){
+  var r = await api('/api/me');
+  if (!r.data.logged_in){ showAuth(); return; }
+  showMe(r.data);
+}
+
+// 登录/注册成功之后。用户 2026-10-21 定:登录后直接进标注台。
+// 只对进得去标注台的身份跳(工作人员、管理员):普通用户打开 /label 只会看到
+// "需要工作人员权限",所以照旧原地刷新成"当前身份"那几张卡。
+// 新注册的账号默认是普通用户,也就不跳。身份以 /api/me 为准,不信登录接口的返回。
+async function afterLogin(){
+  var r = await api('/api/me');
+  if (!r.data.logged_in){ showAuth(); return; }
+  if (r.data.role === 'annotator' || r.data.role === 'admin'){ location.href = '/label'; return; }
+  showMe(r.data);
+}
+
+function showAuth(mode){
+  // 从别处点"注册"过来时直接停在注册页签,别让人再点一次
+  if (!mode) mode = /[?&]reg=1/.test(location.search) ? 'reg' : 'login';
+  q('body').innerHTML =
+   '<div class="card">' +
+   '<div class="tab"><span id="tl" class="' + (mode==='login'?'on':'') + '">登录</span>' +
+   '<span id="tr" class="' + (mode==='reg'?'on':'') + '">注册新账号</span></div>' +
+   // **手机键盘默认把首字母大写**,用户名 abc 会被输成 Abc,登录失败还看不出
+   // 原因。autocapitalize/autocorrect/spellcheck 三个都要关。
+   '<label>用户名</label><input id="u" autocomplete="username" ' +
+   'autocapitalize="none" autocorrect="off" spellcheck="false" ' +
+   // 用户名框回车是**跳到下一个框**,所以两种模式都用 next,不能写 go ——
+   // 键盘上写着"前往"却只是换个框,是骗人。
+   'enterkeyhint="next">' +
+   '<label>密码' + (mode==='reg' ? '（至少 6 位）' : '') + '</label>' +
+   '<input id="p" type="password" enterkeyhint="' +
+   (mode==='login'?'go':'done') + '" autocomplete="' +
+   (mode==='reg' ? 'new-password' : 'current-password') + '">' +
+   '<button id="go">' + (mode==='login'?'登录':'注册') + '</button>' +
+   '<div class="hint">注册后默认是<b>普通用户</b>，可以上传视频。' +
+   '想参与标注打分，登录后在本页申请成为工作人员，提交后自动通过。</div>' +
+   '<div id="m"></div></div>';
+  q('tl').onclick = function(){ showAuth('login'); };
+  q('tr').onclick = function(){ showAuth('reg'); };
+  q('go').onclick = async function(){
+    var body = {username: q('u').value.trim(), password: q('p').value};
+    if (!body.username || !body.password){ msg('m', false, '用户名和密码都要填'); return; }
+    var r = await api(mode==='login' ? '/api/login' : '/api/register', body);
+    if (r.data.token){ setTok(r.data.token); afterLogin(); }
+    else msg('m', false, r.data.error || '出错了');
+  };
+  // **两个框都要绑**:原来只绑了密码框,在用户名框按手机键盘的"前往"没反应。
+  // 用户名框按回车先跳到密码框(符合预期),密码框按回车才提交。
+  q('u').onkeydown = function(e){ if (e.key==='Enter'){ e.preventDefault(); q('p').focus(); } };
+  q('p').onkeydown = function(e){ if (e.key==='Enter'){ e.preventDefault(); q('go').click(); } };
+}
+
+function showMe(d){
+  var req = d.request;
+  var h = '<div class="card"><h2>当前身份</h2>' +
+    '<div style="font-size:17px;margin-bottom:8px">' + esc(d.username) + ' &nbsp;' +
+    '<span class="role r-' + d.role + '">' + (ROLE_CN[d.role]||d.role) + '</span></div>';
+  if (d.role === 'uploader')
+    h += '<div class="hint">你可以<a href="/upload">上传视频</a>。标注打分需要工作人员权限。</div>';
+  if (d.role === 'annotator')
+    h += '<div class="hint">你可以<a href="/label">进标注台打分</a>，也可以上传视频。</div>';
+  if (d.role === 'admin')
+    h += '<div class="hint">你是管理员：<a href="/admin">去变更他人身份、看团队进展</a>。</div>';
+  h += '<button class="ghost" id="out">退出登录</button></div>' +
+    '<div class="card"><h2>修改密码</h2>' +
+    '<label>原密码</label><input id="op" type="password">' +
+    '<label>新密码（至少 6 位）</label><input id="np" type="password">' +
+    '<button id="cp">修改密码</button><div id="m3"></div></div>';
+
+  if (d.role === 'uploader'){
+    // 申请一律自动通过(用户 2026-11-01 定),不再有"等审批"的卡;
+    // 老版本留下的 pending 也走这里,点一次提交就会放行。
+    h += '<div class="card"><h2>申请成为工作人员</h2>' +
+      (req && req.status === 'rejected'
+        ? '<div class="msg bad">上次申请未通过' +
+          (req.note ? '：' + esc(req.note) : '') + '。可以补充说明后再申请。</div>' : '') +
+      '<label>说明一下你的情况（会留作记录）</label>' +
+      '<textarea id="why" placeholder="例如：我是校队队员/教练，熟悉乒乓球技术动作，想帮忙标注"></textarea>' +
+      '<button id="req">提交申请</button><div id="m2"></div>' +
+      '<div class="hint">工作人员可以进标注台，给每一拍打分。' +
+      '提交后自动通过，不需要等审批。</div></div>';
+  }
+  q('body').innerHTML = h;
+  q('out').onclick = async function(){ await api('/api/logout', {}); setTok(''); refresh(); };
+  q('cp').onclick = async function(){
+    var r = await api('/api/change_password',
+                      {old: q('op').value, new: q('np').value});
+    if (r.data.ok){ msg('m3', true, r.data.message); q('op').value=''; q('np').value=''; }
+    else msg('m3', false, r.data.error || '出错了');
+  };
+  if (q('req')) q('req').onclick = async function(){
+    var r = await api('/api/request_role', {reason: q('why').value.trim()});
+    if (r.data.ok) refresh(); else msg('m2', false, r.data.error || '出错了');
+  };
+}
+
+function msg(id, ok, text){
+  var e = q(id); if (e) e.innerHTML = '<div class="msg ' + (ok?'ok':'bad') + '">' + text + '</div>';
+}
+refresh();
+</script>

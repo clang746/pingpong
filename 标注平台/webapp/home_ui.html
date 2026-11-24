@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="paper">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>乒乓动作分析平台</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/tokens.css">
+<style>
+ body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
+      background:var(--bg, #f2ead6);color:var(--text, #2a2419)}
+ /* 内容宽 820→900px：首页、上传、我的记录、我的视频、管理台统一成 900px + 左右 20px、上 34px，
+    在这几页之间切换，标题和左边缘不跳（账号页是窄表单、球台和标注台是宽工作台，各自保留） */
+ .wrap{max-width:900px;margin:0 auto;padding:34px 20px 60px}
+ /* 链接：原来本页没写链接颜色，深底上是浏览器默认蓝；纸上显式用纸上的蓝字 */
+ .wrap a{color:var(--accent-text-3, #244d88);text-underline-offset:3px}
+ /* 悬停只给有鼠标的设备（三页同一写法）：触屏点过之后 :hover 会一直粘着 */
+ @media (hover:hover){ .wrap a:hover{color:var(--accent-hover, #21467b)} }
+ h1{font-size:22px;font-weight:600;line-height:1.5;letter-spacing:.01em;margin:0 0 4px}
+ .sub{color:var(--text-3, #4f4535);margin-bottom:22px}
+ .quiet{color:var(--muted, #675a46)}
+ /* 未登录那行是给新人的注册引导，不是附注：照样稿用次一级正文色（7.8:1），不用弱化色 */
+ #whoami .quiet{color:var(--text-3, #4f4535)}
+ .row{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+ /* 入口卡：整块可点。可点的东西用控件边框（比面板分隔线重一档）；悬停换成蓝色块底 + 蓝边，照旧上浮 2px */
+ a.card{flex:1 1 240px;text-decoration:none;background:var(--surface, #f9f4e7);border:1px solid var(--border-strong, #c8b994);
+      border-radius:var(--radius-l, 6px);padding:16px 18px;color:var(--text, #2a2419);
+      transition:background-color .16s,border-color .16s,transform .16s;display:block}
+ /* 悬停只给有鼠标的设备（和上传页、账号页一样）：触屏点一下再返回，卡片会一直停在悬停的蓝底上 */
+ @media (hover:hover){
+  a.card:hover{background:var(--accent-bg, #e4e8e9);border-color:var(--accent, #2b5797);color:var(--text, #2a2419);transform:translateY(-2px)}
+ }
+ a.card b{display:block;font-size:17px;font-weight:600;margin-bottom:4px;color:var(--accent-text-2, #244d88)}
+ a.card span{color:var(--text-3, #4f4535);font-size:var(--fs-s, 13px);line-height:1.65}
+ /* 面板：比页面底亮一层，靠 1px 线分层，不用浮起来的阴影。
+    小标题照原版用蓝字（tokens.css 里 --accent-text-2 就是「纸上的蓝字」），和上传页、账号页的 .card h2 同一个样子。
+    原版没有边框；内边距从 18/20 各减 1px 抵掉这 1px 边，面板里的字和表格位置和原版一样（三页同一做法） */
+ .stat{background:var(--surface, #f9f4e7);border:1px solid var(--border, #e0d5bb);border-radius:var(--radius-l, 6px);
+      padding:17px 19px;margin-bottom:22px}
+ .stat h2{font-size:var(--fs-l, 15px);font-weight:600;margin:0 0 12px;color:var(--accent-text-2, #244d88)}
+ .nums{display:flex;gap:14px 26px;flex-wrap:wrap}
+ .nums div{min-width:88px}
+ /* 大数字：原来是亮黄 + monospace（中文 Windows 上会变成带衬线的字）。纸上亮黄看不见，改用最深的墨 + 数字字体 */
+ .nums b{display:block;font:600 26px/1.45 var(--font-num, "Segoe UI Variable Text","Segoe UI","SF Pro Text",Roboto,"Microsoft YaHei UI",sans-serif);
+      font-variant-numeric:tabular-nums;color:var(--text-strong, #17120b)}
+ .nums span{color:var(--muted, #675a46);font-size:var(--fs-xs, 12px)}
+ /* 读取中：黑胶皮那一面的拍子来回挥（.pp-swing，减少动态效果时停住）。颜色用类给，SVG 属性里的 var() 不可靠 */
+ .nums .load{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-m, 14px);color:var(--muted, #675a46)}
+ .load .rk-wood{fill:var(--racket-wood, #c99a62)}
+ .load .rk-black{fill:var(--racket-black, #1c1c1e)}
+ .load .rk-ply{fill:none;stroke:var(--racket-wood-2, #8c5f33)}
+ table{width:100%;border-collapse:collapse;font-size:var(--fs-s, 13px);margin-top:14px}
+ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--border-2, #eae1cc);vertical-align:baseline}
+ th{color:var(--muted, #675a46);font-weight:500;white-space:nowrap;border-bottom-color:var(--border, #e0d5bb)}
+ tr:last-child td{border-bottom:0}
+ /* 条数、累计分钟两列用数字字体，数位对齐 */
+ #cov td:nth-child(2),#cov td:nth-child(3){font-family:var(--font-num, "Segoe UI Variable Text","Segoe UI","SF Pro Text",Roboto,"Microsoft YaHei UI",sans-serif);
+      font-variant-numeric:tabular-nums}
+ /* 提醒（还差 N 分钟、一条都没有）：原来是橙字，纸上橙色发虚。改用橄榄金（和「不确定」同色）+ 加粗，仍是表里最显眼的字 */
+ .warn{color:var(--warn, #6b5300);font-weight:600}
+ .note{color:var(--muted-4, #6b5e4a);font-size:var(--fs-xs, 12px);line-height:1.5;font-weight:400;display:block;margin-top:2px}
+ /* 表下脚注是实测口径（55.7 分钟召回 97%……），12px 小字再用弱化色就太淡；照样稿用次一级正文色 */
+ .fnote{color:var(--text-3, #4f4535);font-size:var(--fs-xs, 12px);line-height:1.75;margin-top:10px}
+ .fnote b{color:var(--text, #2a2419)}
+ .lead{color:var(--text-3, #4f4535);font-size:var(--fs-s, 13px);margin-bottom:10px}
+ .lead b{color:var(--text, #2a2419)}
+ td.g{color:var(--muted, #675a46);white-space:nowrap}
+ /* 下一步提示：原来是深色块 + 左侧蓝竖条；纸上改成蓝色块底 + 整框细蓝边（样稿的提示条），字是墨色。没内容时不占位 */
+ .tip{background:var(--accent-bg, #e4e8e9);border:1px solid var(--accent-line, #87a0c2);border-radius:var(--radius-s, 4px);
+      padding:12px 16px;color:var(--text, #2a2419);font-size:var(--fs-m, 14px);line-height:1.75;margin-bottom:22px}
+ .tip:empty{display:none}
+ .howto{color:var(--text-3, #4f4535);font-size:var(--fs-m, 14px)}
+ .howto b{color:var(--text, #2a2419)}
+ code{background:var(--surface-2, #fffcf3);padding:1px 6px;border-radius:3px}
+ /* 手机（媒体查询必须放在样式表最后，同优先级后写的赢） */
+ @media (max-width:560px){
+  /* 手机页边距三页统一：左右 16px，上 24px —— 在首页、上传、账号之间切换，标题和内容的左边缘不跳 */
+  .wrap{padding:24px 16px 48px}
+  /* 卡片左右内边距三页统一 15px（加 1px 边 = 16px，和页边距一样）：卡片里的字在三页都离屏幕边 32px */
+  .stat{padding:16px 15px}
+  a.card{padding:16px 15px}
+  /* 文字链接的点击区：上下各加 11px 内边距，凑够 40px 高。行内元素的上下内边距不占版面，只扩点击区 */
+  #whoami a,.howto a{padding:11px 0}
+  /* 技术覆盖表：手机上第 4 列的提醒会挤成两三行的窄条。改成每行两层（照样稿）：
+     技术 / 条数 / 累计分钟一层，提醒另起一层。列宽写死，上下行才对得齐 */
+  #cov tr{display:grid;grid-template-columns:minmax(0,1fr) 60px 92px;column-gap:8px;align-items:baseline;
+      border-bottom:1px solid var(--border-2, #eae1cc)}
+  #cov tr:first-child{border-bottom-color:var(--border, #e0d5bb)}
+  #cov tr:last-child{border-bottom:0}
+  #cov th,#cov td{display:block;border-bottom:0;padding:6px 2px}
+  #cov th:last-child{display:none}
+  #cov td.warn{grid-column:1/-1;padding-top:0}
+  #cov td.warn:empty{display:none}
+ }
+ @media (prefers-reduced-motion:reduce){
+  a.card{transition:none}
+  a.card:hover{transform:none}
+ }
+</style>
+<script src="/topbar.js"></script>
+<div class="wrap">
+  <h1>乒乓动作分析平台</h1>
+  <div class="sub">手机、电脑都能访问：在实验室连同一个 WiFi 直接进，在外面用管理员给的网址（固定的，可存书签）。右上角注册账号后即可上传视频。</div>
+
+  <div style="margin-bottom:18px;font-size:14px" id="whoami"></div>
+
+  <div class="row">
+    <a class="card" href="/upload">
+      <b>① 上传视频</b>
+      <span>注册后即可上传。系统会自动检查拍得合不合用，不合用会告诉你哪里要改。</span>
+    </a>
+    <a class="card" href="/label">
+      <b>② 标注打分</b>
+      <span>需要工作人员权限。看整段视频，自己暂停，给每一拍打分。</span>
+    </a>
+  </div>
+
+  <div class="stat">
+    <h2>平台现状</h2>
+    <div class="nums" id="nums"><span class="load"><svg class="pp-swing" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g><g transform="rotate(45 12 12)"><ellipse class="rk-wood" cx="12" cy="8.6" rx="6.9" ry="7.4"/><ellipse class="rk-black" cx="12" cy="8.6" rx="6.1" ry="6.6"/><path class="rk-wood" d="M10.3 14.4h3.4l-.5 1.8h-2.4z"/><path class="rk-wood" d="M10.8 15.9h2.4l.6 6.7q-1.8 .9-3.6 0z"/><path class="rk-ply" d="M11.6 16.4v6.3M12.4 16.4v6.3" stroke-width=".5"/></g></g></svg>读取中…</span></div>
+    <!-- 打不开的那几段另起一行说清楚。以前"可标注视频"直接把 processed 全算上,
+         26 段打不开的也在里面(排查 3-1)。 -->
+    <div id="filemiss" class="quiet" style="font-size:12px;margin-top:6px"></div>
+    <div id="cov"></div>
+  </div>
+
+  <div class="stat" id="wantbox" style="display:none">
+    <h2>现在最缺这些动作的视频</h2>
+    <div class="lead">
+      平台不缺“随便什么视频”，缺的是<b>下面这些还没有素材的动作</b>。能拍到其中任何一项，都比再传十段反手推挡有用。
+    </div>
+    <div id="wantlist"></div>
+  </div>
+
+  <div class="tip" id="next"></div>
+
+  <div class="stat">
+    <h2>怎么参与</h2>
+    <div class="howto">
+      <b>想传视频</b>：先在右上角<a href="/account?reg=1">注册</a>一个账号，然后点「上传视频」。<br>
+      <b>想参与标注</b>：注册后在<a href="/account">账号页</a>申请成为工作人员，由管理员审批通过后即可进标注台。<br>
+      <span class="quiet">标注质量直接决定模型好坏，所以需要审批。</span>
+    </div>
+  </div>
+</div>
+<script>
+function esc(s){ return String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+  .replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+fetch('/api/me', {headers:{'X-Token': (function(){ try{ return localStorage.getItem('pp_token')||''; }catch(e){ return ''; } })()}})
+ .then(function(r){ return r.json(); }).then(function(m){
+   var RC = {uploader:'普通用户', annotator:'工作人员', admin:'管理员'};
+   var e = document.getElementById('whoami');
+   if (m.logged_in){
+     e.innerHTML = '当前登录：<b>' + esc(m.username) + '</b> · ' + (RC[m.role]||m.role) +
+       ' &nbsp;<a href="/account">账号设置</a>' +
+       (m.role === 'admin' ? ' &nbsp;<a href="/admin">管理台</a>' : '');
+   } else {
+     e.innerHTML = '<span class="quiet">你还没登录 —— ' +
+       '<a href="/account?reg=1">注册一个账号</a>就能上传视频；' +
+       '想参与标注再申请成为工作人员。</span>';
+   }
+ }).catch(function(){});
+
+fetch('/api/status').then(function(r){ return r.json(); }).then(function(d){
+  var v = d.videos || {};
+  var s = d.since_last_train || {};
+  // **"可标注视频"只数真能标的。** 以前直接拿 processed(270),把 26 段打不开的
+  // (18 段源文件丢了、8 段 stored_path 指向目录)和 11 段没处理完的空壳也算进去。
+  // 三个数由后端 /api/status 的 files 分开给,页面不自己猜。
+  var f = d.files || null;
+  var nOk = f ? f.ok : (v.processed || 0);
+  document.getElementById('nums').innerHTML =
+    '<div><b>' + nOk + '</b><span>可标注视频</span></div>' +
+    '<div><b>' + (d.labels || 0) + '</b><span>已有标注</span></div>' +
+    '<div><b>' + (d.total_minutes != null ? d.total_minutes.toFixed(1) : '—') + '</b><span>素材总分钟</span></div>' +
+    '<div><b>' + (v.rejected || 0) + '</b><span>质检未通过</span></div>' +
+    '<div><b>' + ((v.accepted || 0) + (v.pending || 0)) + '</b><span>排队处理中</span></div>';
+  // 打不开的另起一行。**别把这三个数藏起来** —— 组员点开黑屏时会以为是平台坏了。
+  var fm = document.getElementById('filemiss');
+  if (fm && f){
+    var bad = [];
+    if (f.missing) bad.push(f.missing + ' 段源文件找不到');
+    if (f.not_ready) bad.push(f.not_ready + ' 段还没处理完');
+    fm.textContent = bad.length ? '另有 ' + bad.join('、') + '，这些暂时标不了' : '';
+    fm.style.display = bad.length ? '' : 'none';
+  }
+
+  var cov = d.coverage || [];
+  var TM = d.target_minutes != null ? d.target_minutes : 30;
+  if (cov.length){
+    var h = '<table><tr><th>技术</th><th>标注条数</th><th>累计分钟</th><th></th></tr>';
+    cov.forEach(function(r){
+      // 门槛来自后端(db.TARGET_MINUTES),页面不自己写死。
+      // 2026-11-03 起素材够不够按累计分钟算(用户定的),不再按场次数;
+      // 实测:反手推挡 55.7 分钟能学会(召回 97%),正手攻球 14.6 分钟召回 0%。
+      var warn = '';
+      if (r.minutes < 1) warn = '累计不到 1 分钟，学不出泛化';
+      else if (r.minutes < TM) warn = '还差 ' + (TM - r.minutes).toFixed(1) + ' 分钟';
+      var alias = r['别名'] && r['别名'].length
+        ? '<span class="note">（同一技术的别名 ' + esc(r['别名'].join('/')) + ' 已并入）</span>'
+        : '';
+      h += '<tr><td>' + esc(r.tech) + alias + '</td><td>' + r.n + '</td><td>' +
+           r.minutes.toFixed(1) +
+           '</td><td class="warn">' + warn + '</td></tr>';
+    });
+    h += '</table><div class="fnote">' +
+         '第三列比第二列重要：实测反手推挡累计 55.7 分钟能学会（召回 97%），' +
+         '正手攻球 14.6 分钟、其余不到 10 分钟的都学不会（召回 0~8%），' +
+         '而那几个技术的条数早就够了。现在的门槛是 ' + TM + ' 分钟（临时值，按重训曲线调）。<br>' +
+         '「累计分钟」= 带这个技术标注的视频时长求和，<b>同一段视频只算一次</b>；' +
+         '不同视频一律当互不相关的素材（同一段源视频裁出的多个机位也各算各的）。</div>';
+    document.getElementById('cov').innerHTML = h;
+  }
+
+  var w = d.wanted || [];
+  if (w.length){
+    document.getElementById('wantbox').style.display = '';
+    document.getElementById('wantlist').innerHTML =
+      '<table><tr><th>大类</th><th>动作</th><th>现状</th></tr>' +
+      w.map(function(x){
+        return '<tr><td class="g">' + esc(x.group) + '</td>' +
+               '<td><b>' + esc(x.tech) + '</b></td>' +
+               '<td class="' + (x.priority === 0 ? 'warn' : '') + '">' +
+               esc(x.why) + '</td></tr>';
+      }).join('') + '</table>';
+  }
+
+  var n = document.getElementById('next');
+  if ((v.accepted || 0) + (v.pending || 0) > 0){
+    n.innerHTML = '<b>有视频在排队。</b>请确认「处理队列」那个黑窗口开着 —— ' +
+                  '它负责把新视频跑成骨架数据，不开的话视频会一直排着。';
+  } else if (w.length){
+    var zero = w.filter(function(x){ return x.priority === 0; }).length;
+    n.innerHTML = zero
+      ? ('<b>下一步：补齐没有素材的动作。</b>还有 ' + zero +
+         ' 个动作一条标注都没有 —— 模型对它们完全没有概念。' +
+         '与其多传常见动作，不如照着上面的清单拍。')
+      : '<b>下一步：给上面这些动作补不同机位的素材。</b>' +
+        '同一个动作只在一个机位拍过的话，模型学到的可能只是“认那个机位”。';
+  } else {
+    n.innerHTML = '<b>一切正常。</b>继续上传与标注即可。';
+  }
+});
+</script>
