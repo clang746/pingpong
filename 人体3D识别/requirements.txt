@@ -1,0 +1,7 @@
+# 说明：本机只跑 IK/纠偏/指标/页面，CPU 版 torch 即可；
+# 3D 推理（GVHMR）与手部（HaMeR）在服务器环境，见 README 第 0 节。
+torch
+numpy
+opencv-python
+scipy
+matplotlib

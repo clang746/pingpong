@@ -1,0 +1,8 @@
+# 说明：版本以学校服务器上对应 conda 环境为准（`conda list` 可导出精确版本），
+# 这里只列运行必需的包，不锁小版本。
+fastapi
+uvicorn
+python-multipart
+numpy
+opencv-python
+openpyxl

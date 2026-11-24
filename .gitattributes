@@ -1,0 +1,16 @@
+# 统一换行与二进制识别
+* text=auto
+
+*.py   text
+*.md   text
+*.js   text
+*.html text
+*.json text
+
+# 大文件按二进制处理，不做行尾转换与文本 diff
+*.pt   binary
+*.pth  binary
+*.ckpt binary
+*.pkl  binary
+*.npz  binary
+*.mp4  binary
