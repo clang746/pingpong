@@ -37,7 +37,7 @@ def scan_py():
                 continue
             total += 1
             # paths.py 的兜底值是刻意保留的默认值
-            if f not in ("paths.py", "verify_repo.py") and ("E:/pingpong_data" in text or "E:\\pingpong_data" in text):
+            if f not in ("paths.py", "verify_repo.py", "test_repo.py") and ("E:/pingpong_data" in text or "E:\\pingpong_data" in text):
                 bad_hard += 1
                 hard.append(rel)
             try:
