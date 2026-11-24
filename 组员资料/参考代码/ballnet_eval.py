@@ -52,13 +52,14 @@ import sqlite3
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import ball_quality as BQ                      # noqa: E402  只调函数，不改文件
 
-ROOT = r"E:\pingpong_data\_wb_016"
+ROOT = DATA_ROOT + "/_wb_016"
 DIRS = {
     "old": os.path.join(ROOT, "old"),
     "new": os.path.join(ROOT, "new"),
@@ -66,7 +67,7 @@ DIRS = {
 }
 EVAL = os.path.join(ROOT, "eval")
 CROP = os.path.join(ROOT, "核对")
-DB = "file:E:/pingpong_data/platform/pingpong.db?mode=ro"
+DB = "file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro"
 
 VIDS = [21, 22, 14, 17, 8, 12, 71, 73, 95]
 TAG = {21: "side__002", 22: "side__005", 14: "front_side__001",
@@ -368,7 +369,7 @@ def main():
     for vid in args.vids:
         torso, fps, name, n_read = base.get(vid, (None, 30.0, None, None))
         video = video_path_from_db(vid) or (
-            os.path.join(r"E:\pingpong_data", "%s.mp4" % name) if name else None)
+            os.path.join(DATA_ROOT, "%s.mp4" % name) if name else None)
         if video and not os.path.isfile(video):
             print("!! video %s 不存在，跳过核对图" % video)
             video = None

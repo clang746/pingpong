@@ -4,7 +4,7 @@
 
 用法（本机）：
 
-    python analysis/sam28_page.py --out-root E:\\pingpong_data\\_wb_028 [--db-ro]
+    python analysis/sam28_page.py --out-root <DATA_ROOT>/_wb_028 [--db-ro]
 
 读 `<out-root>/out/<段>/{meta.json,per_frame.csv,masks.jsonl.gz,check.json}`，
 用**本机视频**重新画，生成 `<out-root>/index.html` 和 `<out-root>/img/<段>/*.jpg`。
@@ -32,6 +32,7 @@ from collections import defaultdict
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -41,7 +42,7 @@ COL = {"P0": (255, 120, 40), "P1": (30, 140, 255), "table": (60, 200, 60)}  # BG
 
 
 def video_path_of(video_id):
-    db = os.environ.get("PINGPONG_DB", "E:/pingpong_data/platform/pingpong.db")
+    db = os.environ.get("PINGPONG_DB", DATA_ROOT + "/platform/pingpong.db")
     con = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
     try:
         r = con.execute("select stored_path from videos where id=?", (int(video_id),)).fetchone()
@@ -275,7 +276,7 @@ def timeline(seg_dir, name, out_png, fps):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out-root", default=r"E:\pingpong_data\_wb_028")
+    ap.add_argument("--out-root", default=DATA_ROOT + "/_wb_028")
     ap.add_argument("--db-ro", action="store_true", default=True)
     args = ap.parse_args()
     root = args.out_root

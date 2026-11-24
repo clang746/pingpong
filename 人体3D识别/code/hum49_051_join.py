@@ -11,8 +11,9 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
-W51 = r"E:/pingpong_data/_wb_051"
+W51 = DATA_ROOT + "/_wb_051"
 EXCLUDE = {"game_3_005396", "game_1_012548"}
 
 

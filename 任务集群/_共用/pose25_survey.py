@@ -15,10 +15,11 @@ import sqlite3
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_025"
+OUT = DATA_ROOT + "/_wb_025"
 SV = os.path.join(OUT, "survey")
-DB = "file:E:/pingpong_data/platform/pingpong.db?mode=ro"
+DB = "file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro"
 
 
 def grab(path, frame):

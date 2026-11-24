@@ -16,13 +16,14 @@ import sqlite3
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import session_pnp as SP           # 复用它的 solve；它自己有 __main__ 保护，import 不会跑
 
-DB = r"E:\pingpong_data\platform\pingpong.db"
-OLD = r"E:\pingpong_data\_wb_011\session_pnp.json"
-OUT = r"E:\pingpong_data\_wb_011\session_pnp_ext.json"
+DB = DATA_ROOT + "/platform\pingpong.db"
+OLD = DATA_ROOT + "/_wb_011\session_pnp.json"
+OUT = DATA_ROOT + "/_wb_011\session_pnp_ext.json"
 
 
 def main():

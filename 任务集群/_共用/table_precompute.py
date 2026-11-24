@@ -17,12 +17,13 @@ import multiprocessing as mp
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import table_detect as TD
 
-DB = r"E:\pingpong_data\platform\pingpong.db"
-CACHE_DIR = r"E:\pingpong_data\table_cache"
+DB = DATA_ROOT + "/platform\pingpong.db"
+CACHE_DIR = DATA_ROOT + "/table_cache"
 SCALE = 0.5          # 缩到一半跑 detect_table，快约 4 倍
 
 

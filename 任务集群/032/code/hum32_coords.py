@@ -20,6 +20,7 @@
 import argparse
 import json
 import numpy as np
+from paths import DATA_ROOT
 
 GROUND_Z = -0.76
 
@@ -100,7 +101,7 @@ def self_test():
     assert reproj_err < 1e-9, reproj_err
 
     # 真实 session_pnp.json 的一段，看换算后量级是否离谱（不是准度证明）
-    pnp_path = r"E:\pingpong_data\_wb_011\session_pnp.json"
+    pnp_path = DATA_ROOT + "/_wb_011\session_pnp.json"
     real = {}
     try:
         d = json.load(open(pnp_path, encoding="utf-8"))

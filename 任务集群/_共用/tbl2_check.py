@@ -27,13 +27,14 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import table_detect as TD  # noqa: E402
 from pnp_long_edge import ring, fit  # noqa: E402
 
 ASPECT = TD.ASPECT          # 1.797
-OUT = r"E:\pingpong_data\_wb_014"
+OUT = DATA_ROOT + "/_wb_014"
 
 
 def check(corners, W, H):

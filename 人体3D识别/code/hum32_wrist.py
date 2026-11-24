@@ -26,7 +26,7 @@ conf_thr          ()        判定阈值，写进文件免得到时候对不上
 
 用法
 ----
-  python hum32_wrist.py --npz-dir E:/pingpong_data/_wb_032/npz --pnp E:/pingpong_data/_wb_011/session_pnp.json
+  python hum32_wrist.py --npz-dir <DATA_ROOT>/_wb_032/npz --pnp <DATA_ROOT>/_wb_011/session_pnp.json
   python hum32_wrist.py --self-test
 """
 
@@ -37,6 +37,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 WRIST_IDS = (9, 10)          # COCO17 的左右手腕（0 起）
 VIS_CONF = 0.5               # 任务单口径：RTMW 腕点置信度 > 0.5 算"看得见"
@@ -148,9 +149,9 @@ def self_test():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--npz-dir", default=r"E:\pingpong_data\_wb_032\npz")
+    ap.add_argument("--npz-dir", default=DATA_ROOT + "/_wb_032\npz")
     ap.add_argument("--npz", nargs="*", default=[])
-    ap.add_argument("--pnp", default=r"E:\pingpong_data\_wb_011\session_pnp.json")
+    ap.add_argument("--pnp", default=DATA_ROOT + "/_wb_011\session_pnp.json")
     ap.add_argument("--suffix", default="_wrist")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()

@@ -22,14 +22,15 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tbl44_geom as G      # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
-W36 = r"E:/pingpong_data/_wb_036"
-DB = r"E:/pingpong_data/platform/pingpong.db"
+OUT = DATA_ROOT + "/_wb_044"
+W36 = DATA_ROOT + "/_wb_036"
+DB = DATA_ROOT + "/platform/pingpong.db"
 MAXW = 1280
 N_KEEP = 16
 
@@ -97,7 +98,7 @@ def main():
         if sk == KF_TARGET:
             # front：原视频丢失，用 reference_analysis 的关键帧
             kfs = sorted(glob.glob(os.path.join(
-                r"E:/pingpong_data/reference_analysis/backhand_push_block",
+                DATA_ROOT + "/reference_analysis/backhand_push_block",
                 "ball_trajectory__front*", "ball_trajectory__front*_kf*.jpg")))
             os.makedirs(d, exist_ok=True)
             for i, p in enumerate(kfs):

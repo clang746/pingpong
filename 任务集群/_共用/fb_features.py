@@ -28,7 +28,8 @@ import os
 import sys
 
 import numpy as np
-OUT = r"E:\pingpong_data\_wb_013"
+from paths import DATA_ROOT
+OUT = DATA_ROOT + "/_wb_013"
 CONF = 0.3
 NEAR = 3                 # 击球帧前后几帧内找有效帧
 WIN = 0.30               # 前后窗口（秒）
@@ -125,7 +126,7 @@ def infer_hand(sk, times, min_ratio=1.0):
 def db_hands():
     """库里记的持拍手：{video_id: hand}。视频 65 取 track_id=0。"""
     import sqlite3
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro",
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro",
                           uri=True, timeout=30)
     out, detail = {}, {}
     for vid, tid, hand in con.execute(

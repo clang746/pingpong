@@ -8,10 +8,10 @@ T3Set 的标注在 `<受试者>/<技术>/round_XX/pose/aligned_downsampled.json`
 所以片段 = 击球时刻前后各 0.5 秒，帧号按视频实测 fps 换算。
 
 用法：
-    python analysis/pub_parse.py --t3set E:/pingpong_data/_wb_017/_dl/t3set \
-        --cd E:/pingpong_data/_wb_017/_dl/cd.json \
-        --probe E:/pingpong_data/_wb_017/_dl/probe.csv \
-        --out E:/pingpong_data/_wb_017/pub_segments_T3Set.csv
+    python analysis/pub_parse.py --t3set <DATA_ROOT>/_wb_017/_dl/t3set \
+        --cd <DATA_ROOT>/_wb_017/_dl/cd.json \
+        --probe <DATA_ROOT>/_wb_017/_dl/probe.csv \
+        --out <DATA_ROOT>/_wb_017/pub_segments_T3Set.csv
 """
 import argparse
 import collections
@@ -20,6 +20,7 @@ import json
 import os
 import re
 from datetime import datetime, timedelta
+from paths import DATA_ROOT
 
 ROOT = "T3Set_release_full_data/"
 DEF_FPS, DEF_W, DEF_H = 60.0, 1920, 1080
@@ -69,10 +70,10 @@ def load_probe(path):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--t3set", default=r"E:\pingpong_data\_wb_017\_dl\t3set")
-    ap.add_argument("--cd", default=r"E:\pingpong_data\_wb_017\_dl\cd.json")
-    ap.add_argument("--probe", default=r"E:\pingpong_data\_wb_017\_dl\probe.csv")
-    ap.add_argument("--out", default=r"E:\pingpong_data\_wb_017\pub_segments_T3Set.csv")
+    ap.add_argument("--t3set", default=DATA_ROOT + "/_wb_017\_dl\t3set")
+    ap.add_argument("--cd", default=DATA_ROOT + "/_wb_017\_dl\cd.json")
+    ap.add_argument("--probe", default=DATA_ROOT + "/_wb_017\_dl\probe.csv")
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_017\pub_segments_T3Set.csv")
     a = ap.parse_args()
 
     videos = load_videos(a.cd)

@@ -28,10 +28,11 @@ import xml.etree.ElementTree as ET
 import numpy as np
 
 import hum40_contact as C
+from paths import DATA_ROOT
 
-HANDS = r"E:\pingpong_data\_wb_040\hands"
-NPZ_DIR = r"E:\pingpong_data\_wb_040\npz"
-OSIM_DIR = r"E:\pingpong_data\_wb_040\osim"
+HANDS = DATA_ROOT + "/_wb_040\hands"
+NPZ_DIR = DATA_ROOT + "/_wb_040\npz"
+OSIM_DIR = DATA_ROOT + "/_wb_040\osim"
 MARKERS_XML = r"C:\Users\23108\Miniconda3\envs\Pose2Sim\Lib\site-packages\Pose2Sim\OpenSim_Setup\Markers_Coco17.xml"
 FPS = 30.0
 SUBJECT_H, SUBJECT_M = 1.75, 70.0   # 未知，默认值——力矩绝对值需单标
@@ -53,7 +54,7 @@ def build_trc(npz_path, trc_path, names):
     st = json.loads(str(d["settings"]))
     Xw = None
     key = C.session_frame_key(st)
-    pnp_path = r"E:\pingpong_data\_wb_011\session_pnp.json"
+    pnp_path = DATA_ROOT + "/_wb_011\session_pnp.json"
     if os.path.exists(pnp_path):
         pnp = json.load(open(pnp_path, encoding="utf-8"))
         if key in pnp:

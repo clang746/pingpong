@@ -16,8 +16,9 @@ import sqlite3
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_025"
+OUT = DATA_ROOT + "/_wb_025"
 PICK = os.path.join(OUT, "pick")
 PER_CAT = 24
 MAX_PER_VIDEO = 3
@@ -77,7 +78,7 @@ def main():
     byv = {}
     for r in picked:
         byv.setdefault(r["video_id"], []).append(r)
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro",
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro",
                           uri=True)
     for vid, rs in byv.items():
         path = con.execute("SELECT stored_path FROM videos WHERE id=?", (vid,)).fetchone()[0]

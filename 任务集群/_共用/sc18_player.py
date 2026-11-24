@@ -4,7 +4,7 @@
   - k 不再用 pnp2.json 里那个（007 的 1.090 已作废），改成 `_wb_018\\sc18_scale.json` 里
     这次定下来的 k 和来源（真脚 / 靠膝推 / 只靠上身推），左上角写明；
   - 场次仍是 `matches__007`（视频 #71），数据只读 `_wb_011\\clips\\71_{3d,kp}.npz` 和 `71.mp4`；
-  - 产物：`E:\\pingpong_data\\_wb_018\\3D动图.html` + 同目录 `player\\` 下的原图缩略图。
+  - 产物：`<DATA_ROOT>/_wb_018\\3D动图.html` + 同目录 `player\\` 下的原图缩略图。
 
 用法：python analysis/sc18_player.py
 """
@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 
 import sc18_common as C
+from paths import DATA_ROOT
 
 OUT = C.ROOT
 D = C.CLIPS

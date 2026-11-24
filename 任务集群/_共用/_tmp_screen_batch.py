@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 """批量球台检测 + 画图 + 编号，供用户逐张筛准/不准。"""
 import sys, os
+from paths import DATA_ROOT
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cv2
 import numpy as np
 import sqlite3
 import table_detect as TD
 
-DB = r"E:\pingpong_data\platform\pingpong.db"
+DB = DATA_ROOT + "/platform\pingpong.db"
 N = 27
 PER_PAGE = 9
 
@@ -58,7 +59,7 @@ for start in range(0, len(cells), PER_PAGE):
     grid = [np.hstack(page[i:i + 3]) for i in range(0, PER_PAGE, 3)]
     pages.append(np.vstack(grid))
 
-out_dir = r"E:\pingpong_data"
+out_dir = DATA_ROOT
 paths = []
 for pi, pg in enumerate(pages):
     p = os.path.join(out_dir, "table_screen_%02d.jpg" % (pi + 1))

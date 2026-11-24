@@ -10,8 +10,9 @@ import json
 import math
 import os
 import statistics as st
+from paths import DATA_ROOT
 
-D = "E:/pingpong_data/_wb_050/stab"
+D = DATA_ROOT + "/_wb_050/stab"
 
 
 def load(p):

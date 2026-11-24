@@ -58,8 +58,9 @@ import json
 import os
 
 import numpy as np
+from paths import DATA_ROOT
 
-DATA = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+DATA = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 PNP = os.path.join(DATA, "_wb_011", "session_pnp.json")
 TABLE_L, TABLE_W = 2.74, 1.525
 L_SH, R_SH, L_EL, R_EL, L_WR, R_WR, L_HIP, R_HIP = 5, 6, 7, 8, 9, 10, 11, 12

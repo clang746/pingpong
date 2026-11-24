@@ -26,6 +26,7 @@ import json
 import os
 import sys
 import time
+from paths import DATA_ROOT
 
 # venv 继承 Pose2Sim 的 numpy(MKL) 又装了 torch，两者各带一份 libiomp5md.dll，
 # 不加这一句 import torch 会直接 OMP Error #15 退出。
@@ -37,7 +38,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import table_detect as TD  # noqa: E402
 from pnp_long_edge import ring  # noqa: E402
 
-OUT = r"E:\pingpong_data\_wb_014"
+OUT = DATA_ROOT + "/_wb_014"
 CW, CH = 512, 288             # 画布
 HW, HH = CW // 4, CH // 4     # 热图 128×72
 SIGMA = 2.0

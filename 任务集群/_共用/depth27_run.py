@@ -60,7 +60,7 @@ GPU 型号、开跑前 `mem_get_info()` 的空闲显存。
 ## 权重和仓库在哪
 
     Linux（服务器）: /gemini/code/zoo/depth27/{weights,repos}
-    Windows（本机）: E:\\pingpong_data\\_wb_027\\{weights,repos}
+    Windows（本机）: <DATA_ROOT>/_wb_027\\{weights,repos}
 
 可用环境变量覆盖：`DEPTH27_WEIGHTS`、`DEPTH27_REPOS`。
 """
@@ -72,13 +72,14 @@ import sys
 import time
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 # ── 权重 / 仓库目录 ────────────────────────────────────────────────
 if os.name == "nt":
-    _DEF_W = r"E:\pingpong_data\_wb_027\weights"
-    _DEF_R = r"E:\pingpong_data\_wb_027\repos"
+    _DEF_W = DATA_ROOT + "/_wb_027\weights"
+    _DEF_R = DATA_ROOT + "/_wb_027\repos"
 else:
     _DEF_W = "/gemini/code/zoo/depth27/weights"
     _DEF_R = "/gemini/code/zoo/depth27/repos"

@@ -22,8 +22,9 @@ import shutil
 import time
 
 import numpy as np
+from paths import DATA_ROOT
 
-BASE = r"E:\pingpong_data\_wb_040"
+BASE = DATA_ROOT + "/_wb_040"
 HANDS = os.path.join(BASE, "hands")
 NPZ = os.path.join(BASE, "npz")
 OUT = os.path.join(BASE, "train", "hand_rot_out.npz")

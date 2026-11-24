@@ -16,13 +16,13 @@
   - 库（只读 `file:...?mode=ro`，**不 import backend/db.py**）：videos 表拿
     stored_path / work_dir / 宽高 / fps / 帧数；table_calib 拿四角（src='human'），
     table_unusable 用来排除"标不了"的场次；
-  - `E:\\pingpong_data\\_wb_011\\camera_segments.json`：longest_still_range_frame；
-  - `E:\\pingpong_data\\_wb_012\\camera_segments.json`：calib_frame（标定帧号）；
+  - `<DATA_ROOT>/_wb_011\\camera_segments.json`：longest_still_range_frame；
+  - `<DATA_ROOT>/_wb_012\\camera_segments.json`：calib_frame（标定帧号）；
   - `_wb_011\\clips\\<id>_3d.npz`、`<id>_kp.npz` 是否存在。
 
 ## 输出
 
-`E:\\pingpong_data\\_wb_027\\clips.csv`（utf-8-sig），列：
+`<DATA_ROOT>/_wb_027\\clips.csv`（utf-8-sig），列：
 id, session, path, fps, width, height, corners(JSON), calib_frame,
 win_start, win_end, still_start, still_end, n_frames, duration_sec, has_3d, has_kp
 
@@ -37,8 +37,9 @@ import os
 import shutil
 import sqlite3
 import sys
+from paths import DATA_ROOT
 
-DATA = r"E:\pingpong_data"
+DATA = DATA_ROOT
 DB = os.path.join(DATA, "platform", "pingpong.db")
 WB11 = os.path.join(DATA, "_wb_011")
 WB12 = os.path.join(DATA, "_wb_012")

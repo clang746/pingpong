@@ -7,7 +7,7 @@
   <out>/rtmw/<round>/<stroke>.npz     （原始 2D 手点，留档）
 
 用法：
-  python analysis/hum43_t3s_crop.py --t3s E:/pingpong_data/_wb_040/t3s --out E:/pingpong_data/_wb_040/t3s/crops \
+  python analysis/hum43_t3s_crop.py --t3s <DATA_ROOT>/_wb_040/t3s --out <DATA_ROOT>/_wb_040/t3s/crops \
       --rounds anonymous_0021_pendulum_round_02 ... --strokes 3 --win 0.75 --fps 60
 """
 import argparse
@@ -17,9 +17,10 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
-RTMW_DET = r"E:/pingpong_data/_wb_040/_rtmw/yolox_m_8xb8-300e_humanart-c2c7a14a.onnx"
-RTMW_POSE = r"E:/pingpong_data/_wb_040/_rtmw/end2end.onnx"
+RTMW_DET = DATA_ROOT + "/_wb_040/_rtmw/yolox_m_8xb8-300e_humanart-c2c7a14a.onnx"
+RTMW_POSE = DATA_ROOT + "/_wb_040/_rtmw/end2end.onnx"
 
 
 def sec(s):
@@ -41,7 +42,7 @@ def main():
     ap.add_argument("--force-k", type=int, default=None, help="强制手别（0左/1右），不给就按运动量自动判")
     a = ap.parse_args()
 
-    os.environ.setdefault("TORCH_HOME", r"E:\pingpong_data\_wb_040\_rtmw\cache")
+    os.environ.setdefault("TORCH_HOME", DATA_ROOT + "/_wb_040\_rtmw\cache")
     import cv2
     from rtmlib import Wholebody
     model = Wholebody(det=RTMW_DET, pose=RTMW_POSE, det_input_size=(640, 640),

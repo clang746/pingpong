@@ -20,11 +20,12 @@ import subprocess
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tbl36_geom as G
 
-OUT = r"E:\pingpong_data\_wb_036"
+OUT = DATA_ROOT + "/_wb_036"
 PROPOSE_SIDE = ["tbl36_propose.py", "tbl36_quad.py", "tbl36_geom.py",
                 "tbl36_sam.py", "tbl36_depth.py", "tbl36_run.py", "tbl36_server.py"]
 BAD_WORDS = ["table_calib", "table_corners", "table_unusable", "session_pnp",
@@ -136,7 +137,7 @@ def baseline_mean_shape(sk, truth, W, H):
 def baseline_detect_table(ref, W, H):
     """detect_table 在背景帧上的结果（给不出的算失败）。"""
     import table_detect as TD
-    p = os.path.join(r"E:\pingpong_data\platform\table_bg", "%d.jpg" % ref)
+    p = os.path.join(DATA_ROOT + "/platform\table_bg", "%d.jpg" % ref)
     if not os.path.exists(p):
         return None
     try:

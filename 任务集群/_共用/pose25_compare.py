@@ -18,8 +18,9 @@ import os
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_025"
+OUT = DATA_ROOT + "/_wb_025"
 CMP = os.path.join(OUT, "对比")
 MODELS = [("balanced", "balanced RTMPose-m 256x192 (current)", (0, 200, 0)),
           ("performance", "performance RTMPose-X 384x288", (0, 140, 255)),

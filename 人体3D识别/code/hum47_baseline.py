@@ -19,8 +19,9 @@ import sys
 
 import numpy as np
 from scipy.signal import find_peaks
+from paths import DATA_ROOT
 
-NPZ = r"E:/pingpong_data/_wb_040/npz"
+NPZ = DATA_ROOT + "/_wb_040/npz"
 SH, EL, WR = 6, 8, 10          # COCO17 右肩/右肘/右腕
 L_SH, L_EL, L_WR = 5, 7, 9
 
@@ -74,7 +75,7 @@ def retention(Fs, Hs, anchors, win=8):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=r"E:/pingpong_data/_wb_047/baseline.json")
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_047/baseline.json")
     a = ap.parse_args()
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     names = sorted(os.path.basename(p)[2:-4] for p in glob.glob(os.path.join(NPZ, "H_hum40_*.npz")))

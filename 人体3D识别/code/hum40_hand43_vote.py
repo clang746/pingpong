@@ -36,6 +36,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # hand43_mano.py 是 Claude 放在主目录的只读依赖；这里只 import，一个字节都不改。
@@ -43,7 +44,7 @@ sys.path.insert(0, r"E:\乒乓球动作识别\analysis")
 import hand43_mano as HM  # noqa: E402
 from hand43_mano import unit, exp_so3, log_so3, rot_between  # noqa: E402
 
-DATA = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+DATA = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 SRC = os.path.join(DATA, "_wb_040")
 H_DIR = os.path.join(SRC, "npz")                       # H 档骨架
 RAW_DIR = os.path.join(SRC, "_hamer_result")           # 逐帧手部 21 点（hamer_<段>.npz：joints/meta）

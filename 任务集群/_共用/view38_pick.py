@@ -6,9 +6,9 @@ estimateAffinePartial2D RANSAC 阈值2、内点>=50、20 px@1920）重算每个�
 找最长连续可信段；011 那 4 帧不在段里就在附近取 ±1 秒附加小段。
 
 只读：_wb_011、_wb_012、真库（mode=ro）。产物：
-  E:\\pingpong_data\\_wb_038\\selection.json   每场次的段与书签（后面步骤都用它）
-  E:\\pingpong_data\\_wb_038\\inputs_check.md  第 0 步那张 8 行表
-  E:\\pingpong_data\\_wb_038\\tmp\\orb_<vid>.npz  逐帧偏移缓存
+  <DATA_ROOT>/_wb_038\\selection.json   每场次的段与书签（后面步骤都用它）
+  <DATA_ROOT>/_wb_038\\inputs_check.md  第 0 步那张 8 行表
+  <DATA_ROOT>/_wb_038\\tmp\\orb_<vid>.npz  逐帧偏移缓存
 """
 import json
 import math
@@ -18,14 +18,15 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-WB11 = r"E:\pingpong_data\_wb_011"
-WB12 = r"E:\pingpong_data\_wb_012"
-OUT = r"E:\pingpong_data\_wb_038"
+WB11 = DATA_ROOT + "/_wb_011"
+WB12 = DATA_ROOT + "/_wb_012"
+OUT = DATA_ROOT + "/_wb_038"
 TMP = os.path.join(OUT, "tmp")
-DB = r"E:\pingpong_data\platform\pingpong.db"
+DB = DATA_ROOT + "/platform\pingpong.db"
 TH20 = 20.0
 INLIER_MIN = 50
 CAP_S = 30.0

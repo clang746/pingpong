@@ -11,6 +11,7 @@
   ④ 库里这段视频在子集 X 下确实另有一段同名的片子(真撞车,不是子集搬家)。
 """
 import os, sys, csv, io, re, sqlite3, time, collections
+from paths import DATA_ROOT
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 sys.path.insert(0, r"E:\乒乓球动作识别\analysis")
 import paths as P
@@ -85,7 +86,7 @@ for sub in sorted(os.listdir(RA)):
         if sc:
             byhash["%s-%s" % (sc["源文件大小"], sc["前8MB哈希"])].add(sub)
 
-DB = os.environ.get("PINGPONG_DB", r"E:\pingpong_data\platform\pingpong.db")
+DB = os.environ.get("PINGPONG_DB", DATA_ROOT + "/platform\pingpong.db")
 con = sqlite3.connect("file:" + DB.replace("\\", "/") + "?mode=ro", uri=True)
 con.row_factory = sqlite3.Row
 rows = con.execute(

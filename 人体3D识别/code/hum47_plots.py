@@ -6,6 +6,7 @@ import sys
 
 import numpy as np
 import matplotlib
+from paths import DATA_ROOT
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
@@ -15,9 +16,9 @@ sys.path.insert(0, r"E:\乒乓球动作识别\analysis")
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 
-OLD = r"E:/pingpong_data/_wb_040/npz"
-NEW = r"E:/pingpong_data/_wb_047/pz"
-OUT = r"E:/pingpong_data/_wb_047"
+OLD = DATA_ROOT + "/_wb_040/npz"
+NEW = DATA_ROOT + "/_wb_047/pz"
+OUT = DATA_ROOT + "/_wb_047"
 SEGS = ["hum40_v71_0_89", "hum40_v74_0_113", "hum40_v70_526_622"]
 
 

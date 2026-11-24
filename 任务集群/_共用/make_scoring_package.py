@@ -4,7 +4,7 @@
 一次性打分包:把所有还需要人工打分的视频(校队实拍),**全量逐拍**集中到
 一个文件夹里供打分。
 
-    E:\\pingpong_data\\待打分\\
+    <DATA_ROOT>/待打分\\
         打分表.csv            每拍一行(全部拍,不只系统觉得有问题的)
         <视频名>.mp4          源视频硬链接(不占额外磁盘)
         关键帧\\<视频名>\\stroke_XXX_tYY.Ys.jpg   每一拍的骨架截图
@@ -35,6 +35,7 @@ import re
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 try:  # Windows GBK 控制台打不出 ✅/⚠️ 等符号,别让打印崩掉正事
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")

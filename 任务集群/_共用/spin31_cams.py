@@ -19,7 +19,7 @@
   python analysis/spin31_cams.py                # 读 _wb_031/sessions.csv → _wb_031/cams.json
   python analysis/spin31_cams.py --session <名> # 只算一个场次（调试）
 
-输出  E:/pingpong_data/_wb_031/cams.json
+输出  <DATA_ROOT>/_wb_031/cams.json
   real: 每视频 {session, video, W, H, fps, K(3x3), R_wc(3x3 相机->球台), C(3,) 相机中心,
         corners_px(4x2), corners_scaled(4x2 该视频分辨率), reproj_err_px, err_pnp_long_edge_px,
         cam_height_m, cam_dist_m, view_class, keypoints13_px(13x2), scale, trusted, note}
@@ -35,6 +35,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -45,7 +46,7 @@ from pnp_long_edge import ring, fit as pnp_fit  # 只读调用，不改原文件
 
 L, W_ = TABLE_LENGTH, TABLE_WIDTH
 # 路径从环境变量读（见 spin31_sessions.py 说明）
-PINGPONG_DATA = os.environ.get("PINGPONG_DATA", r"E:/pingpong_data")
+PINGPONG_DATA = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 SPIN31_ROOT = os.environ.get("SPIN31_ROOT", os.path.join(PINGPONG_DATA, "_wb_031"))
 OUT = os.path.join(SPIN31_ROOT, "cams.json")
 SESSIONS = os.path.join(SPIN31_ROOT, "sessions.csv")

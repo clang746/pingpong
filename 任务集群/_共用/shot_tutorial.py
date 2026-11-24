@@ -15,10 +15,11 @@ import sys
 import time
 
 from playwright.sync_api import sync_playwright
+from paths import DATA_ROOT
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "pingpong-label-tutorial", "assets", "desktop_annotated.png")
-DB = r"E:\pingpong_data\platform\pingpong.db"
+DB = DATA_ROOT + "/platform\pingpong.db"
 BASE = "http://127.0.0.1:8620"
 DSF = 2
 VIDEO = "1"

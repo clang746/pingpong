@@ -17,8 +17,9 @@ import json
 import os
 import shutil
 import sys
+from paths import DATA_ROOT
 
-DATA = r"E:\pingpong_data"
+DATA = DATA_ROOT
 OUT = os.path.join(DATA, "_wb_041")
 MANIFEST = os.path.join(OUT, "backup_manifest.json")
 

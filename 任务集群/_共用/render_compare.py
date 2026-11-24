@@ -5,7 +5,7 @@
 - 红：4D-Humans 的 3D 骨架，用球台 PnP 的 K/R/t 投回画面（BODY_25）
 - 左上角写两个肘角的数值
 
-输出：E:\\pingpong_data\\_wb_011\\对照\\<场次>_<帧号>.jpg 和 一张总览拼图
+输出：<DATA_ROOT>/_wb_011\\对照\\<场次>_<帧号>.jpg 和 一张总览拼图
 """
 import glob
 import json
@@ -14,11 +14,12 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, r"E:\乒乓球动作识别\analysis")
 import table_pose3d as TP_ignore  # noqa: F401  只为确保路径可用
 
-D = r"E:\pingpong_data\_wb_011"
+D = DATA_ROOT + "/_wb_011"
 OUT = os.path.join(D, "对照")
 TOPN = 3           # 每个场次挑几帧
 

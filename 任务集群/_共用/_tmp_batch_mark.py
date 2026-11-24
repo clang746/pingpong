@@ -1,13 +1,14 @@
 # -*- coding: utf-8 -*-
 """批量跑 detect_table，画多个不同机位的球台标定，拼成一张图供用户筛。"""
 import sys, os
+from paths import DATA_ROOT
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cv2
 import numpy as np
 import sqlite3
 import table_detect as TD
 
-p = r"E:\pingpong_data\platform\pingpong.db"
+p = DATA_ROOT + "/platform\pingpong.db"
 con = sqlite3.connect("file:" + p.replace("\\", "/") + "?mode=ro", uri=True)
 con.row_factory = sqlite3.Row
 rows = con.execute("""
@@ -60,7 +61,7 @@ if cells:
         cells.append(np.zeros_like(cells[0]))
     grid = [np.hstack(cells[i:i + 3]) for i in range(0, len(cells), 3)]
     big = np.vstack(grid)
-    out = r"E:\pingpong_data\table_batch_check.jpg"
+    out = DATA_ROOT + "/table_batch_check.jpg"
     ok = cv2.imwrite(out, big, [cv2.IMWRITE_JPEG_QUALITY, 85])
     print("saved:", ok, out)
 else:

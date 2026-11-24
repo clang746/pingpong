@@ -19,7 +19,7 @@
 
 用法
 ----
-  python hum32_view.py --npz-dir E:/pingpong_data/_wb_032/npz --out 任务032-对比.html
+  python hum32_view.py --npz-dir <DATA_ROOT>/_wb_032/npz --out 任务032-对比.html
   python hum32_view.py --self-test
 """
 
@@ -30,6 +30,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 COCO17 = ["nose", "l_eye", "r_eye", "l_ear", "r_ear",
           "l_shoulder", "r_shoulder", "l_elbow", "r_elbow",
@@ -147,12 +148,12 @@ def self_test():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--npz-dir", default=r"E:\pingpong_data\_wb_032\npz")
+    ap.add_argument("--npz-dir", default=DATA_ROOT + "/_wb_032\npz")
     ap.add_argument("--npz", nargs="*", default=[])
-    ap.add_argument("--out", default=r"E:\pingpong_data\_wb_032\任务032-对比.html")
-    ap.add_argument("--frames-dir", default=r"E:\pingpong_data\_wb_032\frames",
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_032\任务032-对比.html")
+    ap.add_argument("--frames-dir", default=DATA_ROOT + "/_wb_032\frames",
                     help="每片段一张代表帧 jpg，文件名与 npz 同名（不含 .npz）")
-    ap.add_argument("--videos", default=r"E:\pingpong_data\_wb_032\clips\web",
+    ap.add_argument("--videos", default=DATA_ROOT + "/_wb_032\clips\web",
                     help="压缩后的片段视频目录，文件名 <video_id>_<start>_<end>.mp4")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()

@@ -8,9 +8,9 @@
 
 真数据：
     python analysis/judge34_agree.py --cfg analysis/judge34_cfg_pose025.json \
-        --model V:qwen3vl=E:\\pingpong_data\\_wb_034\\judge_V_qwen3vl.csv \
-        --model T：teacher=E:\\pingpong_data\\_wb_034\\judge_T.csv \
-        --out E:\\pingpong_data\\_wb_034\\一致率
+        --model V:qwen3vl=<DATA_ROOT>/_wb_034\\judge_V_qwen3vl.csv \
+        --model T：teacher=<DATA_ROOT>/_wb_034\\judge_T.csv \
+        --out <DATA_ROOT>/_wb_034\\一致率
 """
 
 import argparse
@@ -21,6 +21,7 @@ import math
 import os
 import random
 import sys
+from paths import DATA_ROOT
 
 
 def wilson_lower(k, n, z=1.96):
@@ -177,7 +178,7 @@ def main():
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--cfg", default=os.path.join(os.path.dirname(__file__), "judge34_cfg_pose025.json"))
     ap.add_argument("--model", action="append", default=[], help="名字=路径，可多次")
-    ap.add_argument("--out", default=r"E:/pingpong_data/_wb_034/一致率")
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_034/一致率")
     args = ap.parse_args()
     if args.self_test:
         return self_test()

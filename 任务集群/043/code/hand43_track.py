@@ -2,9 +2,9 @@
 """hand43 · 手的整段跟踪：三个自由度的腕朝向 + 低维手指，全程在姿态参数空间里做。
 
 输入（都已存在，不需要服务器、不需要新数据）：
-  - 逐帧手部 21 点（HaMeR 原始输出，腕原点）：E:\\pingpong_data\\_wb_040\\_hamer_result\\hamer_<段>.npz
-  - H 档骨架（相机系 17 点）：E:\\pingpong_data\\_wb_040\\npz\\<段>.npz
-输出：E:\\pingpong_data\\_claude_手部诊断\\out\\hand43_<段>.npz + 指标.csv（不覆盖 040 的任何文件）
+  - 逐帧手部 21 点（HaMeR 原始输出，腕原点）：<DATA_ROOT>/_wb_040\\_hamer_result\\hamer_<段>.npz
+  - H 档骨架（相机系 17 点）：<DATA_ROOT>/_wb_040\\npz\\<段>.npz
+输出：<DATA_ROOT>/_claude_手部诊断\\out\\hand43_<段>.npz + 指标.csv（不覆盖 040 的任何文件）
 
 思路（对应 2026-11-10 诊断出的四个毛病）：
   1. 逐帧 21 点 → 解析 IK → 「整手朝向 R0 + 15 个手指关节局部旋转」。此后只在这个空间里做统计，
@@ -35,6 +35,7 @@ import glob
 import json
 import os
 import sys
+from paths import DATA_ROOT
 
 # 11-13 实测：这台机器上多线程 OpenBLAS 解 365×365 方程要 0.5 秒（单线程 3 毫秒），一段长视频平滑一遍 20 秒都耗在这。
 # 必须在第一次 import numpy 之前设；别的脚本先 import 了 numpy 就不起作用（那就自己在命令行设 OPENBLAS_NUM_THREADS=1）。
@@ -47,7 +48,7 @@ import hand43_mano as HM  # noqa: E402
 import hand43_prior as HP  # noqa: E402
 from hand43_mano import unit, exp_so3, log_so3, rot_between  # noqa: E402
 
-DATA = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+DATA = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 SRC = os.path.join(DATA, "_wb_040")
 H_DIR = os.path.join(SRC, "npz")                       # H 档骨架
 RAW_DIR = os.path.join(SRC, "_hamer_result")           # 逐帧手部 21 点（hamer_<段>.npz：joints/meta）

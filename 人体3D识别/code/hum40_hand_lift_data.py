@@ -19,8 +19,9 @@ import json
 import os
 
 import numpy as np
+from paths import DATA_ROOT
 
-BASE = r"E:\pingpong_data\_wb_040"
+BASE = DATA_ROOT + "/_wb_040"
 RAW = os.path.join(BASE, "hands_hamer_raw")
 NPZ = os.path.join(BASE, "npz")
 OUT = os.path.join(BASE, "train", "hand_lift_pack.npz")

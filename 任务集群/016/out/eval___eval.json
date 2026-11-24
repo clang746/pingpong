@@ -1,0 +1,425 @@
+[
+ {
+  "vid": 21,
+  "tag": "side__002",
+  "pos": "正侧面",
+  "torso": 115.87,
+  "fps": 30.0,
+  "n_frames": 1182,
+  "src": {
+   "old": {
+    "n_det": 764,
+    "det_rate": 64.6,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 339,
+    "up_frac": 75.2,
+    "a_med": 10.53,
+    "in_band": 60.8,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 75%,真飞行应接近 100%)"
+   },
+   "new": {
+    "n_det": 0,
+    "det_rate": 0.0,
+    "static_frames": 0,
+    "static_runs": 0
+   },
+   "zero": {
+    "n_det": 1015,
+    "det_rate": 85.9,
+    "static_frames": 40,
+    "static_runs": 3,
+    "n_win": 572,
+    "up_frac": 50.5,
+    "a_med": 0.04,
+    "in_band": 24.8,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 51%,真飞行应接近 100%)"
+   }
+  },
+  "agree_new_old": null,
+  "agree_new_old_n": 0,
+  "agree_zero_old": 40.0,
+  "agree_zero_old_n": 677,
+  "agree_new_zero": null,
+  "agree_new_zero_n": 0,
+  "name": "ball_trajectory__side__002.mp4"
+ },
+ {
+  "vid": 22,
+  "tag": "side__005",
+  "pos": "正侧面",
+  "torso": 134.43,
+  "fps": 30.0,
+  "n_frames": 1078,
+  "src": {
+   "old": {
+    "n_det": 163,
+    "det_rate": 15.1,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 31,
+    "up_frac": 100.0,
+    "a_med": 10.14,
+    "in_band": 83.9,
+    "ok": true,
+    "why": ""
+   },
+   "new": {
+    "n_det": 0,
+    "det_rate": 0.0,
+    "static_frames": 0,
+    "static_runs": 0
+   },
+   "zero": {
+    "n_det": 624,
+    "det_rate": 57.9,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 184,
+    "up_frac": 63.0,
+    "a_med": 9.57,
+    "in_band": 59.2,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 63%,真飞行应接近 100%)"
+   }
+  },
+  "agree_new_old": null,
+  "agree_new_old_n": 0,
+  "agree_zero_old": 25.4,
+  "agree_zero_old_n": 126,
+  "agree_new_zero": null,
+  "agree_new_zero_n": 0,
+  "name": "ball_trajectory__side__005.mp4"
+ },
+ {
+  "vid": 14,
+  "tag": "front_side__001",
+  "pos": "前侧",
+  "torso": 82.9,
+  "fps": 30.0,
+  "n_frames": 1298,
+  "src": {
+   "old": {
+    "n_det": 557,
+    "det_rate": 42.9,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 161,
+    "up_frac": 49.1,
+    "a_med": -0.11,
+    "in_band": 16.1,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 49%,真飞行应接近 100%)"
+   },
+   "new": {
+    "n_det": 0,
+    "det_rate": 0.0,
+    "static_frames": 0,
+    "static_runs": 0
+   },
+   "zero": {
+    "n_det": 1249,
+    "det_rate": 96.2,
+    "static_frames": 131,
+    "static_runs": 4,
+    "n_win": 888,
+    "up_frac": 62.3,
+    "a_med": 5.21,
+    "in_band": 40.3,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 62%,真飞行应接近 100%)"
+   }
+  },
+  "agree_new_old": null,
+  "agree_new_old_n": 0,
+  "agree_zero_old": 0.0,
+  "agree_zero_old_n": 552,
+  "agree_new_zero": null,
+  "agree_new_zero_n": 0,
+  "name": "ball_trajectory__front_side__001.mp4"
+ },
+ {
+  "vid": 17,
+  "tag": "front_side__006",
+  "pos": "前侧",
+  "torso": 177.39,
+  "fps": 30.000104457188222,
+  "n_frames": 1800,
+  "src": {
+   "old": {
+    "n_det": 1088,
+    "det_rate": 60.4,
+    "static_frames": 10,
+    "static_runs": 1,
+    "n_win": 541,
+    "up_frac": 90.8,
+    "a_med": 8.7,
+    "in_band": 86.5,
+    "ok": true,
+    "why": ""
+   },
+   "new": {
+    "n_det": 0,
+    "det_rate": 0.0,
+    "static_frames": 0,
+    "static_runs": 0
+   },
+   "zero": {
+    "n_det": 1498,
+    "det_rate": 83.2,
+    "static_frames": 23,
+    "static_runs": 1,
+    "n_win": 1063,
+    "up_frac": 71.0,
+    "a_med": 7.41,
+    "in_band": 62.0,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 71%,真飞行应接近 100%)"
+   }
+  },
+  "agree_new_old": null,
+  "agree_new_old_n": 0,
+  "agree_zero_old": 89.3,
+  "agree_zero_old_n": 1048,
+  "agree_new_zero": null,
+  "agree_new_zero_n": 0,
+  "name": "ball_trajectory__front_side__006.mp4"
+ },
+ {
+  "vid": 8,
+  "tag": "back__004",
+  "pos": "后方",
+  "torso": 348.55,
+  "fps": 30.000087082981373,
+  "n_frames": 1800,
+  "src": {
+   "old": {
+    "n_det": 1133,
+    "det_rate": 62.9,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 322,
+    "up_frac": 68.9,
+    "a_med": 4.34,
+    "in_band": 18.3,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 69%,真飞行应接近 100%)"
+   },
+   "new": {
+    "n_det": 0,
+    "det_rate": 0.0,
+    "static_frames": 0,
+    "static_runs": 0
+   },
+   "zero": {
+    "n_det": 374,
+    "det_rate": 20.8,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 43,
+    "up_frac": 62.8,
+    "a_med": 3.3,
+    "in_band": 37.2,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 63%,真飞行应接近 100%)"
+   }
+  },
+  "agree_new_old": null,
+  "agree_new_old_n": 0,
+  "agree_zero_old": 13.8,
+  "agree_zero_old_n": 268,
+  "agree_new_zero": null,
+  "agree_new_zero_n": 0,
+  "name": "ball_trajectory__back__004.mp4"
+ },
+ {
+  "vid": 12,
+  "tag": "back__009",
+  "pos": "后方",
+  "torso": 276.79,
+  "fps": 30.000089153311006,
+  "n_frames": 1800,
+  "src": {
+   "old": {
+    "n_det": 540,
+    "det_rate": 30.0,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 184,
+    "up_frac": 98.9,
+    "a_med": 7.23,
+    "in_band": 88.6,
+    "ok": true,
+    "why": ""
+   },
+   "new": {
+    "n_det": 0,
+    "det_rate": 0.0,
+    "static_frames": 0,
+    "static_runs": 0
+   },
+   "zero": {
+    "n_det": 875,
+    "det_rate": 48.6,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 271,
+    "up_frac": 56.5,
+    "a_med": 0.18,
+    "in_band": 17.7,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 56%,真飞行应接近 100%)"
+   }
+  },
+  "agree_new_old": null,
+  "agree_new_old_n": 0,
+  "agree_zero_old": 77.4,
+  "agree_zero_old_n": 297,
+  "agree_new_zero": null,
+  "agree_new_zero_n": 0,
+  "name": "ball_trajectory__back__009.mp4"
+ },
+ {
+  "vid": 71,
+  "tag": "matches__007",
+  "pos": "对打",
+  "torso": 311.44,
+  "fps": 30.0,
+  "n_frames": 772,
+  "src": {
+   "old": {
+    "n_det": 272,
+    "det_rate": 35.2,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 58,
+    "up_frac": 67.2,
+    "a_med": 0.56,
+    "in_band": 6.9,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 67%,真飞行应接近 100%)"
+   },
+   "new": {
+    "n_det": 0,
+    "det_rate": 0.0,
+    "static_frames": 0,
+    "static_runs": 0
+   },
+   "zero": {
+    "n_det": 224,
+    "det_rate": 29.0,
+    "static_frames": 12,
+    "static_runs": 1,
+    "n_win": 88,
+    "up_frac": 56.8,
+    "a_med": 0.17,
+    "in_band": 1.1,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 57%,真飞行应接近 100%)"
+   }
+  },
+  "agree_new_old": null,
+  "agree_new_old_n": 0,
+  "agree_zero_old": 27.5,
+  "agree_zero_old_n": 91,
+  "agree_new_zero": null,
+  "agree_new_zero_n": 0,
+  "name": "matches__007.mp4"
+ },
+ {
+  "vid": 73,
+  "tag": "matches__009",
+  "pos": "对打",
+  "torso": 222.16,
+  "fps": 30.0,
+  "n_frames": 1394,
+  "src": {
+   "old": {
+    "n_det": 394,
+    "det_rate": 28.3,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 130,
+    "up_frac": 80.8,
+    "a_med": 4.12,
+    "in_band": 36.9,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 81%,真飞行应接近 100%)"
+   },
+   "new": {
+    "n_det": 0,
+    "det_rate": 0.0,
+    "static_frames": 0,
+    "static_runs": 0
+   },
+   "zero": {
+    "n_det": 292,
+    "det_rate": 20.9,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 113,
+    "up_frac": 61.9,
+    "a_med": 2.69,
+    "in_band": 31.0,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 62%,真飞行应接近 100%)"
+   }
+  },
+  "agree_new_old": null,
+  "agree_new_old_n": 0,
+  "agree_zero_old": 70.7,
+  "agree_zero_old_n": 150,
+  "agree_new_zero": null,
+  "agree_new_zero_n": 0,
+  "name": "matches__009.mp4"
+ },
+ {
+  "vid": 95,
+  "tag": "students__016",
+  "pos": "远景",
+  "torso": 393.06,
+  "fps": 30.006510402264077,
+  "n_frames": 1800,
+  "src": {
+   "old": {
+    "n_det": 1667,
+    "det_rate": 92.6,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 777,
+    "up_frac": 57.0,
+    "a_med": 0.55,
+    "in_band": 11.3,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 57%,真飞行应接近 100%)"
+   },
+   "new": {
+    "n_det": 0,
+    "det_rate": 0.0,
+    "static_frames": 0,
+    "static_runs": 0
+   },
+   "zero": {
+    "n_det": 174,
+    "det_rate": 9.7,
+    "static_frames": 0,
+    "static_runs": 0,
+    "n_win": 30,
+    "up_frac": 66.7,
+    "a_med": 0.59,
+    "in_band": 26.7,
+    "ok": false,
+    "why": "轨迹不服从重力(开口向上只占 67%,真飞行应接近 100%)"
+   }
+  },
+  "agree_new_old": null,
+  "agree_new_old_n": 0,
+  "agree_zero_old": 0.0,
+  "agree_zero_old_n": 172,
+  "agree_new_zero": null,
+  "agree_new_zero_n": 0,
+  "name": "students__016.mp4"
+ }
+]

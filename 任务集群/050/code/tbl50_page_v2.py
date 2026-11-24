@@ -6,9 +6,10 @@
 import json
 import os
 import re
+from paths import DATA_ROOT
 
-HTML = "E:/pingpong_data/_wb_044/最终标注/050视频/050终版视频.html"
-REPORT = "E:/pingpong_data/_wb_050/pipeline_v2_report.json"
+HTML = DATA_ROOT + "/_wb_044/最终标注/050视频/050终版视频.html"
+REPORT = DATA_ROOT + "/_wb_050/pipeline_v2_report.json"
 
 rep = json.load(open(REPORT, encoding="utf-8"))
 s = open(HTML, encoding="utf-8").read()

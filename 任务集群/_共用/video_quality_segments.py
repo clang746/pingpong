@@ -11,13 +11,14 @@
 判一段"好"：h/H ≥ 0.30（人够大就可用）。跨度只作参考——用户确认 #19 跨度 1.02 仍是好视频。
 旋转：人的包围盒中位高宽比 < 1.1 → 疑似转了 90°。
 
-输出：E://pingpong_data//_wb_011//分段质量.csv
+输出：<DATA_ROOT>/_wb_011//分段质量.csv
 """
 import csv, glob, os, sqlite3, sys
 import numpy as np
+from paths import DATA_ROOT
 
-DB = r"E:/pingpong_data/platform/pingpong.db"
-OUT = r"E:/pingpong_data/_wb_011/分段质量.csv"
+DB = DATA_ROOT + "/platform/pingpong.db"
+OUT = DATA_ROOT + "/_wb_011/分段质量.csv"
 SEG = 450          # 15 秒 @30fps
 
 

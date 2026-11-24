@@ -26,6 +26,7 @@ import sys
 import cv2
 import numpy as np
 from video_io import open_video
+from paths import DATA_ROOT
 
 # Halpe26 关键点编号(前 17 个与 COCO 一致)
 KP = {
@@ -172,7 +173,7 @@ def main():
     if not os.path.exists(args.video):
         sys.exit(f"[错误] 文件不存在: {args.video}")
     if not args.video.isascii():
-        print("[警告] 视频路径含非英文字符,OpenCV 可能打不开,建议移到 E:\\pingpong_data\\")
+        print("[警告] 视频路径含非英文字符,OpenCV 可能打不开,建议移到 " + DATA_ROOT + "/")
 
     out_dir = args.out_dir or os.path.splitext(args.video)[0] + "_analysis"
     os.makedirs(out_dir, exist_ok=True)

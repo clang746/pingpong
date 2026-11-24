@@ -23,9 +23,10 @@ import json
 import os
 
 import numpy as np
+from paths import DATA_ROOT
 
-POSE = r"E:\pingpong_data\_wb_028\pose"
-OUT = r"E:\pingpong_data\_wb_028\players.json"
+POSE = DATA_ROOT + "/_wb_028\pose"
+OUT = DATA_ROOT + "/_wb_028\players.json"
 COVER = 0.80
 FOOT_IDX = list(range(11, 25))       # 膝以下/脚，用来估计脚点高度
 TORSO_IDX = list(range(0, 11))       # 头肩髋，用来取躯干正点

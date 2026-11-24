@@ -24,13 +24,14 @@ import re
 import shutil
 import sys
 import time
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-PAGE = r"E:\pingpong_data\_wb_040\对比页\compare.html"
-NPZ_DIR = r"E:\pingpong_data\_wb_040\npz"
-JUDGE = r"E:\pingpong_data\_wb_040\对比页\判断_自动保存.json"
+PAGE = DATA_ROOT + "/_wb_040\对比页\compare.html"
+NPZ_DIR = DATA_ROOT + "/_wb_040\npz"
+JUDGE = DATA_ROOT + "/_wb_040\对比页\判断_自动保存.json"
 DATA_RE = re.compile(r'(<script id="data" type="application/json">)(.*?)(</script>)', re.S)
 
 I_NOTE_JS = """  const iNote = (tagOf(it.method)==='I')

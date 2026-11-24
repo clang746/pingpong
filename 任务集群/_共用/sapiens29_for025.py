@@ -13,6 +13,7 @@ import time
 
 import numpy as np
 import cv2
+from paths import DATA_ROOT
 
 sys.path.insert(0, '/gemini/code/zoo/sapiens29/code')
 from sapiens29_run import Runner, halpe_to_308, halpe_bbox, iou_xyxy, K308  # noqa: E402

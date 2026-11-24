@@ -17,7 +17,7 @@
     k = (x_目标 − C_x) / (x_当前 − C_x)
 C 是相机在球台系的位置，x_当前 是当前重建里髋的 x。这个 k 和「脚踩地」求出来的 k 是同一族。
 
-产物：`E:\\pingpong_data\\_wb_012\\scale_table_ruler.json`
+产物：`<DATA_ROOT>/_wb_012\\scale_table_ruler.json`
 用法：python analysis/scale_table_ruler.py
 """
 import json
@@ -25,9 +25,10 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
-D = r"E:\pingpong_data\_wb_011"
-OUT = r"E:\pingpong_data\_wb_012"
+D = DATA_ROOT + "/_wb_011"
+OUT = DATA_ROOT + "/_wb_012"
 TL, TW, TH = 2.74, 1.525, 0.76
 FLOOR = -0.76
 ANKLE_H = 0.07

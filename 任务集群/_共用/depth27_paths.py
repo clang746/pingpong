@@ -9,15 +9,16 @@
 可用环境变量覆盖：DEPTH27_DATA、DEPTH27_VIDEOS、DEPTH27_OUT、DEPTH27_WEIGHTS、DEPTH27_REPOS。
 """
 import os
+from paths import DATA_ROOT
 
 IS_WIN = os.name == "nt"
 
 if IS_WIN:
-    DATA = os.environ.get("DEPTH27_DATA", r"E:\pingpong_data")
-    OUT = os.environ.get("DEPTH27_OUT", r"E:\pingpong_data\_wb_027")
+    DATA = os.environ.get("DEPTH27_DATA", DATA_ROOT)
+    OUT = os.environ.get("DEPTH27_OUT", DATA_ROOT + "/_wb_027")
     VIDEOS = os.environ.get("DEPTH27_VIDEOS", "")   # 空 = 用库里的 stored_path
-    WEIGHTS = os.environ.get("DEPTH27_WEIGHTS", r"E:\pingpong_data\_wb_027\weights")
-    REPOS = os.environ.get("DEPTH27_REPOS", r"E:\pingpong_data\_wb_027\repos")
+    WEIGHTS = os.environ.get("DEPTH27_WEIGHTS", DATA_ROOT + "/_wb_027\weights")
+    REPOS = os.environ.get("DEPTH27_REPOS", DATA_ROOT + "/_wb_027\repos")
 else:
     DATA = os.environ.get("DEPTH27_DATA", "/gemini/code/zoo/depth27/code/data")
     OUT = os.environ.get("DEPTH27_OUT", "/gemini/code/zoo/depth27/out")

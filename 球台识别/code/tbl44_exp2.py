@@ -23,6 +23,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -30,7 +31,7 @@ import tbl44_geom as G       # noqa: E402
 import tbl44_exp1 as E       # noqa: E402
 import tbl44_frames as FR    # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
+OUT = DATA_ROOT + "/_wb_044"
 
 
 def run_session(sk, idx, use="drop", dump=False, max_frames=16):

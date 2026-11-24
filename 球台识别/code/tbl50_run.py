@@ -20,6 +20,7 @@ import sys
 import cv2
 import numpy as np
 import torch
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN = r"E:/乒乓球动作识别"
@@ -33,7 +34,7 @@ import tbl44_maskline as ML  # noqa: E402
 import tbl44_sam2 as S2     # noqa: E402
 from tbl44_posegrid import load_grays  # noqa: E402
 
-OUT50 = r"E:/pingpong_data/_wb_050"
+OUT50 = DATA_ROOT + "/_wb_050"
 IN_H, IN_W = 360, 640
 
 
@@ -198,7 +199,7 @@ def main():
     model = UNet34(attn=attn).to(dev).eval()
     model.load_state_dict(sd)
     print("模型 attention=%s" % attn, flush=True)
-    idx = json.load(open(r"E:/pingpong_data/_wb_044/tbl44_index.json", encoding="utf-8"))
+    idx = json.load(open(DATA_ROOT + "/_wb_044/tbl44_index.json", encoding="utf-8"))
     sks = a.session or sorted(k for k, v in idx.items() if v.get("corners"))
     rows = []
     print("%-26s %6s %6s %6s %8s" % ("场次", "掩膜%", "候选", "白线", "方式"), flush=True)

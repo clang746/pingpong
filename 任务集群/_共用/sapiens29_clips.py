@@ -7,9 +7,10 @@
 import csv
 import os
 import sqlite3
+from paths import DATA_ROOT
 
-DB = 'file:E:/pingpong_data/platform/pingpong.db?mode=ro'
-OUT = r'E:\pingpong_data\_wb_029'
+DB = 'file:<DATA_ROOT>/platform/pingpong.db?mode=ro'
+OUT = r'<DATA_ROOT>/_wb_029'
 VIDS = [14, 17, 73, 74, 21]
 SPARE = 6
 WIN = 20.0

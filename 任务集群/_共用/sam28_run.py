@@ -60,6 +60,7 @@ import time
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -137,7 +138,7 @@ def corners_from_db(video_id):
     """本机：只读打开真库，videos.session_key -> table_calib(src='human')。"""
     if video_id is None:
         return None, {"why": "没给 --video-id"}
-    db = os.environ.get("PINGPONG_DB", "E:/pingpong_data/platform/pingpong.db")
+    db = os.environ.get("PINGPONG_DB", DATA_ROOT + "/platform/pingpong.db")
     con = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
     try:
         row = con.execute("select session_key from videos where id=?",

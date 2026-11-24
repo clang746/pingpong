@@ -19,8 +19,9 @@ import shutil
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_013"
+OUT = DATA_ROOT + "/_wb_013"
 DST = os.path.join(OUT, "错例")
 TMP = os.path.join(OUT, "_tmp_vid")
 SKELETON = [(5, 6), (5, 7), (7, 9), (6, 8), (8, 10), (5, 11), (6, 12),

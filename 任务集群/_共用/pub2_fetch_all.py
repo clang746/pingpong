@@ -8,8 +8,8 @@
 大小对得上的跳过；跑的过程中每 300 个文件刷新一次清单。
 
 用法：
-    python analysis/pub2_fetch_all.py --cd E:/pingpong_data/_wb_022/_dl/cd.json \
-        --out E:/pingpong_data/_wb_022/_dl/checklist.csv --jobs 6 [--limit 20]
+    python analysis/pub2_fetch_all.py --cd <DATA_ROOT>/_wb_022/_dl/cd.json \
+        --out <DATA_ROOT>/_wb_022/_dl/checklist.csv --jobs 6 [--limit 20]
 """
 import argparse
 import csv
@@ -23,6 +23,7 @@ import threading
 import time
 import zlib
 from concurrent.futures import ThreadPoolExecutor
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -138,8 +139,8 @@ class Server:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cd", default=r"E:\pingpong_data\_wb_022\_dl\cd.json")
-    ap.add_argument("--out", default=r"E:\pingpong_data\_wb_022\_dl\checklist.csv")
+    ap.add_argument("--cd", default=DATA_ROOT + "/_wb_022\_dl\cd.json")
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_022\_dl\checklist.csv")
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--refresh-every", type=int, default=300)

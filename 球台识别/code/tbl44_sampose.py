@@ -17,6 +17,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -30,7 +31,7 @@ import tbl44_sam2 as S2     # noqa: E402
 import tbl44_maskfit as MF  # noqa: E402
 import tbl44_maskline as ML  # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
+OUT = DATA_ROOT + "/_wb_044"
 
 
 def quad_to_pose(q, W, H):

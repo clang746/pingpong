@@ -7,6 +7,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -16,7 +17,7 @@ import tbl44_index as IDX   # noqa: E402
 from tbl44_posegrid import load_grays   # noqa: E402
 import tbl44_sam as S       # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
+OUT = DATA_ROOT + "/_wb_044"
 EPS = (0.006, 0.010, 0.015, 0.022, 0.032, 0.045, 0.065, 0.09)
 
 

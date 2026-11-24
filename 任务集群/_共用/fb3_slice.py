@@ -22,8 +22,9 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_019"
+OUT = DATA_ROOT + "/_wb_019"
 UP = os.path.join(OUT, "upload")
 VIDS = (14, 65, 66, 70, 71, 72, 73, 74)
 HALF = 0.75
@@ -53,7 +54,7 @@ def main():
         wd = todo[vid][0]["video"] and None
         # work_dir 从库里取（只读）
         import sqlite3
-        con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro",
+        con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro",
                              uri=True, timeout=30)
         v = con.execute("SELECT stored_path, work_dir FROM videos WHERE id=?", (vid,)).fetchone()
         con.close()

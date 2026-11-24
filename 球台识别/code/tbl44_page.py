@@ -6,7 +6,7 @@
 机位怎么摆，看出来的都是"标准球台 + 相机站在哪"。
 
     python analysis/tbl44_page.py
-产物：E:\\pingpong_data\\_wb_044\\球台结果\\index.html（含内嵌图片，双击可看）
+产物：<DATA_ROOT>/_wb_044\\球台结果\\index.html（含内嵌图片，双击可看）
 """
 import base64
 import json
@@ -15,12 +15,13 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tbl44_geom as G       # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
+OUT = DATA_ROOT + "/_wb_044"
 PAGE_DIR = os.path.join(OUT, "球台结果")
 W3D, H3D = 760, 470
 

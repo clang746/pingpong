@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """核对:被串片标注占位的 10 处里,打分表到底有几处有值可补。"""
 import csv, io, os, re, sys, collections
+from paths import DATA_ROOT
 sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
 
@@ -13,7 +14,7 @@ def rows(p):
     return []
 
 
-sheet = rows(r"E:\pingpong_data\待打分\打分表.csv")
+sheet = rows(DATA_ROOT + "/待打分\打分表.csv")
 by = collections.defaultdict(dict)
 for r in sheet:
     v = (r.get("视频文件名") or "").strip()

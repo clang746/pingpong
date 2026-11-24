@@ -13,8 +13,9 @@ import os
 import sqlite3
 
 import cv2
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_025"
+OUT = DATA_ROOT + "/_wb_025"
 SEQ = os.path.join(OUT, "seq")
 N = 30
 
@@ -26,7 +27,7 @@ def main():
     first = {}
     for r in frames:
         first.setdefault(r["category"], r)
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro", uri=True)
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro", uri=True)
     paths = {r[0]: r[1] for r in con.execute("SELECT id, stored_path FROM videos")}
     con.close()
 

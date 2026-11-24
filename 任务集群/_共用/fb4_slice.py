@@ -16,8 +16,9 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_020"
+OUT = DATA_ROOT + "/_wb_020"
 UP = os.path.join(OUT, "upload")
 HALF = 0.75
 LIMIT_MB = 30.0
@@ -60,7 +61,7 @@ def main():
                          "n_f": n_f, "n_b": n_b, "wd": rs[0]["work_dir"]})
 
     import sqlite3
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro",
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro",
                           uri=True, timeout=30)
     SRC = {r[0]: r[1] for r in con.execute("SELECT id, stored_path FROM videos")}
     HGT = {r[0]: int(r[1] or 720) for r in con.execute("SELECT id, height FROM videos")}

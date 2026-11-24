@@ -14,10 +14,11 @@ import argparse
 import os
 import subprocess
 import sys
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WB = r"E:\pingpong_data\_wb_022"
-DL17 = r"E:\pingpong_data\_wb_017\_dl"          # 017 留下的标注与中央目录（只读）
+WB = DATA_ROOT + "/_wb_022"
+DL17 = DATA_ROOT + "/_wb_017\_dl"          # 017 留下的标注与中央目录（只读）
 SEG_OUT = os.path.join(WB, "pub_segments_full.csv")
 REMOTE_DIR = "/gemini/code/pub022"
 

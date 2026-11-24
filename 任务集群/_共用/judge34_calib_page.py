@@ -9,7 +9,7 @@
 
 用法（本机）：
 
-    python analysis/judge34_calib_page.py --out E:\\pingpong_data\\_wb_034
+    python analysis/judge34_calib_page.py --out <DATA_ROOT>/_wb_034
 """
 
 import argparse
@@ -21,6 +21,7 @@ import random
 import sqlite3
 import sys
 import time
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -37,7 +38,7 @@ def load_rows(p):
 
 def video_map(ids):
     """真库只读：video_id -> 本机视频路径。"""
-    db = os.environ.get("PINGPONG_DB", "E:/pingpong_data/platform/pingpong.db")
+    db = os.environ.get("PINGPONG_DB", DATA_ROOT + "/platform/pingpong.db")
     con = sqlite3.connect("file:%s?mode=ro" % db, uri=True)
     out = {}
     try:
@@ -94,9 +95,9 @@ def visible_count(models, file):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=r"E:/pingpong_data/_wb_034")
-    ap.add_argument("--work025", default=r"E:/pingpong_data/_wb_025")
-    ap.add_argument("--judge", default=r"E:/pingpong_data/骨架判断.csv")
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_034")
+    ap.add_argument("--work025", default=DATA_ROOT + "/_wb_025")
+    ap.add_argument("--judge", default=DATA_ROOT + "/骨架判断.csv")
     ap.add_argument("--render", action="store_true", default=True, help="调 judge34_render 出图")
     ap.add_argument("--no-render", dest="render", action="store_false")
     args = ap.parse_args()
@@ -220,7 +221,7 @@ button.primary{background:#1668dc;color:#fff;border-color:#1668dc}
 .note{flex:1;min-width:180px;font-size:12px;padding:5px 8px;border:1px solid #ccc;border-radius:6px}
 </style></head><body>
 <header><h1>任务-034 · 补判 25 张（每类随便挑的，看不到模型名）</h1>
-<div class="bar"><span>每类随便挑了几张，请照原来的方式判：看哪一张的关节点最贴人。判完点「导出」，把 <b>骨架判断_补.csv</b> 放进 <code>E:\\pingpong_data\\_wb_034\\</code>。大约 10–15 分钟。</span>
+<div class="bar"><span>每类随便挑了几张，请照原来的方式判：看哪一张的关节点最贴人。判完点「导出」，把 <b>骨架判断_补.csv</b> 放进 <code><DATA_ROOT>/_wb_034\\</code>。大约 10–15 分钟。</span>
 <button class="primary" onclick="exp()">导出 骨架判断_补.csv</button>
 <button onclick="clr()">清空</button><span id="stat" style="color:#666"></span></div></header>
 __BODY__

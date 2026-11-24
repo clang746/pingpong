@@ -20,11 +20,12 @@
         [--max-seconds 30] [--no-stroke-marks]
     例:
     python render_skeleton_video.py \
-        E:/pingpong_data/reference_analysis/forehand_loop/school_team__wide__002_3de882
+        <DATA_ROOT>/reference_analysis/forehand_loop/school_team__wide__002_3de882
 """
 import argparse, glob, os, sys
 import numpy as np
 import cv2
+from paths import DATA_ROOT
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 except Exception:
@@ -59,7 +60,7 @@ def main():
     args = ap.parse_args()
 
     if args.batch:
-        RA = "E:/pingpong_data/reference_analysis"
+        RA = DATA_ROOT + "/reference_analysis"
         done, skip = 0, 0
         for npz in sorted(glob.glob(os.path.join(RA, "*", "*",
                                                  "*_keypoints.npz"))):
@@ -79,7 +80,7 @@ def main():
             except Exception as e:
                 print("  出错:", e)
         # 汇总到一个文件夹,方便集中看(硬链接,不占额外磁盘)
-        HUB = "E:/pingpong_data/骨架视频"
+        HUB = DATA_ROOT + "/骨架视频"
         os.makedirs(HUB, exist_ok=True)
         n_hub = 0
         for src in sorted(glob.glob(os.path.join(RA, "*", "*",

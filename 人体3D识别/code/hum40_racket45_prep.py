@@ -2,12 +2,12 @@
 """任务-045 第 1 步 · 把 racket45 的拍子压成"页面够用"的模板（跟着手一起转，不逐帧塞）。
 
 输入（Claude 的产物，只读）：
-  E:\\pingpong_data\\_claude_手部诊断\\racket\\racket45_<段>.npz
+  <DATA_ROOT>/_claude_手部诊断\\racket\\racket45_<段>.npz
     blade (T,36,3) 拍面中面轮廓（相机系，米）、handle (T,2,3) 柄尾/拍肩、normal (T,3) 正手面法向、
     grip_theta (45,) 让位后握拍手指、hand/grip、hand3d_cam (T,21,3)
-  E:\\pingpong_data\\_claude_手部诊断\\out\\hand43_<段>.npz（只为拿该段手的大小 mano_scale）
+  <DATA_ROOT>/_claude_手部诊断\\out\\hand43_<段>.npz（只为拿该段手的大小 mano_scale）
 
-输出：E:\\pingpong_data\\_wb_040\\rack\\<段>.npz
+输出：<DATA_ROOT>/_wb_040\\rack\\<段>.npz
   T (21,3) int16 握拍手模板关节（显示系、腕原点、毫米）
   V (778,3) int16 握拍手模板网格（grip_theta 让位后的手形）
   blade (36,3) float 拍面轮廓、handle8 (8,3) 拍柄方条 8 角、normal (3,) 正手面法向
@@ -27,8 +27,9 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
-DATA = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+DATA = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 RACK_SRC = os.path.join(DATA, "_claude_手部诊断", "racket")
 H43_SRC = os.path.join(DATA, "_claude_手部诊断", "out")
 DST = os.path.join(DATA, "_wb_040", "rack")

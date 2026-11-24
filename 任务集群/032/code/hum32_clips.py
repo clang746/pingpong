@@ -6,20 +6,21 @@
 每段帧数不少于 2 秒（兜底）。只列清单，不剪视频——剪片在服务器跑的时候做。
 
 输入：
-- E:/pingpong_data/_wb_025/挑中的画面.csv
-- E:/pingpong_data/_wb_012/camera_segments.json（fps；视频 21 用平台库只读补）
+- <DATA_ROOT>/_wb_025/挑中的画面.csv
+- <DATA_ROOT>/_wb_012/camera_segments.json（fps；视频 21 用平台库只读补）
 输出：
-- E:/pingpong_data/_wb_032/clips.csv，列：video_id,session_key,start_frame,end_frame,
+- <DATA_ROOT>/_wb_032/clips.csv，列：video_id,session_key,start_frame,end_frame,
   frames_ids(含的难画面帧号，分号分隔),fps,duration_s
 """
 import csv
 import json
 import os
 import sqlite3
+from paths import DATA_ROOT
 
-PICKED = r"E:\pingpong_data\_wb_025\挑中的画面.csv"
-CAMSEG = r"E:\pingpong_data\_wb_012\camera_segments.json"
-OUT = r"E:\pingpong_data\_wb_032\clips.csv"
+PICKED = DATA_ROOT + "/_wb_025\挑中的画面.csv"
+CAMSEG = DATA_ROOT + "/_wb_012\camera_segments.json"
+OUT = DATA_ROOT + "/_wb_032\clips.csv"
 PAD_S = 1.5          # 前后各 1.5 秒
 MIN_S = 2.0          # 合并后每段最少 2 秒
 GAP_S = 2.0          # 间隔小于 2 秒就合并
@@ -29,7 +30,7 @@ def main():
     rows = list(csv.DictReader(open(PICKED, encoding="utf-8-sig")))
     camseg = json.load(open(CAMSEG, encoding="utf-8"))
 
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro", uri=True)
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro", uri=True)
     db = {r[0]: r[1:] for r in con.execute("SELECT id,fps,n_frames FROM videos")}
     con.close()
 

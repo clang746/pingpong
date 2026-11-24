@@ -25,10 +25,11 @@ import numpy as np
 
 import hum40_contact as C
 import hum40_hand_attach as HA
+from paths import DATA_ROOT
 
-HANDS = r"E:\pingpong_data\_wb_040\hands"
-RAW = r"E:\pingpong_data\_wb_040\hands_hamer_raw"
-NPZ_DIR = r"E:\pingpong_data\_wb_040\npz"
+HANDS = DATA_ROOT + "/_wb_040\hands"
+RAW = DATA_ROOT + "/_wb_040\hands_hamer_raw"
+NPZ_DIR = DATA_ROOT + "/_wb_040\npz"
 WIN = 9  # 朝向滑动平均窗口（帧）；30fps 下 ≈0.3s，够稳又不失真
 
 

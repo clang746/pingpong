@@ -1,0 +1,78 @@
+{
+  "url": "https://api.github.com/repos/clang746/pingpong/issues/6",
+  "repository_url": "https://api.github.com/repos/clang746/pingpong",
+  "labels_url": "https://api.github.com/repos/clang746/pingpong/issues/6/labels{/name}",
+  "comments_url": "https://api.github.com/repos/clang746/pingpong/issues/6/comments",
+  "events_url": "https://api.github.com/repos/clang746/pingpong/issues/6/events",
+  "html_url": "https://github.com/clang746/pingpong/issues/6",
+  "id": 6285249475,
+  "node_id": "I_kwDOVVbjo88AAAABdqFLww",
+  "number": 6,
+  "title": "负责人移交：球的 3D 轨迹 + 旋转（任务-031）",
+  "user": {
+    "login": "clang746",
+    "id": 227947454,
+    "node_id": "U_kgDODZYzvg",
+    "avatar_url": "https://avatars.githubusercontent.com/u/227947454?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/clang746",
+    "html_url": "https://github.com/clang746",
+    "followers_url": "https://api.github.com/users/clang746/followers",
+    "following_url": "https://api.github.com/users/clang746/following{/other_user}",
+    "gists_url": "https://api.github.com/users/clang746/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/clang746/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/clang746/subscriptions",
+    "organizations_url": "https://api.github.com/users/clang746/orgs",
+    "repos_url": "https://api.github.com/users/clang746/repos",
+    "events_url": "https://api.github.com/users/clang746/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/clang746/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "labels": [
+
+  ],
+  "state": "open",
+  "locked": false,
+  "assignees": [
+
+  ],
+  "milestone": null,
+  "comments": 0,
+  "created_at": "2026-11-09T11:32:41Z",
+  "updated_at": "2026-11-09T11:32:41Z",
+  "closed_at": null,
+  "assignee": null,
+  "author_association": "OWNER",
+  "active_lock_reason": null,
+  "sub_issues_summary": {
+    "total": 0,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "issue_dependencies_summary": {
+    "blocked_by": 0,
+    "total_blocked_by": 0,
+    "blocking": 0,
+    "total_blocking": 0
+  },
+  "body": "负责人把任务-031 做到一半的东西移交给方向二，放在 directions/d2_ball_contact/负责人交接-031-球的3D与旋转/（README.md 先看）。它能干的事：输入「画面上每帧球在哪 + 球台四个角」，输出球的 3D 轨迹、上旋/下旋、大概转速和落点——方向二找到的 2D 球轨迹正好是它的输入。现状：合成数据上已考过（3D 位置/旋转类型/落点都有数），真实视频还没验证；接不接、接了往下怎么做，由方向二自己定，负责人不再继续做。有问题在这个议题里留言。",
+  "closed_by": null,
+  "reactions": {
+    "url": "https://api.github.com/repos/clang746/pingpong/issues/6/reactions",
+    "total_count": 0,
+    "+1": 0,
+    "-1": 0,
+    "laugh": 0,
+    "hooray": 0,
+    "confused": 0,
+    "heart": 0,
+    "rocket": 0,
+    "eyes": 0
+  },
+  "timeline_url": "https://api.github.com/repos/clang746/pingpong/issues/6/timeline",
+  "performed_via_github_app": null,
+  "state_reason": null,
+  "pinned_comment": null
+}

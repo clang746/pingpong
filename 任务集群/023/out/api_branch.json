@@ -1,0 +1,59 @@
+{
+  "name": "members",
+  "commit": {
+    "sha": "06aae4eb4f308e5c68c02e56aa61c94f9986043c",
+    "node_id": "C_kwDOVVbjo9oAKDA2YWFlNGViNGYzMDhlNWM2OGMwMmU1NmFhNjFjOTRmOTk4NjA0M2M",
+    "commit": {
+      "author": {
+        "name": "WorkBuddy",
+        "email": "workbuddy@local",
+        "date": "2026-11-04T03:36:44Z"
+      },
+      "committer": {
+        "name": "WorkBuddy",
+        "email": "workbuddy@local",
+        "date": "2026-11-04T10:00:01Z"
+      },
+      "message": "组员任务包：四个方向规范（限期一个月）",
+      "tree": {
+        "sha": "94324c89687a099b7a066907b047e2f825dd6063",
+        "url": "https://api.github.com/repos/clang746/pingpong/git/trees/94324c89687a099b7a066907b047e2f825dd6063"
+      },
+      "url": "https://api.github.com/repos/clang746/pingpong/git/commits/06aae4eb4f308e5c68c02e56aa61c94f9986043c",
+      "comment_count": 0,
+      "verification": {
+        "verified": false,
+        "reason": "unsigned",
+        "signature": null,
+        "payload": null,
+        "verified_at": null
+      }
+    },
+    "url": "https://api.github.com/repos/clang746/pingpong/commits/06aae4eb4f308e5c68c02e56aa61c94f9986043c",
+    "html_url": "https://github.com/clang746/pingpong/commit/06aae4eb4f308e5c68c02e56aa61c94f9986043c",
+    "comments_url": "https://api.github.com/repos/clang746/pingpong/commits/06aae4eb4f308e5c68c02e56aa61c94f9986043c/comments",
+    "author": null,
+    "committer": null,
+    "parents": [
+
+    ]
+  },
+  "_links": {
+    "self": "https://api.github.com/repos/clang746/pingpong/branches/members",
+    "html": "https://github.com/clang746/pingpong/tree/members"
+  },
+  "protected": false,
+  "protection": {
+    "enabled": false,
+    "required_status_checks": {
+      "enforcement_level": "off",
+      "contexts": [
+
+      ],
+      "checks": [
+
+      ]
+    }
+  },
+  "protection_url": "https://api.github.com/repos/clang746/pingpong/branches/members/protection"
+}

@@ -23,6 +23,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -32,7 +33,7 @@ import tbl44_index as IDX  # noqa: E402
 from tbl44_posegrid import load_grays   # noqa: E402
 import tbl44_truthcheck as TC          # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
+OUT = DATA_ROOT + "/_wb_044"
 
 
 def diag_ratio(q):

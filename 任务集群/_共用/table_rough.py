@@ -16,12 +16,13 @@ import sqlite3
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import table_detect as TD
 
-DB = r"E:\pingpong_data\platform\pingpong.db"
-CACHE = r"E:\pingpong_data\table_cache"
+DB = DATA_ROOT + "/platform\pingpong.db"
+CACHE = DATA_ROOT + "/table_cache"
 
 
 def rough_table_center(bg):
@@ -64,7 +65,7 @@ def main():
     args = ap.parse_args()
 
     manifest = load_manifest()
-    labels_path = r"E:\pingpong_data\table_label_results.json"
+    labels_path = DATA_ROOT + "/table_label_results.json"
     labels = json.load(open(labels_path, encoding="utf-8")) if os.path.exists(labels_path) else {}
 
     # 找视频路径：manifest 没有存 stored_path，从 db 反查

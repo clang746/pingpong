@@ -5,7 +5,7 @@
 **这个文件是"真值侧"**：只有它和 `tbl36_eval.py` 可以读 `table_calib`。
 出提议那一侧（`tbl36_propose/quad/geom/sam/depth/run`）只许读 `sessions.json`。
 
-产物（`E:\\pingpong_data\\_wb_036\\`）：
+产物（`<DATA_ROOT>/_wb_036\\`）：
     sessions.json      只有 场次名 / ref_video_id / W / H / 有没有背景帧   ← 出提议侧只读这份
     truth_summary.json 类别 / 分组 / 人标四角 / 真值来源 / PnP 误差 / 长边   ← 只给 eval 和 page
     inputs_check.md    29 行逐场次清单（含服务器上有没有视频，第 1 步回填）
@@ -19,10 +19,11 @@ import cv2
 import numpy as np
 
 import tbl36_geom as G
+from paths import DATA_ROOT
 
-DB = r"E:/pingpong_data/platform/pingpong.db"
-BG = r"E:\pingpong_data\platform\table_bg"
-OUT = r"E:\pingpong_data\_wb_036"
+DB = DATA_ROOT + "/platform/pingpong.db"
+BG = DATA_ROOT + "/platform\table_bg"
+OUT = DATA_ROOT + "/_wb_036"
 
 FIXED12 = ["ball_trajectory__side", "联调测试", "ball_trajectory__back",
            "ball_trajectory__front_side", "matches__009_8dc3d0", "matches__010_d3938c",

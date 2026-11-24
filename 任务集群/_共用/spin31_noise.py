@@ -9,7 +9,7 @@
   2. 缺失：TTST 标注是全的（40/40 无 NaN），量不到真实漏检率；用升级版
      评估脚本的 Drop_transform(0.1, 0.1) 作依据，设 p_drop=0.10，写明出处。
   3. 帧率：训练时 20–65 fps 随机（升级版 data.py:69），评估 50 fps。
-  输出 E:/pingpong_data/_wb_031/noise_model.json（服务器版写 out/ 下）。
+  输出 <DATA_ROOT>/_wb_031/noise_model.json（服务器版写 out/ 下）。
 
 命令（服务器）
   /gemini/code/envs/spin31/bin/python analysis/spin31_noise.py \
@@ -22,6 +22,7 @@ import json
 import os
 
 import numpy as np
+from paths import DATA_ROOT
 
 
 def robust_sigma(x):

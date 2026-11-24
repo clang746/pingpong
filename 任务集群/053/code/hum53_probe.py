@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import sys
+from paths import DATA_ROOT
 
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 import numpy as np                                        # noqa: E402
@@ -25,7 +26,7 @@ import hand43_mano as HM                                  # noqa: E402
 import hand43_track as HT                                 # noqa: E402
 import hand43_prior as HP                                 # noqa: E402
 
-COMMON = r"E:\pingpong_data\_claude_手部诊断\常识"
+COMMON = DATA_ROOT + "/_claude_手部诊断\常识"
 BACK = {"反手弧圈", "反手弹击", "反手搓球", "反手推挡", "反手拨球"}
 
 
@@ -58,7 +59,7 @@ def run_one(mano, name, tech, cfg_upd, fr):
         up_h = s * (n_h @ ctx["up"])                                # (T,5) 各假设的击球面·上
     # 现行 racket45 拟合的拍面（页面/重算后的拍子）；和考卷快照 face_ref 可能不同
     up_npz = None
-    rp = os.path.join(r"E:\pingpong_data\_claude_手部诊断\racket", "racket45_" + name + ".npz")
+    rp = os.path.join(DATA_ROOT + "/_claude_手部诊断\racket", "racket45_" + name + ".npz")
     if os.path.exists(rp):
         a2 = np.asarray(np.load(rp, allow_pickle=True)["R_rh"], float)[:, 2]
         up_npz = s * (np.einsum("tij,j->ti", r["R0"], HP.unit(a2)) @ ctx["up"])

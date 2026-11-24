@@ -13,8 +13,9 @@ import glob
 import os
 
 import numpy as np
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_025"
+OUT = DATA_ROOT + "/_wb_025"
 frames = list(csv.DictReader(open(os.path.join(OUT, "frames", "index.csv"),
                                   encoding="utf-8-sig")))
 
@@ -30,7 +31,7 @@ def main():
         vid = int(r["video_id"])
         if vid not in byv or "cache" not in byv[vid]:
             con = __import__("sqlite3").connect(
-                "file:E:/pingpong_data/platform/pingpong.db?mode=ro", uri=True)
+                "file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro", uri=True)
             wd = con.execute("SELECT work_dir FROM videos WHERE id=?", (vid,)).fetchone()[0]
             con.close()
             f = glob.glob(os.path.join(wd, "*_keypoints.npz"))[0]

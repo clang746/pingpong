@@ -15,7 +15,7 @@
 
 命令：
   python analysis/judge34_fill.py --cfg analysis/judge34_cfg_pose025.json \
-      --out E:/pingpong_data/_wb_034 --agree E:/pingpong_data/_wb_034/一致率.csv
+      --out <DATA_ROOT>/_wb_034 --agree <DATA_ROOT>/_wb_034/一致率.csv
 """
 
 import argparse
@@ -26,6 +26,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -190,7 +191,7 @@ def main():
     anchor = R.load_npz(os.path.join(workdir, "anchor.npz"))
     aidx = R.index_of(anchor)
     import sqlite3
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro", uri=True)
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro", uri=True)
     vmap = {str(v): p for v, p in con.execute("select id, stored_path from videos")}
     con.close()
 
@@ -282,7 +283,7 @@ button.primary{background:#1668dc;color:#fff;border-color:#1668dc}
 .note{flex:1;min-width:180px;font-size:12px;padding:5px 8px;border:1px solid #ccc;border-radius:6px}
 </style></head><body>
 <header><h1>任务-034 · 待复核 %d 张（看不到模型名）</h1>
-<div class="bar"><span><b>模型的话只供参考，请以你看到的为准。</b>判完点「导出」，把 <b>骨架判断_复核_raw.csv</b> 放进 <code>E:\\pingpong_data\\_wb_034\\</code>。</span>
+<div class="bar"><span><b>模型的话只供参考，请以你看到的为准。</b>判完点「导出」，把 <b>骨架判断_复核_raw.csv</b> 放进 <code><DATA_ROOT>/_wb_034\\</code>。</span>
 <button class="primary" onclick="exp()">导出 骨架判断_复核_raw.csv</button>
 <button onclick="clr()">清空</button><span id="stat" style="color:#666"></span></div></header>
 __BODY__

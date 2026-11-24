@@ -19,6 +19,7 @@ import json
 import os
 import sqlite3
 import sys
+from paths import DATA_ROOT
 
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
@@ -29,7 +30,7 @@ from tbl2_check import check          # noqa: E402
 from tbl2_train import (build_model, load_bases, predict, SAMPLES,  # noqa: E402
                         cv2_to_float, canvas_to_orig, to_canvas, decode, ring, OUT)
 
-DB = os.environ.get("PINGPONG_DB", r"E:\pingpong_data\platform\pingpong.db")
+DB = os.environ.get("PINGPONG_DB", DATA_ROOT + "/platform\pingpong.db")
 BG = os.path.join(os.path.dirname(DB), "table_bg")
 
 

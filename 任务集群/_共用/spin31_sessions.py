@@ -5,13 +5,13 @@
   从真库（file:...?mode=ro）读 table_calib(src='human') 的 20 个场次，
   剔除 table_unusable 里的；每个场次查 videos 表拿视频 id/stored_path/宽高/fps。
   镜头判定用两份 json（任务单指的「011 不动区间 + 012 漂移结论」）：
-    - E:/pingpong_data/_wb_011/camera_segments.json：longest_still_range_frame（最长不动区间，帧）
-    - E:/pingpong_data/_wb_012/camera_segments.json：ORB 重做版，calib_frame、
+    - <DATA_ROOT>/_wb_011/camera_segments.json：longest_still_range_frame（最长不动区间，帧）
+    - <DATA_ROOT>/_wb_012/camera_segments.json：ORB 重做版，calib_frame、
       usable_5px/usable_20px/usable_40px（相对标定帧向前/向后各可用多少秒）、
       off_median_px/off_p90_px、drift_slope_px_per_sec、drift_linear_r2
   可用窗口 = 011 不动区间 ∩ (calib_frame ± usable_20px×fps)；窗口 ≥5 s 才可用。
   001 那种「斜率大 + R² 高」的单向摇（012 结论：28 px/s、R²=0.78）直接弃。
-  坐标对得上检查：四角标在 E:/pingpong_data/platform/table_bg/<ref_video_id>.jpg；
+  坐标对得上检查：四角标在 <DATA_ROOT>/platform/table_bg/<ref_video_id>.jpg；
   只对「参考视频本身」硬卡 bg 图宽高 vs open_video 宽高；同场次其他视频分辨率不同
   是正常的（切片），记角点缩放比 = 宽_视频 / 宽_bg。
 
@@ -19,7 +19,7 @@
   python analysis/spin31_sessions.py            # 生成 _wb_031/sessions.csv
   python analysis/spin31_sessions.py --verbose  # 额外打印每行判断
 
-输出  E:/pingpong_data/_wb_031/sessions.csv
+输出  <DATA_ROOT>/_wb_031/sessions.csv
   列：场次, 视频, stored_path, fps, 宽_库, 高_库, 宽_bg, 高_bg, 宽_视频, 高_视频,
       角点缩放比, 四角像素, 背景参考视频, 标定帧_012, 镜头不动区间_帧, 漂移窗口_帧,
       可用窗口_帧, 窗口长_s, 中位漂移px1920, P90漂移px1920, 漂移斜率px每秒,
@@ -32,11 +32,12 @@ import json
 import os
 import sqlite3
 import sys
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # 路径一律从环境变量读，默认值是负责人本机的布局（组员按自己的目录改这两个变量即可）
-PINGPONG_DATA = os.environ.get("PINGPONG_DATA", r"E:/pingpong_data")
+PINGPONG_DATA = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 SPIN31_ROOT = os.environ.get("SPIN31_ROOT", os.path.join(PINGPONG_DATA, "_wb_031"))
 DB = "file:" + os.path.join(PINGPONG_DATA, "platform", "pingpong.db").replace("\\", "/") + "?mode=ro"
 BG_DIR = os.path.join(PINGPONG_DATA, "platform", "table_bg")

@@ -13,8 +13,9 @@ import argparse
 import os
 import sqlite3
 import time
+from paths import DATA_ROOT
 
-DB = os.environ.get("PINGPONG_DB") or r"E:\pingpong_data\platform\pingpong.db"
+DB = os.environ.get("PINGPONG_DB") or DATA_ROOT + "/platform\pingpong.db"
 
 
 def main():

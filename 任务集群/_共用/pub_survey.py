@@ -7,8 +7,9 @@
 """
 import csv
 import os
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_017\pub_datasets.csv"
+OUT = DATA_ROOT + "/_wb_017\pub_datasets.csv"
 
 COLS = ["名称", "论文链接", "下载页链接", "技术类别", "片段数", "总时长",
         "帧率", "分辨率", "机位", "自带骨架", "许可名称", "许可关键句",

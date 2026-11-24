@@ -3,13 +3,14 @@ r"""racket45 · 纯 3D 渲染核对图（只有手的网格和拍子，**没有�
 
 每段挑 8 帧：上排 = 相机视角，下排 = 绕竖直轴转 90° 的侧视角（看拍面朝向）。
 用法：python analysis/racket45_render.py H_hum40_v74_766_923 [帧数]
-输出：E:\pingpong_data\_claude_手部诊断\racket\render_<段>.png
+输出：<DATA_ROOT>/_claude_手部诊断\racket\render_<段>.png
 """
 import os
 import sys
 
 import numpy as np
 import matplotlib
+from paths import DATA_ROOT
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import PolyCollection

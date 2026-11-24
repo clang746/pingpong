@@ -10,6 +10,7 @@
 import glob
 import os
 import sys
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 

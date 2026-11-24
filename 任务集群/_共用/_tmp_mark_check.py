@@ -1,14 +1,15 @@
 # -*- coding: utf-8 -*-
 """把球台四角画到背景帧：红=人工标定，蓝=detect_table 自动检测，让用户核对。"""
 import sys, os
+from paths import DATA_ROOT
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cv2
 import numpy as np
 import table_detect as TD
 
-VIDEO = r"E:\pingpong_data\dataset\backhand_push_block\ball_trajectory__side__002.mp4"
+VIDEO = DATA_ROOT + "/dataset\backhand_push_block\ball_trajectory__side__002.mp4"
 HUMAN = np.array([[255, 531], [415, 406], [966, 406], [1156, 530]], float)
-OUT = r"E:\pingpong_data\table_mark_check.jpg"
+OUT = DATA_ROOT + "/table_mark_check.jpg"
 
 bg = TD.background(VIDEO)
 img = bg.copy()

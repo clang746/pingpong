@@ -29,13 +29,14 @@ import sys
 
 import numpy as np
 import cv2
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tbl44_geom as G       # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
-DB = r"E:/pingpong_data/platform/pingpong.db"
+OUT = DATA_ROOT + "/_wb_044"
+DB = DATA_ROOT + "/platform/pingpong.db"
 
 RMS_OK = 3.0
 F_LO, F_HI = 0.4, 1.6
@@ -45,7 +46,7 @@ def human_focals():
     """从 _wb_040 的 npz 里读现成的人体模型 focal（video 名 → f）。"""
     import glob as g
     res = {}
-    for p in g.glob(r"E:/pingpong_data/_wb_040/**/*.npz", recursive=True):
+    for p in g.glob(DATA_ROOT + "/_wb_040/**/*.npz", recursive=True):
         try:
             d = np.load(p, allow_pickle=True)
         except Exception:

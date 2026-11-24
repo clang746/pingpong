@@ -33,8 +33,8 @@ A 与 B/C 冲突时 **A 优先**（用户：真实性更重要），没压下去
   velmap       第二轮：上面的分段权重 + 锚点 + 伸展还原（--s0 指定）
 
 用法：
-  python analysis/hum47_fit_r2.py --variant a_upperfree,b_anchor,c_restore --all --out-root E:/pingpong_data/_wb_047/r2_step0 --jobs 2
-  python analysis/hum47_fit_r2.py --variant velmap --s0 0.8 --all --out-npz E:/pingpong_data/_wb_047/pz_r2 --jobs 2
+  python analysis/hum47_fit_r2.py --variant a_upperfree,b_anchor,c_restore --all --out-root <DATA_ROOT>/_wb_047/r2_step0 --jobs 2
+  python analysis/hum47_fit_r2.py --variant velmap --s0 0.8 --all --out-npz <DATA_ROOT>/_wb_047/pz_r2 --jobs 2
 """
 import argparse
 import glob
@@ -47,6 +47,7 @@ import numpy as np
 import scipy.sparse as sp
 from scipy.ndimage import median_filter, uniform_filter1d
 from scipy.optimize import least_squares
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, r"E:\乒乓球动作识别\analysis")
@@ -57,10 +58,10 @@ import hum40_swivel as SW                      # noqa: E402
 import hum47_baseline as BL                    # noqa: E402
 import hum47_fit_extrema as HE                 # noqa: E402
 
-NPZ = r"E:/pingpong_data/_wb_040/npz"
-PNP = r"E:/pingpong_data/_wb_011/session_pnp.json"
-OLD_H = r"E:/pingpong_data/_wb_040/npz"
-R1 = r"E:/pingpong_data/_wb_047/pz"
+NPZ = DATA_ROOT + "/_wb_040/npz"
+PNP = DATA_ROOT + "/_wb_011/session_pnp.json"
+OLD_H = DATA_ROOT + "/_wb_040/npz"
+R1 = DATA_ROOT + "/_wb_047/pz"
 
 # 速度权重的形状参数（写死；s0 用命令行扫）
 VEL_MED = 3          # 3 帧中值
@@ -300,7 +301,7 @@ def main():
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--out-npz", default=None)
     ap.add_argument("--out-root", default=None)
-    ap.add_argument("--csv", default=r"E:/pingpong_data/_wb_047/r2.csv")
+    ap.add_argument("--csv", default=DATA_ROOT + "/_wb_047/r2.csv")
     ap.add_argument("--jobs", type=int, default=1)
     a = ap.parse_args()
     names = a.segs or sorted(os.path.basename(p)[2:-4] for p in glob.glob(os.path.join(NPZ, "F_hum40_*.npz")))

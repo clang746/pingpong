@@ -8,7 +8,7 @@
              必须先在「脚真看得见」的帧上假装看不见、和真脚 k 比；再试用露脚帧实测的比例。
 第 3 步 身高：鼻子到脚跟 ×1.07；按 1.55–1.80 m 粗核（看不出性别）。
 
-产物都在 E:\\pingpong_data\\_wb_018\\：
+产物都在 <DATA_ROOT>/_wb_018\\：
   真脚逐帧.csv、真脚定尺度.csv、延长线逐帧.csv、延长线验证.csv、比例实测.csv、
   尺度总表.csv、sc18_scale.json、可疑\\*.jpg
 
@@ -23,6 +23,7 @@ import os
 import numpy as np
 
 import sc18_common as C
+from paths import DATA_ROOT
 
 OUT = C.ROOT
 THRS = (3.0, 5.0, 8.0, 12.0, 1e9)

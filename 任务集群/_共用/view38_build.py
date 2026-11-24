@@ -18,14 +18,15 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from video_io import open_video  # noqa: E402
 
-WB11 = r"E:\pingpong_data\_wb_011"
-WB12 = r"E:\pingpong_data\_wb_012"
-OUT = r"E:\pingpong_data\_wb_038"
+WB11 = DATA_ROOT + "/_wb_011"
+WB12 = DATA_ROOT + "/_wb_012"
+OUT = DATA_ROOT + "/_wb_038"
 HMR = os.path.join(OUT, "hmr")
 TL, TW, TH = 2.74, 1.525, 0.76
 FLOOR = -0.76
@@ -100,7 +101,7 @@ def main():
     datadir = os.path.join(OUT, "data")
     frdir = os.path.join(OUT, "frames")
     os.makedirs(datadir, exist_ok=True)
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro", uri=True)
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro", uri=True)
     paths = {r[0]: r[1] for r in con.execute("SELECT id, stored_path FROM videos").fetchall()}
     con.close()
     report = {}

@@ -1,0 +1,6 @@
+﻿vid,session,model,n_images,rms_cm_med,normal_deg_med,r2_med,dir_ok,ratio_med
+14,ball_trajectory__front_side,vda_l,22,7.34,3.81,0.994,22/22,
+66,matches__002_7fa8c6,vda_l,22,4.54,3.51,0.998,22/22,
+71,matches__007_c93429,vda_l,22,4.05,1.46,0.998,22/22,
+73,matches__009_8dc3d0,vda_l,22,3.445,2.92,0.999,22/22,
+74,matches__010_d3938c,vda_l,22,2.8,2.41,0.999,22/22,

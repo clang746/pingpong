@@ -17,6 +17,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -24,7 +25,7 @@ if HERE not in sys.path:
 import tbl44_geom as G     # noqa: E402
 import tbl44_index as IDX  # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
+OUT = DATA_ROOT + "/_wb_044"
 W_PT = os.path.join(OUT, "weights", "yolov8s-oiv7-finetuned.pt")
 
 TABLE_KEYS = ("table tennis table", "ping-pong table", "table_tennis_table")

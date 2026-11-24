@@ -35,6 +35,7 @@ import sys
 import numpy as np
 
 import importlib.util as _ilu
+from paths import DATA_ROOT
 _spec = _ilu.spec_from_file_location(
     "hum32_coords", os.path.join(os.path.dirname(os.path.abspath(__file__)), "hum32_coords.py"))
 _C = _ilu.module_from_spec(_spec)
@@ -299,7 +300,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("npz", nargs="*", help="npz 文件；也可以给目录")
     ap.add_argument("--csv", default="")
-    ap.add_argument("--pnp", default=r"E://pingpong_data//_wb_011//session_pnp.json",
+    ap.add_argument("--pnp", default=DATA_ROOT + "/_wb_011//session_pnp.json",
                     help="球台标定表；给了才算脚离地/穿地")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args()

@@ -8,7 +8,7 @@
 
 用法：
   python analysis/hum47_jitter_check.py                                  # 默认量 _wb_047/pz
-  python analysis/hum47_jitter_check.py --new E:/pingpong_data/_wb_047/pz_r2
+  python analysis/hum47_jitter_check.py --new <DATA_ROOT>/_wb_047/pz_r2
 
 口径（写死，不随结果改）：
   - 握拍手 = 右手（用户 11-13 确认 6 个视频都是右手；W.dom_arm 不可靠，不用）
@@ -24,8 +24,9 @@ import glob
 import os
 
 import numpy as np
+from paths import DATA_ROOT
 
-D = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+D = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 OLD = os.path.join(D, "_wb_040", "npz")
 GROUPS = {"握拍臂": [6, 8, 10], "另一臂": [5, 7, 9], "头躯干": [0, 1, 2, 3, 4, 11, 12], "腿": [13, 14, 15, 16]}
 SH, WR = 6, 10

@@ -26,9 +26,10 @@ from sklearn.metrics import f1_score, roc_auc_score
 from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from paths import DATA_ROOT
 
 warnings.filterwarnings("ignore")
-OUT = r"E:\pingpong_data\_wb_019"
+OUT = DATA_ROOT + "/_wb_019"
 F2D = ["wl2", "sw2", "el2", "rot2", "shw2", "old"]
 F3D = ["wl3", "sw3", "el3", "elf3", "rot3"]
 PAIRS = [("wl2", "wl3"), ("sw2", "sw3"), ("rot2", "rot3"), ("el2", "el3")]

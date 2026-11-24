@@ -30,14 +30,15 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tbl44_geom as G       # noqa: E402
 import tbl44_index as IDX    # noqa: E402
 
-W36 = r"E:/pingpong_data/_wb_036"
-OUT = r"E:/pingpong_data/_wb_044"
+W36 = DATA_ROOT + "/_wb_036"
+OUT = DATA_ROOT + "/_wb_044"
 CI = [0, 1, 4, 5]
 CI_NAMES = ["近右", "远右", "近左", "远左"]
 

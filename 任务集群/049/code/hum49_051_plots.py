@@ -7,11 +7,12 @@ import os
 import sys
 
 import matplotlib
+from paths import DATA_ROOT
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-W51 = r"E:/pingpong_data/_wb_051"
+W51 = DATA_ROOT + "/_wb_051"
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei"]
 plt.rcParams["axes.unicode_minus"] = False
 

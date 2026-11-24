@@ -1,0 +1,38 @@
+{
+ "n": 400,
+ "tried": 2722,
+ "pass_rate": 0.147,
+ "spin_class_names": [
+  "topspin",
+  "backspin",
+  "side",
+  "nospin"
+ ],
+ "spin_class_counts": [
+  126,
+  63,
+  99,
+  112
+ ],
+ "seed": 2031,
+ "t_max": 0.9,
+ "param_ranges": {
+  "CD": [
+   0.4,
+   0.5
+  ],
+  "CS": [
+   0.6,
+   1.5
+  ],
+  "e": [
+   0.87,
+   0.92
+  ],
+  "mu": [
+   0.15,
+   0.35
+  ]
+ },
+ "seconds": 8.8
+}

@@ -25,13 +25,14 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import fb_features as F2                     # noqa: E402
 
-OUT = r"E:\pingpong_data\_wb_013"
-CLIPS = r"E:\pingpong_data\_wb_011\clips"
+OUT = DATA_ROOT + "/_wb_013"
+CLIPS = DATA_ROOT + "/_wb_011\clips"
 VIDS = (14, 65, 66, 70, 71, 72, 73, 74)
 WIN = 0.30
 

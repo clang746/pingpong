@@ -2,15 +2,16 @@
 """任务-050 核对页：把服务器生成的叠加图打成单文件 HTML（图片 base64 内嵌）。
 
 AI 不看画面；这里只做打包和统计。用占位符替换，避免 CSS 里的 % 和 python 格式化冲突。
-输入  E:/pingpong_data/_wb_050/核对页/overlay/*.jpg
+输入  <DATA_ROOT>/_wb_050/核对页/overlay/*.jpg
       eval_al40_ref.json、labels_ext.json、eval_curve2_40.json
-输出  E:/pingpong_data/_wb_050/核对页/任务-050-主台核对页.html
+输出  <DATA_ROOT>/_wb_050/核对页/任务-050-主台核对页.html
 """
 import base64
 import json
 import os
+from paths import DATA_ROOT
 
-D = "E:/pingpong_data/_wb_050/核对页"
+D = DATA_ROOT + "/_wb_050/核对页"
 IMG = os.path.join(D, "overlay")
 OUT = os.path.join(D, "任务-050-主台核对页.html")
 

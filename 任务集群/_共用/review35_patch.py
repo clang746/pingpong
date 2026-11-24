@@ -20,6 +20,7 @@ import json
 import os
 import re
 import shutil
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 JS = os.path.join(HERE, "review35_autosave.js")
@@ -93,7 +94,7 @@ def ensure_judgement_files(d):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--data-root", default=r"E:\pingpong_data")
+    ap.add_argument("--data-root", default=DATA_ROOT)
     ap.add_argument("--scripts-root", default=HERE)
     ap.add_argument("--no-scripts", action="store_true", help="只改网页，不改生成脚本（测试用）")
     a = ap.parse_args()

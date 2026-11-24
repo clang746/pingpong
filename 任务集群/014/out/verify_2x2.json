@@ -1,0 +1,33 @@
+{
+ "过|≤30": [],
+ "过|>30": [],
+ "不过|≤30": [
+  {
+   "session_key": "ball_trajectory__side",
+   "err": 9.94,
+   "dev": 0.2770323675570402
+  }
+ ],
+ "不过|>30": [
+  {
+   "session_key": "ball_trajectory__front_side",
+   "err": 71.56,
+   "dev": 1.923091269934274
+  },
+  {
+   "session_key": "matches__010_d3938c",
+   "err": 50.85,
+   "dev": 0.8825014658602406
+  },
+  {
+   "session_key": "students__011_d51e49",
+   "err": 238.69,
+   "dev": 0.45286222228901885
+  },
+  {
+   "session_key": "联调测试",
+   "err": 286.78,
+   "dev": 1.9013914683319664
+  }
+ ]
+}

@@ -12,8 +12,9 @@ import csv
 import html
 import json
 import os
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_025"
+OUT = DATA_ROOT + "/_wb_025"
 PICK = os.path.join(OUT, "pick")
 
 
@@ -76,7 +77,7 @@ button.primary{background:#1668dc;color:#fff;border-color:#1668dc}
   <button class="primary" onclick="exp()">导出选择 CSV</button>
   <button onclick="top16()">每类自动取前 16</button>
   <button onclick="clr()">清空</button>
-  <span style="color:#666">选完点导出，把下载的文件放到 E:\\pingpong_data\\_wb_025\\ 下</span>
+  <span style="color:#666">选完点导出，把下载的文件放到 <DATA_ROOT>/_wb_025\\ 下</span>
  </div>
 </header>
 __BODY__

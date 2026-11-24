@@ -5,7 +5,7 @@
 **不自写取标注的逻辑**：训练那边（`retrain_with_labels.harvest_db`）已经有一套
 「以最新为准、去重复视频、配到哪一拍」的取法，自己另写一套一定对不上。
 
-产物：`E:\\pingpong_data\\_wb_013\\strokes.csv`
+产物：`<DATA_ROOT>/_wb_013\\strokes.csv`
 只读库（`_db_ro()` 走 `file:...?mode=ro`），不写任何东西。
 """
 
@@ -13,6 +13,7 @@ import csv
 import os
 import sqlite3
 import sys
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -22,8 +23,8 @@ sys.path.insert(0, os.path.join(ROOT, "backend"))
 import retrain_with_labels as R          # noqa: E402
 import technique_taxonomy as TX          # noqa: E402
 
-OUT = r"E:\pingpong_data\_wb_013"
-DB = r"E:/pingpong_data/platform/pingpong.db"
+OUT = DATA_ROOT + "/_wb_013"
+DB = DATA_ROOT + "/platform/pingpong.db"
 
 POS_GROUP = {"正手": 1, "反手": 0}       # 二分：正手 1 / 反手 0；发球、组合不进
 

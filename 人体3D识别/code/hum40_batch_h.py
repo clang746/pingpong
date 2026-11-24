@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """任务-040 H 档批量：F → 置信度加权 + 生物力学约束的整段拟合 → H。
 
-输入：`E://pingpong_data//_wb_040//npz//F_hum40_*.npz`
-输出：`E://pingpong_data//_wb_040//npz//H_hum40_*.npz`、`_wb_040\\H指标.csv`
+输入：`<DATA_ROOT>/_wb_040//npz//F_hum40_*.npz`
+输出：`<DATA_ROOT>/_wb_040//npz//H_hum40_*.npz`、`_wb_040\\H指标.csv`
 """
 import argparse
 import csv
@@ -17,14 +17,15 @@ import numpy as np
 import hum40_contact as C
 import hum40_fit as F
 import hum40_smooth as S
+from paths import DATA_ROOT
 
-PNP = r"E:/pingpong_data/_wb_011/session_pnp.json"
+PNP = DATA_ROOT + "/_wb_011/session_pnp.json"
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", default=r"E:/pingpong_data/_wb_040/npz")
-    ap.add_argument("--csv", default=r"E:/pingpong_data/_wb_040/H指标.csv")
+    ap.add_argument("--dir", default=DATA_ROOT + "/_wb_040/npz")
+    ap.add_argument("--csv", default=DATA_ROOT + "/_wb_040/H指标.csv")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--one", default="", help="只处理名字里含这个串的片段（逐段独立进程，省内存）")
     ap.add_argument("--pnp", default=PNP)

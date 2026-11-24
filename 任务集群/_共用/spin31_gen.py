@@ -14,7 +14,7 @@
   帧率：存 1 kHz 原始，训练时随机 20–65 fps 采样（照升级版 data.py:84）。
 
 命令
-  python analysis/spin31_gen.py --n 50000 --out E:/pingpong_data/_wb_031/synth
+  python analysis/spin31_gen.py --n 50000 --out <DATA_ROOT>/_wb_031/synth
   python analysis/spin31_gen.py --n 500 --out ... --tag smoke   # 冒烟
 
 输出
@@ -31,6 +31,7 @@ import sys
 import time
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -169,7 +170,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--diag", type=int, default=0, help="只做拒绝原因诊断 N 次")
     ap.add_argument("--n", type=int, default=50000)
-    _root = os.environ.get("SPIN31_ROOT", r"E:/pingpong_data/_wb_031")
+    _root = os.environ.get("SPIN31_ROOT", DATA_ROOT + "/_wb_031")
     ap.add_argument("--out", default=os.path.join(_root, "synth"))
     ap.add_argument("--tag", default="main")
     ap.add_argument("--seed", type=int, default=2031)

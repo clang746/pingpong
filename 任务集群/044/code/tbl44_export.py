@@ -10,20 +10,21 @@ x 沿长边、y 沿短边、z 向上）。每场次的差别只是**相机相对
 
     python analysis/tbl44_export.py
 产物：
-    E:\\pingpong_data\\_wb_044\\3d\\table.obj       标准球台（台面/白边/网/腿）
-    E:\\pingpong_data\\_wb_044\\3d\\poses.json      每场相机位姿
+    <DATA_ROOT>/_wb_044\\3d\\table.obj       标准球台（台面/白边/网/腿）
+    <DATA_ROOT>/_wb_044\\3d\\poses.json      每场相机位姿
 """
 import json
 import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tbl44_geom as G       # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
+OUT = DATA_ROOT + "/_wb_044"
 D3 = os.path.join(OUT, "3d")
 
 L, W, T = 2.74, 1.525, 0.030      # 台面长/宽/厚

@@ -16,9 +16,9 @@
    另存逐帧分歧度 spread（5 个朝向到 medoid 的转角中位，度）。
 
 用法：
-  python analysis/hum46_tta.py crops --out E:/pingpong_data/_wb_046/crops_tta
-  python analysis/hum46_tta.py merge --hamer-dir E:/pingpong_data/_wb_046/hamer_tta_raw \
-      --out E:/pingpong_data/_wb_046/hamer_tta --spread E:/pingpong_data/_wb_046/hamer_tta
+  python analysis/hum46_tta.py crops --out <DATA_ROOT>/_wb_046/crops_tta
+  python analysis/hum46_tta.py merge --hamer-dir <DATA_ROOT>/_wb_046/hamer_tta_raw \
+      --out <DATA_ROOT>/_wb_046/hamer_tta --spread <DATA_ROOT>/_wb_046/hamer_tta
 """
 import argparse
 import glob
@@ -28,13 +28,14 @@ import re
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, r"E:\乒乓球动作识别\analysis")     # hum40_hand（只读 import）
 import hum40_hand as H                                  # noqa: E402
 
-NPZ_DIR = r"E:\pingpong_data\_wb_040\npz"
-RTMW_DIR = r"E:\pingpong_data\_wb_040\h43"
+NPZ_DIR = DATA_ROOT + "/_wb_040\npz"
+RTMW_DIR = DATA_ROOT + "/_wb_040\h43"
 
 # (scale, dx, dy)：dx/dy 是「框宽」的倍数，加在中心上
 VARIANTS = [(1.00, 0.00, 0.00), (1.15, 0.00, 0.00), (0.85, 0.00, 0.00),

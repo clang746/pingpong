@@ -8,7 +8,7 @@
   - 击球帧不在这里定：它要用骨架的前向腕速（标注 ±15 帧里最大那帧），在 hand43_prior.tech_windows() 里算，
     和 exam.py 的 hits 同一口径。
 
-输出：E:/pingpong_data/_wb_053/tech_labels.json
+输出：<DATA_ROOT>/_wb_053/tech_labels.json
   {"H_hum40_v72_0_367": [{"frame": 120, "t_sec": 4.0, "tech": "正手快搓", "kind": "逐拍"}]}
 
 用法：python analysis/hum53_tech_labels.py
@@ -19,10 +19,11 @@ import os
 import sqlite3
 
 import numpy as np
+from paths import DATA_ROOT
 
-DB = r"E:/pingpong_data/platform/pingpong.db"
-NPZ = r"E:/pingpong_data/_wb_040/npz"
-OUT = r"E:/pingpong_data/_wb_053/tech_labels.json"
+DB = DATA_ROOT + "/platform/pingpong.db"
+NPZ = DATA_ROOT + "/_wb_040/npz"
+OUT = DATA_ROOT + "/_wb_053/tech_labels.json"
 KEEP = ("逐拍", "平台逐拍")
 
 

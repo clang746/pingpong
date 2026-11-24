@@ -11,6 +11,7 @@
 """
 import argparse, glob, json, os, sqlite3, sys
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -19,8 +20,8 @@ sys.path.insert(0, r"E:/乒乓球动作识别/analysis")
 import table_detect as TD          # noqa: E402
 import table_pose3d as TP          # noqa: E402
 
-DB = r"E:/pingpong_data/platform/pingpong.db"
-OUT_DIR = r"E:/pingpong_data/_wb_011"
+DB = DATA_ROOT + "/platform/pingpong.db"
+OUT_DIR = DATA_ROOT + "/_wb_011"
 TABLE_L, TABLE_W = TD.TABLE_L, TD.TABLE_W
 RATIO = TABLE_L / TABLE_W
 

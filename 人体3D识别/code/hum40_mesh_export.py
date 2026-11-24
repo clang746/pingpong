@@ -23,9 +23,10 @@ import subprocess
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
-HANDS = r"E:\pingpong_data\_wb_040\hands"
-RAW = r"E:\pingpong_data\_wb_040\hands_hamer_raw"
+HANDS = DATA_ROOT + "/_wb_040\hands"
+RAW = DATA_ROOT + "/_wb_040\hands_hamer_raw"
 CROPS_REMOTE = "/gemini/code/zoo/hamer/crops"
 REMOTE_DIR = "/gemini/code/zoo/hamer"
 MESH_OUT_REMOTE = "/gemini/code/zoo/hamer/mesh_out"

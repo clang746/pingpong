@@ -21,8 +21,9 @@ import pickle
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
-MANO_PKL = os.environ.get("HAND43_MANO", r"E:\pingpong_data\_wb_040\_mano\MANO_RIGHT.pkl")
+MANO_PKL = os.environ.get("HAND43_MANO", DATA_ROOT + "/_wb_040\_mano\MANO_RIGHT.pkl")
 
 PARENTS = [-1, 0, 1, 2, 0, 4, 5, 0, 7, 8, 0, 10, 11, 0, 13, 14]
 # MANO 关节：0 腕 | 1-3 食指 | 4-6 中指 | 7-9 小指 | 10-12 无名指 | 13-15 拇指

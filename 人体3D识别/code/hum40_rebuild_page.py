@@ -27,17 +27,18 @@ import subprocess
 import sys
 import time
 import urllib.request
+from paths import DATA_ROOT
 
 WB040 = r"E:\乒乓球动作识别-WB-040"
 # 11-14 负责人加：REBUILD_SRC=main 时用主目录（本脚本所在的 analysis）的 hum40_view.py、页面模板、e2e，
 # 不设时照旧用 WB-040 工作副本——主目录已合并、WB 副本还没同步的改动（比如图例文字）才能真正上页面。
 SRC_ROOT = (os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
             if os.environ.get("REBUILD_SRC") == "main" else WB040)
-PAGE = r"E:\pingpong_data\_wb_040\对比页\compare.html"
-JUDGE = r"E:\pingpong_data\_wb_040\对比页\判断_自动保存.json"
-NPZ_DIRS = (r"E:\pingpong_data\_wb_032\npz", r"E:\pingpong_data\_wb_040\npz")
-VIDEOS = r"E:\pingpong_data\_wb_032\clips\web"
-HANDS = r"E:\pingpong_data\_wb_040\hands"
+PAGE = DATA_ROOT + "/_wb_040\对比页\compare.html"
+JUDGE = DATA_ROOT + "/_wb_040\对比页\判断_自动保存.json"
+NPZ_DIRS = (DATA_ROOT + "/_wb_032\npz", DATA_ROOT + "/_wb_040\npz")
+VIDEOS = DATA_ROOT + "/_wb_032\clips\web"
+HANDS = DATA_ROOT + "/_wb_040\hands"
 URL_8765 = "http://127.0.0.1:8765/p032/compare.html"
 
 

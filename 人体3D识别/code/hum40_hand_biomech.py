@@ -26,8 +26,9 @@ import math
 import os
 
 import numpy as np
+from paths import DATA_ROOT
 
-BASE = r"E:\pingpong_data\_wb_040"
+BASE = DATA_ROOT + "/_wb_040"
 HANDS = os.path.join(BASE, "hands")
 NPZ = os.path.join(BASE, "npz")
 OUT = os.path.join(BASE, "手性生物力学诊断.csv")

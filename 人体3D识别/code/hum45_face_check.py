@@ -21,9 +21,9 @@
 
 数据（全部只读）：
   labels 表（video_id / t_sec / technique，deleted_at is null）
-  E:\\pingpong_data\\_wb_011\\session_pnp.json（球台标定 R/t，球台平面 z=0）
-  E:\\pingpong_data\\_wb_040\\npz\\H_hum40_<段>.npz（fps / frames / session_key）
-  E:\\pingpong_data\\_claude_手部诊断\\racket\\racket45_<段>.npz（normal / hand3d_cam，Claude 产物只读）
+  <DATA_ROOT>/_wb_011\\session_pnp.json（球台标定 R/t，球台平面 z=0）
+  <DATA_ROOT>/_wb_040\\npz\\H_hum40_<段>.npz（fps / frames / session_key）
+  <DATA_ROOT>/_claude_手部诊断\\racket\\racket45_<段>.npz（normal / hand3d_cam，Claude 产物只读）
 
 用法：python analysis/hum45_face_check.py [--out 交接/任务-045-面朝球台.csv]
 """
@@ -35,14 +35,15 @@ import sqlite3
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hand43_prior as HP  # noqa: E402  只用它算"正前方"和手腕速度
 
-DB = r"E:/pingpong_data/platform/pingpong.db"
-PNP = r"E:/pingpong_data/_wb_011/session_pnp.json"
-NPZ = r"E:/pingpong_data/_wb_040/npz"
-RACK = r"E:/pingpong_data/_claude_手部诊断/racket"
+DB = DATA_ROOT + "/platform/pingpong.db"
+PNP = DATA_ROOT + "/_wb_011/session_pnp.json"
+NPZ = DATA_ROOT + "/_wb_040/npz"
+RACK = DATA_ROOT + "/_claude_手部诊断/racket"
 GRIP = os.path.join(RACK, "grip_%s.json")
 
 TECH_CLASS = {
@@ -91,7 +92,7 @@ def angle(u, v):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=r"E:\pingpong_data\_wb_045\face_check.csv")
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_045\face_check.csv")
     a = ap.parse_args()
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     pnp = load_pnp()

@@ -10,9 +10,10 @@ import sqlite3
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
-DB = "file:E:/pingpong_data/platform/pingpong.db?mode=ro"
-ROOT = "E:/pingpong_data"
+DB = "file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro"
+ROOT = DATA_ROOT
 EXT = os.path.join(ROOT, "_wb_011", "session_pnp_ext.json")
 HNPZ = os.path.join(ROOT, "_wb_040", "npz")
 GOOD = 5.0          # 残差超过这个就不用（和 extend_pnp 的标记一致）

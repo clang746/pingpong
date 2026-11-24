@@ -18,7 +18,7 @@
 
 用法：
   python analysis/hum32_biomech.py --npz <a.npz> [<b.npz> ...]
-  python analysis/hum32_biomech.py --npz-dir E:/pingpong_data/_wb_032/npz --csv out.csv
+  python analysis/hum32_biomech.py --npz-dir <DATA_ROOT>/_wb_032/npz --csv out.csv
   python analysis/hum32_biomech.py --self-test
 """
 import argparse
@@ -28,6 +28,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 # COCO17 顺序：0 鼻 1/2 眼 3/4 耳 5/6 肩 7/8 肘 9/10 腕 11/12 髋 13/14 膝 15/16 踝
 L_SH, R_SH = 5, 6

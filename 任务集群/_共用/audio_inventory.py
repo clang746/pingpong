@@ -8,9 +8,9 @@
 怎么做：真库只读（sqlite3 mode=ro，不 import backend/db.py），对每条 stored_path
 跑 ffprobe 看流信息，分类写一列 状态。
 
-产物：E:\\pingpong_data\\_wb_015\\inventory.csv
-      E:\\pingpong_data\\_wb_015\\inventory_summary.json
-      E:\\pingpong_data\\_wb_015\\raw_原片音轨.csv（uploads\\raw 原片的音轨情况）
+产物：<DATA_ROOT>/_wb_015\\inventory.csv
+      <DATA_ROOT>/_wb_015\\inventory_summary.json
+      <DATA_ROOT>/_wb_015\\raw_原片音轨.csv（uploads\\raw 原片的音轨情况）
 
 只读，不写库，不改任何平台的代码。
 """
@@ -23,10 +23,11 @@ import shutil
 import sqlite3
 import subprocess
 import sys
+from paths import DATA_ROOT
 
-DB = r"E:/pingpong_data/platform/pingpong.db"
-OUT_DIR = r"E:/pingpong_data/_wb_015"
-RAW_DIR = r"E:/pingpong_data/platform/uploads/raw"
+DB = DATA_ROOT + "/platform/pingpong.db"
+OUT_DIR = DATA_ROOT + "/_wb_015"
+RAW_DIR = DATA_ROOT + "/platform/uploads/raw"
 
 FIELDS = ["id", "orig_name", "session_key", "fps", "duration", "work_dir",
           "stored_path", "状态", "音频编码", "采样率", "声道",

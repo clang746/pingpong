@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """任务-041 第 1 步：生成单文件「核对台.html」（顶上切换各主题，iframe 装原页）。
 
-读同一个 hub41_pages.json，写到 E:\\pingpong_data\\_wb_041\\核对台.html。
+读同一个 hub41_pages.json，写到 <DATA_ROOT>/_wb_041\\核对台.html。
 旧页一个字不改地装在 iframe 里；判断照旧存进各页原来的文件。
 """
 from __future__ import unicode_literals
@@ -10,9 +10,10 @@ import io
 import json
 import os
 from urllib.parse import quote
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = r"E:\pingpong_data"
+DATA = DATA_ROOT
 OUT = os.path.join(DATA, "_wb_041", "核对台.html")
 CFG = os.path.join(HERE, "hub41_pages.json")
 
@@ -249,7 +250,7 @@ function open(id) {
     frame.style.display = 'none';
     ph.innerHTML = '<h2>' + p.name + '（请单独打开）</h2>' +
       '<p>这个旧页会主动连接标注平台（8620），和核对台不互通，所以不在这里自动加载。</p>' +
-      '<p>路径：<code>E:\\pingpong_data\\' + p.rel + '</code></p>' +
+      '<p>路径：<code><DATA_ROOT>/' + p.rel + '</code></p>' +
       '<p>' + (p.note || '') + '</p>' +
       '<button onclick="window.open(\'' + urlOf(p) + '\',\'_blank\')">仍然单独打开</button>';
   } else {
@@ -275,7 +276,7 @@ function showHistory() {
     h += '<li style="margin:6px 0"><button data-go="' + p.id + '">' + p.name + '</button> ' +
       '<span style="color:#6b7280;font-size:12px">任务 ' + p.task + ' · ' +
       (p.status === 'active' ? '在用' : (p.status === 'superseded' ? '已被替代' : '历史')) +
-      ' · 已判 ' + (s.count || 0) + ' 条 · <code>E:\\pingpong_data\\' + p.rel + '</code></span></li>';
+      ' · 已判 ' + (s.count || 0) + ' 条 · <code><DATA_ROOT>/' + p.rel + '</code></span></li>';
   });
   h += '</ul>';
   ph.innerHTML = h;

@@ -28,8 +28,9 @@ import json
 import os
 import sqlite3
 import time
+from paths import DATA_ROOT
 
-OUT = os.path.join(os.environ.get("PINGPONG_DATA", r"E:\pingpong_data"), "_wb_048")
+OUT = os.path.join(os.environ.get("PINGPONG_DATA", DATA_ROOT), "_wb_048")
 DB = os.environ.get("EDGE48_DB") or os.path.join(OUT, "edge_labels.db")
 BACKUP_DIR = os.path.join(os.path.dirname(DB), "backups")
 BACKUP_EVERY = 30 * 60

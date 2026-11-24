@@ -18,8 +18,9 @@ import os
 import re
 import sys
 import time
+from paths import DATA_ROOT
 
-DATA = os.environ.get("HUB41_DATA", r"E:\pingpong_data")
+DATA = os.environ.get("HUB41_DATA", DATA_ROOT)
 OUT = os.path.join(DATA, "_wb_041")
 HERE = os.path.dirname(os.path.abspath(__file__))
 PAGES_JSON = os.path.join(HERE, "hub41_pages.json")
@@ -255,7 +256,7 @@ def write_report(rows):
     lines = [
         "# 任务-041 第 0 步：核对页盘点",
         "",
-        "扫描 `E:\\pingpong_data\\` 下所有给用户看、让用户判的 html（排除测试假页面、"
+        "扫描 `" + DATA_ROOT + "/` 下所有给用户看、让用户判的 html（排除测试假页面、"
         "第三方包、通知文档、模板、0 字节文件）。只读文本，不打开任何图片。",
         "共 **%d** 个页面。判断条数用程序数，没有读进对话。" % len(rows),
         "",

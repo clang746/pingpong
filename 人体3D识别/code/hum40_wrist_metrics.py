@@ -23,10 +23,11 @@ import os
 import numpy as np
 
 import hum40_contact as C
+from paths import DATA_ROOT
 
-HANDS = r"E:\pingpong_data\_wb_040\hands"
-NPZ_DIR = r"E:\pingpong_data\_wb_040\npz"
-CSV_OUT = r"E:\pingpong_data\_wb_040\腕角指标.csv"
+HANDS = DATA_ROOT + "/_wb_040\hands"
+NPZ_DIR = DATA_ROOT + "/_wb_040\npz"
+CSV_OUT = DATA_ROOT + "/_wb_040\腕角指标.csv"
 FPS = 30.0
 SMOOTH_AX = 5    # 轴线平滑（抗 H 高频抖动）
 SMOOTH_V = 9     # 角速度平滑（峰值取前再平滑，防噪声尖峰）

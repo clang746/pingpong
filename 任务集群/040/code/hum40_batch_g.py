@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """任务-040 第 2 步 G 档批量（G2）：读 F 档结果 → 先定脚、再定胯、最后解膝 → 出 G 档。
 
-输入：`E:\\pingpong_data\\_wb_040\\npz\\F_hum40_*.npz`（只读）
-输出：`E:\\pingpong_data\\_wb_040\\npz\\G_hum40_*.npz`
-      `E:\\pingpong_data\\_wb_040\\G指标.csv`
+输入：`<DATA_ROOT>/_wb_040\\npz\\F_hum40_*.npz`（只读）
+输出：`<DATA_ROOT>/_wb_040\\npz\\G_hum40_*.npz`
+      `<DATA_ROOT>/_wb_040\\G指标.csv`
 """
 import argparse
 import csv
@@ -16,14 +16,15 @@ import numpy as np
 
 import hum40_contact as C
 import hum40_smooth as S
+from paths import DATA_ROOT
 
-PNP = r"E:\pingpong_data\_wb_011\session_pnp.json"
+PNP = DATA_ROOT + "/_wb_011\session_pnp.json"
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dir", default=r"E:\pingpong_data\_wb_040\npz")
-    ap.add_argument("--csv", default=r"E:\pingpong_data\_wb_040\G指标.csv")
+    ap.add_argument("--dir", default=DATA_ROOT + "/_wb_040\npz")
+    ap.add_argument("--csv", default=DATA_ROOT + "/_wb_040\G指标.csv")
     ap.add_argument("--out-tag", default="G")
     a = ap.parse_args()
     cfg = C.load_cfg()

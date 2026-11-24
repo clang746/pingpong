@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """任务-040 第 2 步补丁：对全部 17 段跑 F 档（按人体比例猜脚），出对照数字。
 
-输入：`E:\\pingpong_data\\_wb_032\\npz\\v1_hum32_*.npz`（M2，只读）
-输出：`E:\\pingpong_data\\_wb_040\\npz\\F_hum40_<片段>.npz`
-      `E:\\pingpong_data\\_wb_040\\F指标.csv`
+输入：`<DATA_ROOT>/_wb_032\\npz\\v1_hum32_*.npz`（M2，只读）
+输出：`<DATA_ROOT>/_wb_040\\npz\\F_hum40_<片段>.npz`
+      `<DATA_ROOT>/_wb_040\\F指标.csv`
 
 顺带做两件校验（这两件才是「这方法靠不靠谱」的证据）：
   1) 比例 r：用 4 段下肢可见素材（v21）实测 L2/L1。
@@ -26,12 +26,13 @@ import numpy as np
 import hum40_contact as C
 import hum40_anthro as A
 import hum40_pin as P
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_SRC = r"E:\pingpong_data\_wb_032\npz"
-DEFAULT_OUT = r"E:\pingpong_data\_wb_040\npz"
-DEFAULT_CSV = r"E:\pingpong_data\_wb_040\F指标.csv"
-PNP = r"E:\pingpong_data\_wb_011\session_pnp.json"
+DEFAULT_SRC = DATA_ROOT + "/_wb_032\npz"
+DEFAULT_OUT = DATA_ROOT + "/_wb_040\npz"
+DEFAULT_CSV = DATA_ROOT + "/_wb_040\F指标.csv"
+PNP = DATA_ROOT + "/_wb_011\session_pnp.json"
 
 
 def gather(src):

@@ -22,6 +22,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN = r"E:/乒乓球动作识别"
@@ -32,7 +33,7 @@ import tbl44_geom as G        # noqa: E402
 import tbl44_pipeline as PL   # noqa: E402
 from tbl44_posegrid import load_grays  # noqa: E402
 
-OUT50 = r"E:/pingpong_data/_wb_050"
+OUT50 = DATA_ROOT + "/_wb_050"
 RES_OK = 2.0        # 白线级残差阈值
 RES_MAX = 4.0       # 超过就不算「贴住」
 CLUSTER_PX = 12.0   # 位姿一致性：四角平均点距 ≤12px 算同一个位姿

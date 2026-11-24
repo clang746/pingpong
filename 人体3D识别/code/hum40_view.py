@@ -19,7 +19,7 @@
 
 用法
 ----
-  python hum32_view.py --npz-dir E:/pingpong_data/_wb_032/npz --out 任务032-对比.html
+  python hum32_view.py --npz-dir <DATA_ROOT>/_wb_032/npz --out 任务032-对比.html
   python hum32_view.py --self-test
 """
 
@@ -32,6 +32,7 @@ import sys
 import numpy as np
 
 import hum40_contact as C
+from paths import DATA_ROOT
 
 COCO17 = ["nose", "l_eye", "r_eye", "l_ear", "r_ear",
           "l_shoulder", "r_shoulder", "l_elbow", "r_elbow",
@@ -46,16 +47,16 @@ _CFG = C.load_cfg()
 
 # 任务-043 第 1 步：Claude 的 hand43 产物经 hum40_hand43_prep.py 压成紧凑包后放这里。
 # 只在本目录、只按段名同名匹配，不改动 040 的任何既有产物。
-H43_DIR = os.path.join(os.environ.get("PINGPONG_DATA", r"E:\pingpong_data"),
+H43_DIR = os.path.join(os.environ.get("PINGPONG_DATA", DATA_ROOT),
                        "_wb_040", "h43")
 
 # 任务-045：racket45 的拍子模板（hum40_racket45_prep.py 产出，手模板系里一份）
-RACK_DIR = os.path.join(os.environ.get("PINGPONG_DATA", r"E:\pingpong_data"),
+RACK_DIR = os.path.join(os.environ.get("PINGPONG_DATA", DATA_ROOT),
                         "_wb_040", "rack")
 # 握法唯一配置（Claude 11-13 建）：source=用户确认 的优先于程序自动判断。
 # 页面不再写死任何握法，全部从 _wb_040/rack/*.npz（由 racket45 npz 带过来）读：
 #   grip=最终采用、grip_source=来源、grip_auto=动作判据（前臂旋后）、twist_med=旋后中位
-GRIP_CFG = os.path.join(os.environ.get("PINGPONG_DATA", r"E://pingpong_data"),
+GRIP_CFG = os.path.join(os.environ.get("PINGPONG_DATA", DATA_ROOT),
                         "_claude_手部诊断", "grip_truth.json")
 
 
@@ -267,7 +268,7 @@ def load_item(path, hand_dir=None):
                 # 左手逐帧「原始识别形状」：诊断开关用，默认不显示。从只读基线
                 # hands_hamer_raw/hand3d_rel 读（未经指形冻结/朝向模型），缺帧沿时间插值，
                 # 转到显示系后仍锚到骨架左腕。用来观察非握拍手真正被识别成什么样。
-                rp = os.path.join(r"E:\pingpong_data\_wb_040\hands_hamer_raw",
+                rp = os.path.join(DATA_ROOT + "/_wb_040\hands_hamer_raw",
                                   "hand_" + nm + ".npz")
                 if os.path.exists(rp):
                     rd = np.load(rp, allow_pickle=True)
@@ -429,12 +430,12 @@ def self_test():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--npz-dir", default=r"E:\pingpong_data\_wb_032\npz")
+    ap.add_argument("--npz-dir", default=DATA_ROOT + "/_wb_032\npz")
     ap.add_argument("--npz", nargs="*", default=[])
-    ap.add_argument("--out", default=r"E:\pingpong_data\_wb_040\对比页\compare.html")
-    ap.add_argument("--frames-dir", default=r"E:\pingpong_data\_wb_032\frames",
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_040\对比页\compare.html")
+    ap.add_argument("--frames-dir", default=DATA_ROOT + "/_wb_032\frames",
                     help="每片段一张代表帧 jpg，文件名与 npz 同名（不含 .npz）")
-    ap.add_argument("--videos", default=r"E:\pingpong_data\_wb_032\clips\web",
+    ap.add_argument("--videos", default=DATA_ROOT + "/_wb_032\clips\web",
                     help="压缩后的片段视频目录，文件名 <video_id>_<start>_<end>.mp4")
     ap.add_argument("--hands", default=None,
                     help="手部 21 点目录（hum40_hand_attach.py 的输出），文件名 hand_<npz名>.npz")

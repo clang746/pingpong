@@ -3,7 +3,7 @@
 用户/核对要求：服务器是课题组共享空间，只传拍前后的小片段，不传整段学生视频。
 时间窗口不改变相机内参，所以球台 PnP 的焦距/R/t 直接可用。
 
-输出目录：E:\\pingpong_data\\_wb_011\\clips\\
+输出目录：<DATA_ROOT>/_wb_011\\clips\\
   <vid>.mp4        —— 只含挥拍窗口，原分辨率
   <vid>_kp.npz     —— 与片段逐帧对齐的 kpts / scores / frames（frames 是原始帧号）
 """
@@ -15,12 +15,13 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, r"E:\乒乓球动作识别\analysis")
 from compare_to_reference import find_contacts, infer_fps, read_angle_csv  # noqa: E402
 
-DB = r"E:\pingpong_data\platform\pingpong.db"
-OUT = r"E:\pingpong_data\_wb_011\clips"
+DB = DATA_ROOT + "/platform\pingpong.db"
+OUT = DATA_ROOT + "/_wb_011\clips"
 HALF = 0.75      # 拍前后各 0.75 秒
 MAXW = 12        # 每个场次最多取多少个拍（控制上传量）
 

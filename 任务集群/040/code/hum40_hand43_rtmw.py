@@ -14,10 +14,10 @@
     把 HaMeR 原始逐帧 21 点锚到 H 腕投影，看 k=0 是不是一直更接近 RTMW 的左手点。
 
 **AI 不看画面**：全程只跑程序读数值，不打开/不保存任何图像、截图。
-权重在 E:\\pingpong_data\\_wb_040\\_rtmw\\（不落 C 盘，TORCH_HOME 指过去）。
+权重在 <DATA_ROOT>/_wb_040\\_rtmw\\（不落 C 盘，TORCH_HOME 指过去）。
 
-输出：E:\\pingpong_data\\_wb_040\\h43\\rtmw_<段>.npz
-      E:\\pingpong_data\\_wb_040\\h43\\rtmw_汇总.csv
+输出：<DATA_ROOT>/_wb_040\\h43\\rtmw_<段>.npz
+      <DATA_ROOT>/_wb_040\\h43\\rtmw_汇总.csv
 用法：python analysis/hum40_hand43_rtmw.py [--one <段名>] [--limit N]
 """
 import argparse
@@ -31,8 +31,9 @@ import time
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-DATA = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+DATA = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 BASE = os.path.join(DATA, "_wb_040")
 OUT = os.path.join(BASE, "h43")
 RAW = os.path.join(BASE, "_hamer_result")

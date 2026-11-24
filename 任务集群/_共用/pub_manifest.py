@@ -3,16 +3,17 @@
 """第 8 步：总清单。一个片段一行，把片段表、类名映射、跑骨架的读数拼起来。
 
 用法：
-    python analysis/pub_manifest.py --npz-dir E:/pingpong_data/public_datasets/T3Set/keypoints \
-        --report E:/pingpong_data/_wb_017/_dl/all.csv \
-        --out E:/pingpong_data/_wb_017/pub_manifest.csv
+    python analysis/pub_manifest.py --npz-dir <DATA_ROOT>/public_datasets/T3Set/keypoints \
+        --report <DATA_ROOT>/_wb_017/_dl/all.csv \
+        --out <DATA_ROOT>/_wb_017/pub_manifest.csv
 """
 import argparse
 import csv
 import os
+from paths import DATA_ROOT
 
-SEG = r"E:\pingpong_data\_wb_017\pub_segments_T3Set.csv"
-MAP = r"E:\pingpong_data\_wb_017\pub_label_map.csv"
+SEG = DATA_ROOT + "/_wb_017\pub_segments_T3Set.csv"
+MAP = DATA_ROOT + "/_wb_017\pub_label_map.csv"
 VIEW = {"remote": "side_fixed_remote", "right": "side_fixed_right"}
 
 
@@ -20,9 +21,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--segments", default=SEG)
     ap.add_argument("--map", default=MAP)
-    ap.add_argument("--report", default=r"E:\pingpong_data\_wb_017\_dl\all.csv")
-    ap.add_argument("--npz-dir", default=r"E:\pingpong_data\public_datasets\T3Set\keypoints")
-    ap.add_argument("--out", default=r"E:\pingpong_data\_wb_017\pub_manifest.csv")
+    ap.add_argument("--report", default=DATA_ROOT + "/_wb_017\_dl\all.csv")
+    ap.add_argument("--npz-dir", default=DATA_ROOT + "/public_datasets\T3Set\keypoints")
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_017\pub_manifest.csv")
     a = ap.parse_args()
 
     labels = {}

@@ -1,9 +1,9 @@
 """任务-018 公共件（探路，只读）。
 
 只读这几样东西：
-  E:\\pingpong_data\\_wb_012\\pnp2.json          —— 每个场次的 R、t、焦距、画面尺寸
-  E:\\pingpong_data\\_wb_011\\clips\\<vid>_kp.npz  —— 平台 2D 骨架（Halpe26），逐帧
-  E:\\pingpong_data\\_wb_011\\clips\\<vid>_3d.npz  —— HMR2 的 3D 关节（BODY_25 前 25 个），相机系
+  <DATA_ROOT>/_wb_012\\pnp2.json          —— 每个场次的 R、t、焦距、画面尺寸
+  <DATA_ROOT>/_wb_011\\clips\\<vid>_kp.npz  —— 平台 2D 骨架（Halpe26），逐帧
+  <DATA_ROOT>/_wb_011\\clips\\<vid>_3d.npz  —— HMR2 的 3D 关节（BODY_25 前 25 个），相机系
 
 两套编号别混：
   Halpe26  0 鼻 5 左肩 6 右肩 11 左髋 12 右髋 13 左膝 14 右膝
@@ -19,10 +19,11 @@ import json
 import os
 
 import numpy as np
+from paths import DATA_ROOT
 
-ROOT = r"E:\pingpong_data\_wb_018"
-CLIPS = r"E:\pingpong_data\_wb_011\clips"          # 只读
-PNP2 = r"E:\pingpong_data\_wb_012\pnp2.json"       # 只读
+ROOT = DATA_ROOT + "/_wb_018"
+CLIPS = DATA_ROOT + "/_wb_011\clips"          # 只读
+PNP2 = DATA_ROOT + "/_wb_012\pnp2.json"       # 只读
 
 FLOOR = -0.76          # 地面在球台坐标里的 z（台面 z=0）
 TL, TW = 2.74, 1.525   # 球台长、宽

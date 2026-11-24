@@ -4,7 +4,7 @@
 判据：右手手性 χ = sign( cross(J5-J0, J17-J0) · (J4-J0) ) 应为 +1、左手为 −1。
 对每个 (段, k) 取观测帧的多数符号，和「k=1 对应人右臂」对一遍，报 26 只手的通过数。
 
-用法：python analysis/hum46_lr_check.py --hamer-dir E:/pingpong_data/_wb_046/hamer_center
+用法：python analysis/hum46_lr_check.py --hamer-dir <DATA_ROOT>/_wb_046/hamer_center
 """
 import argparse
 import glob
@@ -12,6 +12,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, r"E:\乒乓球动作识别\analysis")

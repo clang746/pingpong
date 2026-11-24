@@ -1,11 +1,11 @@
 """任务-011：把 4D-Humans 的 3D 关节放进球台坐标，做两项自检 + 2D/3D 角度对照。
 
 输入：
-  E:\\pingpong_data\\_wb_011\\session_pnp.json      —— 每个场次的焦距/R/t（session_pnp.py 生成）
-  E:\\pingpong_data\\_wb_011\\clips\\<vid>_3d.npz    —— 服务器跑出来的 joints3d / cam_t
-  E:\\pingpong_data\\_wb_011\\clips\\<vid>_kp.npz    —— 与片段逐帧对齐的 2D 关键点
+  <DATA_ROOT>/_wb_011\\session_pnp.json      —— 每个场次的焦距/R/t（session_pnp.py 生成）
+  <DATA_ROOT>/_wb_011\\clips\\<vid>_3d.npz    —— 服务器跑出来的 joints3d / cam_t
+  <DATA_ROOT>/_wb_011\\clips\\<vid>_kp.npz    —— 与片段逐帧对齐的 2D 关键点
 输出：
-  E:\\pingpong_data\\_wb_011\\check3d.json / check3d.csv
+  <DATA_ROOT>/_wb_011\\check3d.json / check3d.csv
 
 两套编号不一样，别混：
 - **3D（HMR2 输出）= OpenPose BODY_25**：0 鼻 1 颈 2 右肩 3 右肘 4 右腕 5 左肩 6 左肘 7 左腕
@@ -19,8 +19,9 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
-D = r"E:\pingpong_data\_wb_011"
+D = DATA_ROOT + "/_wb_011"
 TABLE_Z = 0.76          # 台面离地
 L, W = 2.74, 1.525
 

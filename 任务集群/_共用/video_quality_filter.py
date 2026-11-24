@@ -7,10 +7,11 @@
    沿台边走的轨迹会拉出一条长线；
 3. **有挥拍**：`*_angles.csv` 里腕速峰的数量。
 
-输出：E://pingpong_data//_wb_011//视频质量候选.csv
+输出：<DATA_ROOT>/_wb_011//视频质量候选.csv
 """
 import csv, glob, json, os, sqlite3, sys
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -18,8 +19,8 @@ sys.path.insert(0, r"E:/乒乓球动作识别/analysis")
 import table_pose3d as TP      # noqa: E402
 from compare_to_reference import find_contacts, infer_fps, read_angle_csv  # noqa: E402
 
-DB = r"E:/pingpong_data/platform/pingpong.db"
-OUT = r"E:/pingpong_data/_wb_011/视频质量候选.csv"
+DB = DATA_ROOT + "/platform/pingpong.db"
+OUT = DATA_ROOT + "/_wb_011/视频质量候选.csv"
 CENTER = np.array([1.37, 0.7625])
 
 

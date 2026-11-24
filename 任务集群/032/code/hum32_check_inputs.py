@@ -6,20 +6,21 @@
 83 张难画面所在时刻相对标定帧的漂移（按 camera_segments 的线性漂移模型折算成 px@1920）。
 
 只读这些文件，不写库、不碰平台：
-- E:/pingpong_data/_wb_025/挑中的画面.csv
-- E:/pingpong_data/_wb_012/camera_segments.json
-- E:/pingpong_data/_wb_011/session_pnp.json
-- E:/pingpong_data/_wb_032/pnp.json（视频 21 的补算结果，本脚本只读不写）
+- <DATA_ROOT>/_wb_025/挑中的画面.csv
+- <DATA_ROOT>/_wb_012/camera_segments.json
+- <DATA_ROOT>/_wb_011/session_pnp.json
+- <DATA_ROOT>/_wb_032/pnp.json（视频 21 的补算结果，本脚本只读不写）
 """
 import csv
 import json
 import os
+from paths import DATA_ROOT
 
-WB025 = r"E:\pingpong_data\_wb_025"
-WB032 = r"E:\pingpong_data\_wb_032"
+WB025 = DATA_ROOT + "/_wb_025"
+WB032 = DATA_ROOT + "/_wb_032"
 PICKED = os.path.join(WB025, "挑中的画面.csv")
-CAMSEG = r"E:\pingpong_data\_wb_012\camera_segments.json"
-PNP11 = r"E:\pingpong_data\_wb_011\session_pnp.json"
+CAMSEG = DATA_ROOT + "/_wb_012\camera_segments.json"
+PNP11 = DATA_ROOT + "/_wb_011\session_pnp.json"
 PNP32 = os.path.join(WB032, "pnp.json")
 OUT = os.path.join(WB032, "inputs_check.md")
 
@@ -37,7 +38,7 @@ def main():
 
     # 平台库只读补齐缺的规格（视频 21 不在 camera_segments 里）
     import sqlite3
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro", uri=True)
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro", uri=True)
     db = {str(r[0]): r[1:] for r in con.execute(
         "SELECT id,width,height,fps,n_frames FROM videos")}  # id -> (w,h,fps,n)
     con.close()

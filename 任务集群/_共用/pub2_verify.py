@@ -8,7 +8,7 @@
 - 总量和 Zenodo 页面的 27.96 GB 对比。
 
 用法：
-    python analysis/pub2_verify.py --out E:/pingpong_data/_wb_022/_dl/t3set对账.csv
+    python analysis/pub2_verify.py --out <DATA_ROOT>/_wb_022/_dl/t3set对账.csv
 """
 import argparse
 import csv
@@ -16,6 +16,7 @@ import os
 import shlex
 import subprocess
 import sys
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -29,8 +30,8 @@ ZENODO_TOTAL_GB = 27.96
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--cd", default=r"E:\pingpong_data\_wb_022\_dl\cd.json")
-    ap.add_argument("--out", default=r"E:\pingpong_data\_wb_022\_dl\t3set对账.csv")
+    ap.add_argument("--cd", default=DATA_ROOT + "/_wb_022\_dl\cd.json")
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_022\_dl\t3set对账.csv")
     a = ap.parse_args()
 
     ents = [e for e in pf.load_cd(a.cd) if e["usz"] > 0]

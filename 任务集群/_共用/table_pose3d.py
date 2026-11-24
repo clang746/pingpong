@@ -23,6 +23,7 @@ import json
 
 import numpy as np
 import cv2
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -60,7 +61,7 @@ HIP_HEIGHT = 0.15
 def _load_calib():
     """从 db 读 src='human' 的球台标定。只读连接。"""
     import sqlite3
-    p = os.environ.get("PINGPONG_DB", r"E:\pingpong_data\platform\pingpong.db")
+    p = os.environ.get("PINGPONG_DB", DATA_ROOT + "/platform\pingpong.db")
     con = sqlite3.connect("file:" + p.replace("\\", "/") + "?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     out = []
@@ -74,7 +75,7 @@ def _load_calib():
 
 def _video_by_id(vid):
     import sqlite3
-    p = os.environ.get("PINGPONG_DB", r"E:\pingpong_data\platform\pingpong.db")
+    p = os.environ.get("PINGPONG_DB", DATA_ROOT + "/platform\pingpong.db")
     con = sqlite3.connect("file:" + p.replace("\\", "/") + "?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     r = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()

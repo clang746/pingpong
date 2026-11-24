@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """任务-040 第 2 步（B 档）之三：对 032 的 17 段 M2 逐段跑接触约束，出对照数字。
 
-输入：`E:\\pingpong_data\\_wb_032\\npz\\v1_hum32_*.npz`（M2，只读）
-输出：`E:\\pingpong_data\\_wb_040\\npz\\B_hum40_<片段>.npz`（joints_cam，和 M2 同格式）
-      `E:\\pingpong_data\\_wb_040\\B指标.csv`
+输入：`<DATA_ROOT>/_wb_032\\npz\\v1_hum32_*.npz`（M2，只读）
+输出：`<DATA_ROOT>/_wb_040\\npz\\B_hum40_<片段>.npz`（joints_cam，和 M2 同格式）
+      `<DATA_ROOT>/_wb_040\\B指标.csv`
 
 对照口径（重要）：
   「着地帧」的掩码**只在 M2 上算一次**，B 的指标也用同一套掩码。
@@ -28,12 +28,13 @@ import numpy as np
 import hum40_contact as C
 import hum40_pin as P
 import hum40_ik as IK
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_SRC = r"E:\pingpong_data\_wb_032\npz"
-DEFAULT_OUT = r"E:\pingpong_data\_wb_040\npz"
-DEFAULT_CSV = r"E:\pingpong_data\_wb_040\B指标.csv"
-PNP = r"E:\pingpong_data\_wb_011\session_pnp.json"
+DEFAULT_SRC = DATA_ROOT + "/_wb_032\npz"
+DEFAULT_OUT = DATA_ROOT + "/_wb_040\npz"
+DEFAULT_CSV = DATA_ROOT + "/_wb_040\B指标.csv"
+PNP = DATA_ROOT + "/_wb_011\session_pnp.json"
 
 
 def gather(src):

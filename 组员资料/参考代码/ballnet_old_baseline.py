@@ -41,6 +41,7 @@ import time
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -51,8 +52,8 @@ import growth_metrics as GM            # noqa: E402
 import compare_to_reference as CTR     # noqa: E402
 from video_io import open_video        # noqa: E402
 
-DB = "file:E:/pingpong_data/platform/pingpong.db?mode=ro"
-OUT_DEFAULT = r"E:\pingpong_data\_wb_016\old"
+DB = "file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro"
+OUT_DEFAULT = DATA_ROOT + "/_wb_016\old"
 
 # 任务单第 1 步点名的 9 个视频：正侧面 2、前侧 2、后方 2、对打 2、远景 1
 VIDS = [21, 22, 14, 17, 8, 12, 71, 73, 95]

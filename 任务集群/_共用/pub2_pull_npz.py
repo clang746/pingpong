@@ -7,13 +7,14 @@
 - 顺带出一张「本机/服务器」两侧的 npz 对账表。
 
 用法：
-    python analysis/pub2_pull_npz.py --local E:/pingpong_data/public_datasets/T3Set/keypoints
+    python analysis/pub2_pull_npz.py --local <DATA_ROOT>/public_datasets/T3Set/keypoints
 """
 import argparse
 import csv
 import os
 import shlex
 import subprocess
+from paths import DATA_ROOT
 
 HOST = "ks2"
 REMOTE = "/gemini/data-1/public_datasets/t3set/keypoints"
@@ -44,8 +45,8 @@ def local_free_gb(d="E:/"):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--local", default=r"E:\pingpong_data\public_datasets\T3Set\keypoints")
-    ap.add_argument("--report", default=r"E:\pingpong_data\_wb_022\_dl\npz_两侧对账.csv")
+    ap.add_argument("--local", default=DATA_ROOT + "/public_datasets\T3Set\keypoints")
+    ap.add_argument("--report", default=DATA_ROOT + "/_wb_022\_dl\npz_两侧对账.csv")
     a = ap.parse_args()
 
     names, rbytes = remote_listing()

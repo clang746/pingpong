@@ -5,17 +5,18 @@
 已经在服务器上烧进 mp4（tbl50_render_video.py，640 宽、约 10 fps、H.264）。
 
 本脚本只做：读元信息 + 组 HTML（单页、视频用相对路径 videos/、判断走 localStorage 自动存盘）。
-输出 E:/pingpong_data/_wb_050/video核对页/任务-050-主台视频核对页.html
+输出 <DATA_ROOT>/_wb_050/video核对页/任务-050-主台视频核对页.html
 """
 import json
 import os
+from paths import DATA_ROOT
 
-D = "E:/pingpong_data/_wb_050/video核对页"
-SRC = "E:/pingpong_data/_wb_050/核对页"          # eval_al40_ref.json / labels_ext.json 从哪读
+D = DATA_ROOT + "/_wb_050/video核对页"
+SRC = DATA_ROOT + "/_wb_050/核对页"          # eval_al40_ref.json / labels_ext.json 从哪读
 OUT = os.path.join(D, "任务-050-主台视频核对页.html")
 
-meta = {r["video_id"]: r for r in json.load(open("E:/pingpong_data/_wb_050/核对页/vid_meta.json", encoding="utf-8"))} \
-    if os.path.exists("E:/pingpong_data/_wb_050/核对页/vid_meta.json") else {}
+meta = {r["video_id"]: r for r in json.load(open(DATA_ROOT + "/_wb_050/核对页/vid_meta.json", encoding="utf-8"))} \
+    if os.path.exists(DATA_ROOT + "/_wb_050/核对页/vid_meta.json") else {}
 ev = {r["frame_id"]: float(r["pct"]) for r in json.load(open(os.path.join(SRC, "eval_al40_ref.json"), encoding="utf-8"))}
 lab = {r["frame_id"]: r for r in json.load(open(os.path.join(SRC, "labels_ext.json"), encoding="utf-8"))}
 try:
@@ -134,7 +135,7 @@ textarea{width:100%;min-height:52px;font-size:13px;padding:7px;border:1px solid 
       </div>
       <textarea id="note" placeholder="自由批注（哪里开始不对、第几秒、长什么样）"></textarea>
       <div class="hint" id="saved">—</div>
-      <div class="kbd">← → 切换视频；判断自动存进 E:\pingpong_data\_wb_041\判断_自动保存.json（页 p050v）</div>
+      <div class="kbd">← → 切换视频；判断自动存进 <DATA_ROOT>/_wb_041\判断_自动保存.json（页 p050v）</div>
     </div>
   </div>
 </div>

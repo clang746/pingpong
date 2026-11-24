@@ -19,6 +19,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -69,7 +70,7 @@ def main():
                     help="对齐强度，多个值都试，按白线证据选")
     a = ap.parse_args()
 
-    OUT = r"E:/pingpong_data/_wb_044"
+    OUT = DATA_ROOT + "/_wb_044"
     rows = json.load(open(os.path.join(OUT, "diag", a.json), encoding="utf-8"))
     idx = json.load(open(os.path.join(OUT, "tbl44_index.json"), encoding="utf-8"))
     tiles = []

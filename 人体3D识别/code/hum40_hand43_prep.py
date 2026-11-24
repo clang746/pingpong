@@ -19,9 +19,9 @@ hand43 的 13 段 npz 每段含逐帧 778 顶点网格（verts_cam, float16）�
     左手顶点在 hand43 里**已经镜像回真实手性**（hand43_track.process_clip 的 _mirror），
     绝不能再对 x 取反；只需渲染时把左手面片三个顶点顺序反过来（镜像使法向朝里）。
 
-输入：E:\\pingpong_data\\_claude_手部诊断\\out\\hand43_<段>.npz（Claude 的文件，只读）
-输出：E:\\pingpong_data\\_wb_040\\h43\\<段>.npz（本任务产物，只进 _wb_040）
-      E:\\pingpong_data\\_wb_040\\h43\\faces.json（全局面片，一份）
+输入：<DATA_ROOT>/_claude_手部诊断\\out\\hand43_<段>.npz（Claude 的文件，只读）
+输出：<DATA_ROOT>/_wb_040\\h43\\<段>.npz（本任务产物，只进 _wb_040）
+      <DATA_ROOT>/_wb_040\\h43\\faces.json（全局面片，一份）
 
 自检：python analysis/hum40_hand43_prep.py --self-test
 """
@@ -32,8 +32,9 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
-DATA = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+DATA = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 SRC = os.path.join(DATA, "_claude_手部诊断", "out")
 DST = os.path.join(DATA, "_wb_040", "h43")
 HANDS = os.path.join(DATA, "_wb_040", "hands")

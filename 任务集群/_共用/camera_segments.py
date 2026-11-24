@@ -6,7 +6,7 @@
 为什么只做平移：手持摇镜主要是平移；旋转会让整幅图的行列相关性下降，相位相关的响应值同时掉，
 所以把"响应值低"也当成不可用。
 
-产物：`E:\\pingpong_data\\_wb_011\\camera_segments.json`
+产物：`<DATA_ROOT>/_wb_011\\camera_segments.json`
 只读视频，不写库。
 """
 import json
@@ -15,8 +15,9 @@ import sqlite3
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-D = r"E:\pingpong_data\_wb_011"
+D = DATA_ROOT + "/_wb_011"
 STEP = 5               # 每 5 帧采一次
 SCALE = (480, 270)
 STILL = 0.25           # px/帧（缩略图尺度）
@@ -25,7 +26,7 @@ MIN_SEC = 3.0
 
 def main():
     pnp = json.load(open(os.path.join(D, "session_pnp.json"), encoding="utf-8"))
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro", uri=True)
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     out = {}
     print("%-28s %6s %8s %10s %s" % ("场次", "帧", "中位px/帧", "累计px@1920", "最长静止段"))

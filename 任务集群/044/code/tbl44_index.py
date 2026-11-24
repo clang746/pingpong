@@ -4,7 +4,7 @@
 
 只读平台库（`mode=ro`），不写库、不改平台。
 
-产物（`E:\\pingpong_data\\_wb_044\\`）：
+产物（`<DATA_ROOT>/_wb_044\\`）：
     tbl44_index.json   每场次：video_id / 宽高 / 背景帧路径 / 人标四角（原始顺序）/ 分组
     tbl44_cfg.json     分组与验收口径（写死一次，之后只读）
     diag/*.jpg         诊断图（只有 train/val 组）
@@ -24,10 +24,11 @@ import sqlite3
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-DB = r"E:/pingpong_data/platform/pingpong.db"
-BG_DIR = r"E:/pingpong_data/platform/table_bg"
-OUT = r"E:/pingpong_data/_wb_044"
+DB = DATA_ROOT + "/platform/pingpong.db"
+BG_DIR = DATA_ROOT + "/platform/table_bg"
+OUT = DATA_ROOT + "/_wb_044"
 
 # 12 个固定机位（036 第一轮的定义）
 FIXED12 = ["ball_trajectory__side", "联调测试", "ball_trajectory__back",

@@ -15,8 +15,8 @@
 投影口径（任务单指定）：u = cx + f·x/z，v = cy + f·y/z，cx/cy = 画面中心，f 用 H 档 focal。
 
 数据（全部只读）：
-  E:\\pingpong_data\\_wb_040\\npz\\H_hum40_<段>.npz        frames / settings(video_id,focal,width,height)
-  E:\\pingpong_data\\_claude_手部诊断\\racket\\racket45_<段>.npz  handle / center / normal / grip
+  <DATA_ROOT>/_wb_040\\npz\\H_hum40_<段>.npz        frames / settings(video_id,focal,width,height)
+  <DATA_ROOT>/_claude_手部诊断\\racket\\racket45_<段>.npz  handle / center / normal / grip
   平台库 videos 表（只读 sqlite uri，不 import backend/db.py）
   labels 表（只读，击球时刻；不写）
 
@@ -32,10 +32,11 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-DB = r"E:/pingpong_data/platform/pingpong.db"
-NPZ = r"E:/pingpong_data/_wb_040/npz"
-RACK = r"E:/pingpong_data/_claude_手部诊断/racket"
+DB = DATA_ROOT + "/platform/pingpong.db"
+NPZ = DATA_ROOT + "/_wb_040/npz"
+RACK = DATA_ROOT + "/_claude_手部诊断/racket"
 PEN_SEGS = ("v66", "v70", "v71")
 
 

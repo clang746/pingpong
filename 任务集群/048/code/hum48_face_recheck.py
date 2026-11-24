@@ -15,8 +15,9 @@ import os
 
 import numpy as np
 import pandas as pd
+from paths import DATA_ROOT
 
-D = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+D = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 CSV = os.path.join(D, "_wb_048", "ours", "ours_frames.csv")
 NPZ = os.path.join(D, "_wb_040", "npz")
 RACK = os.path.join(D, "_claude_手部诊断", "racket")

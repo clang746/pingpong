@@ -11,7 +11,7 @@
   直板：拍柄穿过虎口（抵住）；中指、无名指、小指弯在拍子后面，贴住反手面；拇指、食指在正手面钩住拍肩。
 求解：手指 45 个关节角 + 拍子相对手的 6 个自由度，一起做最小二乘（贴合项 + 不穿模项 + 别离自然手形太远）。
 
-输出：E:\\pingpong_data\\_claude_手部诊断\\racket\\grip_<shake|pen>.json：
+输出：<DATA_ROOT>/_claude_手部诊断\\racket\\grip_<shake|pen>.json：
   theta（45，右手 MANO 局部旋转）、R（3×3，拍子→手）、o（肩在手系的位置，米，手大小 scale=1 时）、各项残差。
 
 用法：python analysis/racket45_canon.py            # 造两只，打印贴合/穿模读数
@@ -23,6 +23,7 @@ import sys
 
 import numpy as np
 from scipy.optimize import least_squares
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hand43_mano as HM  # noqa: E402

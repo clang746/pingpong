@@ -11,9 +11,10 @@ import os
 import re
 import struct
 import sys
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = r"E:\pingpong_data\_wb_038"
+OUT = DATA_ROOT + "/_wb_038"
 HTML = os.path.join(OUT, "3D火柴人.html")
 ok_all = True
 

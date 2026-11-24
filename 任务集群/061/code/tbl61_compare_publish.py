@@ -12,6 +12,7 @@ import time
 import uuid
 
 import cv2
+from paths import DATA_ROOT
 
 
 DATA = Path("D:/pingpong_data")

@@ -14,7 +14,7 @@
 怎么做（第 4 步 peaks）：自适应门槛，find_peaks(distance=40)（80 ms，两声之间不
 可能更短），每峰记时刻（加上第 1 步的音视频起点差）、突跳量、谱通量、半高宽。
 
-产物：E:\\pingpong_data\\_wb_015\\env\\<id>.npz、hits\\<id>_k<k>.csv、env_meta.csv
+产物：<DATA_ROOT>/_wb_015\\env\\<id>.npz、hits\\<id>_k<k>.csv、env_meta.csv
 """
 
 import argparse
@@ -28,13 +28,14 @@ import sys
 import numpy as np
 from scipy.signal import butter, sosfiltfilt, find_peaks, peak_widths
 from scipy.ndimage import median_filter
+from paths import DATA_ROOT
 
 FS = 48000
 HOP = 96          # 2 ms
 NPERSEG = 512
 FRAME_RATE = FS / HOP   # 500 帧/秒
 
-OUT_DIR = r"E:/pingpong_data/_wb_015"
+OUT_DIR = DATA_ROOT + "/_wb_015"
 
 
 def tool(name):

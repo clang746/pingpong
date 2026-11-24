@@ -27,6 +27,7 @@ import sys
 from collections import defaultdict
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, r"E:\乒乓球动作识别\analysis")
@@ -34,8 +35,8 @@ import hand43_mano as HM                      # noqa: E402
 import hand43_track as HT                     # noqa: E402
 from hand43_mano import log_so3               # noqa: E402
 
-ROOT = r"E:\pingpong_data\_wb_046"
-INPUTS = [("现在", r"E:\pingpong_data\_wb_040\_hamer_result"),
+ROOT = DATA_ROOT + "/_wb_046"
+INPUTS = [("现在", DATA_ROOT + "/_wb_040\_hamer_result"),
           ("居中", os.path.join(ROOT, "hamer_center")),
           ("居中+共识", os.path.join(ROOT, "hamer_tta"))]
 NOISY = ["H_hum40_v71_0_89", "H_hum40_v71_407_771", "H_hum40_v72_0_367", "H_hum40_v73_13_201",
@@ -76,7 +77,7 @@ def accel_series(r):
 
 def rtmw_series(mano, name, r, arm, focal):
     """掌面 5 点投回画面的形状误差；返回 (T,) 与「只有 RTMW 也可用」的掩码。"""
-    rp = os.path.join(r"E:\pingpong_data\_wb_040\h43", "rtmw_%s.npz" % name)
+    rp = os.path.join(DATA_ROOT + "/_wb_040\h43", "rtmw_%s.npz" % name)
     if not os.path.exists(rp):
         return None, None
     R = np.load(rp, allow_pickle=True)
@@ -138,7 +139,7 @@ def main():
             pj = os.path.join(os.path.dirname(rd), os.path.basename(rd).replace("hamer_", "h43_"),
                               "_grip_prior.json")
         if not os.path.exists(pj) and lab == "现在":       # 生产那套的先验存在 Claude 的 out 里
-            pj = os.path.join(r"E:\pingpong_data\_claude_手部诊断", "out", "_grip_prior.json")
+            pj = os.path.join(DATA_ROOT + "/_claude_手部诊断", "out", "_grip_prior.json")
         prior = np.asarray(json.load(open(pj, encoding="utf-8"))["theta"], float) if os.path.exists(pj) else None
         print("== 输入：%s（握姿先验 %s）" % (lab, "有" if prior is not None else "无"), flush=True)
         for nm in names:

@@ -24,11 +24,12 @@ import sys
 import time
 
 import cv2
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import table_detect as TD  # noqa: E402
 
-DB = os.environ.get("PINGPONG_DB", r"E:\pingpong_data\platform\pingpong.db")
+DB = os.environ.get("PINGPONG_DB", DATA_ROOT + "/platform\pingpong.db")
 CACHE = os.path.join(os.path.dirname(DB), "table_bg")
 
 

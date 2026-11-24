@@ -11,9 +11,10 @@ import json
 import os
 
 import numpy as np
+from paths import DATA_ROOT
 
-NPZ_DIR = r"E:\pingpong_data\_wb_040\npz"
-CSV_OUT = r"E:\pingpong_data\_wb_040\关节力矩.csv"
+NPZ_DIR = DATA_ROOT + "/_wb_040\npz"
+CSV_OUT = DATA_ROOT + "/_wb_040\关节力矩.csv"
 
 # 汇总的列（上肢+躯干核心，列名按 Rajagopal 简模型）
 PICK = ["arm_flex_r_moment", "arm_add_r_moment", "elbow_flex_r_moment",

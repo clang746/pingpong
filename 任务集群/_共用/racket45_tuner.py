@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 r"""racket45 · 握拍调整台：让用户自己调"标准直板手 / 标准横板手"（用户 11-13：「你觉得不好调就想一个方法让我来调」）。
 
-生成一个本机网页 E:\pingpong_data\_claude_手部诊断\握拍调整台\index.html（登记在核对台，id=p045g）：
+生成一个本机网页 <DATA_ROOT>/_claude_手部诊断\握拍调整台\index.html（登记在核对台，id=p045g）：
   - 只有一只 3D 的 MANO 手 + 一只拍子，**没有任何视频画面**；鼠标拖动旋转/缩放；
   - 滑块：拍子相对手的位置和朝向（6 个），每根手指每个关节（4×4 + 拇指 5 = 21 个，按解剖范围限位）；
   - 实时读数：三指尖离拍背多远、在不在拍面上，拇指/食指离正手面多远，虎口离拍柄多远，穿模的地方标红；
@@ -21,6 +21,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hand43_mano as HM  # noqa: E402

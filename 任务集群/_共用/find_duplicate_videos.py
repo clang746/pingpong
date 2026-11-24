@@ -24,7 +24,7 @@
     python analysis/find_duplicate_videos.py            # 只读，写 CSV
     python analysis/find_duplicate_videos.py --dry-run  # 只打印，不写文件
 
-输出 `E:\\pingpong_data\\platform\\训练重复视频.csv`：
+输出 `<DATA_ROOT>/platform/训练重复视频.csv`：
     重复视频id, 代表视频id, 证据
 
 `代表视频id` 是保留下来、拿来训练的那一段（编号小的/有源文件的那个）。
@@ -41,11 +41,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-try:
-    import paths as P
-    DATA_ROOT = P.DATA_ROOT
-except Exception:
-    DATA_ROOT = r"E:\pingpong_data"
+import paths as P
+DATA_ROOT = P.DATA_ROOT
 
 DB_PATH = os.environ.get("PINGPONG_DB", os.path.join(DATA_ROOT, "platform", "pingpong.db"))
 OUT_CSV = os.path.join(DATA_ROOT, "platform", "训练重复视频.csv")

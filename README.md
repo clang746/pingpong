@@ -50,12 +50,33 @@ python -m pip install fastapi uvicorn
 python backend/server.py               # http://127.0.0.1:8620
 ```
 
+## 数据目录配置（所有模块统一）
+
+整个仓库只有一个数据根目录开关：`PINGPONG_DATA`。所有模块的 `paths.py` 都读它；不设时 Windows 退回 `E:\pingpong_data`，Linux 退回 `/srv/pingpong/data`。
+
+```bash
+# Linux 服务器 / 组员自己的机器
+export PINGPONG_DATA=/srv/pingpong/data
+
+# Windows 开发机（不设也可以，默认值就是它）
+set PINGPONG_DATA=E:\pingpong_data
+```
+
+数据目录的约定结构：`_wb_0XX/`（各任务产物）、`platform/`（标注平台的数据库与上传视频）、`reference_analysis/`。脚本里不再有写死的开发机路径；`PINGPONG_DB`、`PINGPONG_UPLOADS` 可单独覆盖标注平台的库和上传目录。
+
+换机器或改完代码后跑一次自检（不需要 GPU 和权重，秒级）：
+
+```bash
+python verify_repo.py            # 路径 / 结构 / 配置；退出码 0 = 全过
+python verify_repo.py --deep     # 再查一次 torch/CUDA 是否可用
+```
+
 ## 数据与权重
 
 - **视频不进仓库**。训练用的 244 段视频（4.5 GB）在学校算力平台 `/gemini/data-1/videos`，清单见同目录 `清单.csv`。
 - **人体权重已在服务器上，不用重新下载**：GVHMR、HMR2、ViTPose、HaMeR、SMPL、SMPL-H、FlowHMR 的完整路径见 [`人体3D识别/README.md`](人体3D识别/README.md#权重在哪学校算力服务器已经就位)。
 - **MANO / SMPL 系列有许可证限制**（MPI 版权）。仓库里只放 `人体3D识别/models/MANO_RIGHT.pkl` 供内部复现，外部使用者请自行到 [MANO 官网](https://mano.is.tue.mpg.de/) 注册下载。
-- 球台模型是自训权重，随仓库发布；训练时的中间权重在服务器 `/gemini/code/zoo/tbl50/`。
+- 球台模型是自训权重，随仓库发布，同类**只留最新版**（旧版从工作树删、历史可追溯），详见[模型管理规范](模型管理规范.md)；训练中间权重在服务器 `/gemini/code/zoo/tbl50/`。
 
 ## 引用
 

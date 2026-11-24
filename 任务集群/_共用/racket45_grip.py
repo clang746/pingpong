@@ -8,7 +8,7 @@
   - 直板：拍柄穿过虎口（抵住），拍面紧贴中指、无名指、小指。
 
 做法：
-  1. 输入 hand43 的结果（E:\\pingpong_data\\_claude_手部诊断\\out\\hand43_<段>.npz）：
+  1. 输入 hand43 的结果（<DATA_ROOT>/_claude_手部诊断\\out\\hand43_<段>.npz）：
      每帧整手朝向 mano_R0、手指姿态 mano_theta、手的大小 mano_scale、相机系 21 点。
   2. 认持拍手（按视频合并同一个人的几段）：腕速 RMS 之比 + "食指伸、其余三指握紧"的手形 + 右手先验。
   3. 认横板/直板：横板的标志是食指明显比中/无名/小指伸得直；直板是拇指和食指一起弯成钩。
@@ -31,12 +31,13 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hand43_mano as HM  # noqa: E402
 from hand43_mano import unit  # noqa: E402
 
-DATA = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+DATA = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 H_DIR = os.path.join(DATA, "_wb_040", "npz")
 H43_DIR = os.path.join(DATA, "_claude_手部诊断", "out")
 OUT = os.path.join(DATA, "_claude_手部诊断", "racket")
@@ -513,7 +514,7 @@ def place_clip(mano, name, hand, grip):
 
 
 def grip_truth():
-    r"""用户确认的持拍手/握法：E:\pingpong_data\_claude_手部诊断\grip_truth.json（一处配置）。"""
+    r"""用户确认的持拍手/握法：<DATA_ROOT>/_claude_手部诊断\grip_truth.json（一处配置）。"""
     p = os.path.join(DATA, "_claude_手部诊断", "grip_truth.json")
     try:
         with open(p, encoding="utf-8") as f:

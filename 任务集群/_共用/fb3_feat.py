@@ -18,6 +18,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -25,8 +26,8 @@ sys.path.insert(0, HERE)
 import fb_feat3d as F3          # 013 的身体坐标系（只 import，不改）  # noqa: E402
 import fb_features as F2        # 013 的 Halpe26 / 躯干坐标 / 置信度      # noqa: E402
 
-OUT = r"E:\pingpong_data\_wb_019"
-C011 = r"E:\pingpong_data\_wb_011\clips"
+OUT = DATA_ROOT + "/_wb_019"
+C011 = DATA_ROOT + "/_wb_011\clips"
 C019 = os.path.join(OUT, "clips")
 WIN = 0.30
 
@@ -68,7 +69,7 @@ def main():
     rows = [r for r in csv.DictReader(open(os.path.join(OUT, "list.csv"),
                                            encoding="utf-8-sig"))]
     hands = {r["video_id"]: r for r in csv.DictReader(
-        open(os.path.join(r"E:\pingpong_data\_wb_013", "hands.csv"), encoding="utf-8-sig"))}
+        open(os.path.join(DATA_ROOT + "/_wb_013", "hands.csv"), encoding="utf-8-sig"))}
 
     cache, out = {}, []
     nose_pos = nose_all = 0

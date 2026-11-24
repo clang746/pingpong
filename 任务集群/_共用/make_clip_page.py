@@ -4,8 +4,9 @@
 用户 2026-11-02：遇到有疑问的视频就放到浏览器里给他看。
 """
 import argparse, os, sqlite3, subprocess, html, glob
+from paths import DATA_ROOT
 
-DB = r"E:/pingpong_data/platform/pingpong.db"
+DB = DATA_ROOT + "/platform/pingpong.db"
 
 
 def main():
@@ -14,7 +15,7 @@ def main():
     ap.add_argument("--out", default="核对")
     ap.add_argument("--secs", type=float, default=10.0)
     ap.add_argument("--at", default="middle", choices=["middle", "start"])
-    ap.add_argument("--dir", default=r"E:/pingpong_data/_wb_011/垃圾样本")
+    ap.add_argument("--dir", default=DATA_ROOT + "/_wb_011/垃圾样本")
     a = ap.parse_args()
     os.makedirs(a.dir, exist_ok=True)
     con = sqlite3.connect("file:%s?mode=ro" % DB.replace("\\", "/"), uri=True)

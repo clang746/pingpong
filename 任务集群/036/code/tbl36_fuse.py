@@ -15,12 +15,13 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tbl36_geom as G
 import tbl36_corner as C
 
-OUT = r"E:\pingpong_data\_wb_036"
+OUT = DATA_ROOT + "/_wb_036"
 
 
 def _corner_white_step_score(img, depth, q, cfg, W, H):
@@ -83,7 +84,7 @@ def main():
     S = json.load(open(os.path.join(OUT, "sessions.json"), encoding="utf-8"))
     con = None
     import sqlite3
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro",
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro",
                           uri=True, timeout=30)
     src = {r[0]: r[1] for r in con.execute("SELECT id, stored_path FROM videos")}
     con.close()
@@ -91,8 +92,8 @@ def main():
     nA = nB = nV = nN = 0
     for sk, d in S.items():
         vid = d.get("video_id")
-        bgp = os.path.join(r"E:\pingpong_data\platform\table_bg", "%d.jpg" % vid) if vid else None
-        sd = os.path.join(r"E:\pingpong_data\_wb_036\server_out", sk)
+        bgp = os.path.join(DATA_ROOT + "/platform\table_bg", "%d.jpg" % vid) if vid else None
+        sd = os.path.join(DATA_ROOT + "/_wb_036\server_out", sk)
         bfp = os.path.join(bdir, "B_%s.json" % sk)
         vfp = os.path.join(OUT, "proposals", "%s.json" % sk)
         res = {"session_key": sk, "video_id": vid, "route": "C"}

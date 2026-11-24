@@ -40,9 +40,10 @@ import numpy as np
 import hum40_contact as C
 import hum40_hand as H
 import hum40_hand_attach as HA
+from paths import DATA_ROOT
 
-DB = r"E:\pingpong_data\platform\pingpong.db"
-DATA = r"E:\pingpong_data\_wb_040"
+DB = DATA_ROOT + "/platform\pingpong.db"
+DATA = DATA_ROOT + "/_wb_040"
 CROPS = os.path.join(DATA, "_hamer_crops")
 RESULT = os.path.join(DATA, "_hamer_result")
 HANDS = os.path.join(DATA, "hands")

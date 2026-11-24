@@ -26,6 +26,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN = r"E:/乒乓球动作识别"
@@ -38,8 +39,8 @@ import tbl44_pipeline as PL  # noqa: E402
 import tbl44_sam as S        # noqa: E402
 from tbl44_posegrid import load_grays  # noqa: E402
 
-OUT44 = r"E:/pingpong_data/_wb_044"
-OUT50 = r"E:/pingpong_data/_wb_050"
+OUT44 = DATA_ROOT + "/_wb_044"
+OUT50 = DATA_ROOT + "/_wb_050"
 GATE_IOU = 0.85
 GATE_RES = 2.0
 

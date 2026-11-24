@@ -20,6 +20,7 @@ import struct
 import sys
 import zlib
 from concurrent.futures import ThreadPoolExecutor
+from paths import DATA_ROOT
 
 RECORD = "15516144"
 BASE = f"https://zenodo.org/records/{RECORD}/files"
@@ -29,7 +30,7 @@ LAST = "T3Set_full_data.zip"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CACHE = os.path.join(os.path.expanduser("~"), ".cache", "t3set_cd.json")
-DEFAULT_CD = r"E:\pingpong_data\_wb_017\_dl\cd.json"
+DEFAULT_CD = DATA_ROOT + "/_wb_017\_dl\cd.json"
 
 
 def part_name(disk):
@@ -147,7 +148,7 @@ def main():
     ap.add_argument("cmd", choices=["list", "get", "get-round", "stats", "cat"])
     ap.add_argument("target", nargs="?")
     ap.add_argument("--cd", default=DEFAULT_CD)
-    ap.add_argument("--out", default=r"E:\pingpong_data\_wb_017\_dl\t3set")
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_017\_dl\t3set")
     ap.add_argument("--tech", default=None)
     ap.add_argument("--limit", type=int, default=20)
     ap.add_argument("--json-only", action="store_true")

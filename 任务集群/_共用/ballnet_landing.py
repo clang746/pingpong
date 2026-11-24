@@ -40,6 +40,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -48,8 +49,8 @@ import ball_landing as BL            # noqa: E402  只读使用 load/table_for/a
 import ball_tracker as BT            # noqa: E402
 import table_detect as TD            # noqa: E402
 
-DB = "file:E:/pingpong_data/platform/pingpong.db?mode=ro"
-OUT = r"E:\pingpong_data\_wb_016"
+DB = "file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro"
+OUT = DATA_ROOT + "/_wb_016"
 GT_SIDE002 = [495, 530, 567, 742, 776, 911, 1152]     # 库表 landings 里记了帧号的 7 个
 TOL_FRAME = 3
 

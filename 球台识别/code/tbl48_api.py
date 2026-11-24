@@ -21,8 +21,9 @@ import sys
 
 from fastapi import Request, Header
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from paths import DATA_ROOT
 
-OUT = os.path.join(os.environ.get("PINGPONG_DATA", r"E:\pingpong_data"), "_wb_048")
+OUT = os.path.join(os.environ.get("PINGPONG_DATA", DATA_ROOT), "_wb_048")
 MANIFEST = os.path.join(OUT, "frames_manifest.json")
 FRAMES = os.path.join(OUT, "frames")
 

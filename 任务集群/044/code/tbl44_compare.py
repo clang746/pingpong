@@ -20,13 +20,14 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tbl44_geom as G      # noqa: E402
 import tbl44_index as IDX   # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
+OUT = DATA_ROOT + "/_wb_044"
 CI = [0, 1, 4, 5]
 
 
@@ -142,7 +143,7 @@ def main():
         ar_b = None
         ok_b = False
         if rb:
-            bp = os.path.join(r"E:/pingpong_data/_wb_036/upload_bg",
+            bp = os.path.join(DATA_ROOT + "/_wb_036/upload_bg",
                               "%s.jpg" % rb["video_id"])
             if os.path.exists(bp):
                 b_img, b_q = load_anno(bp, rb["quad"], (rb["W"], rb["H"]))

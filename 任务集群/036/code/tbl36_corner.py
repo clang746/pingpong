@@ -30,11 +30,12 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tbl36_geom as G
 
-OUT = r"E:\pingpong_data\_wb_036"
+OUT = DATA_ROOT + "/_wb_036"
 CFGP = os.path.join(OUT, "tbl36_cfg.json")
 
 DEFAULT_CFG = {
@@ -966,7 +967,7 @@ def run_sessions(out_dir, sessions=None):
     S = json.load(open(os.path.join(OUT, "sessions.json"), encoding="utf-8"))
     cfg_all = json.load(open(CFGP, encoding="utf-8"))
     cfg = scale_cfg(dict(DEFAULT_CFG, **cfg_all.get("round2", {}).get("corner", {})), 1280, 720)
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro",
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro",
                           uri=True, timeout=30)
     src = {r[0]: r[1] for r in con.execute("SELECT id, stored_path FROM videos")}
     con.close()
@@ -978,8 +979,8 @@ def run_sessions(out_dir, sessions=None):
     for sk in want:
         d = S[sk]
         vid = d["video_id"]
-        bgp = os.path.join(r"E://pingpong_data//platform//table_bg", "%d.jpg" % vid)
-        sd = os.path.join(r"E://pingpong_data//_wb_036//server_out", sk)
+        bgp = os.path.join(DATA_ROOT + "/platform//table_bg", "%d.jpg" % vid)
+        sd = os.path.join(DATA_ROOT + "/_wb_036//server_out", sk)
         if not os.path.exists(bgp) or not os.path.isdir(sd):
             print("%-30s 没有背景帧或服务器输出，跳过" % sk)
             continue

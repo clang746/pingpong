@@ -19,8 +19,9 @@ import json
 import os
 
 import numpy as np
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_025"
+OUT = DATA_ROOT + "/_wb_025"
 MODELS = ["balanced", "performance", "wholebody"]
 KEY = list(range(5, 17))
 

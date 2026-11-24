@@ -2,8 +2,9 @@
 """任务-053 验收：并排打印 G_新H 与 H_规则6 的用户 4 帧、hits、逐段指标差值。"""
 import json
 import sys
+from paths import DATA_ROOT
 
-HERE = r"E:/pingpong_data/_claude_手部诊断/常识"
+HERE = DATA_ROOT + "/_claude_手部诊断/常识"
 A = json.load(open(HERE + "/exam_G_新H.json", encoding="utf-8"))
 B = json.load(open(HERE + "/exam_H_规则6.json", encoding="utf-8"))
 

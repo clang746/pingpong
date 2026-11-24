@@ -14,13 +14,14 @@ import sys
 import cv2
 import numpy as np
 import torch
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LATTE = os.path.normpath(os.path.join(HERE, "..", "_repos", "LATTE-MV", "TableTracker"))
 sys.path.insert(0, LATTE)
 sys.path.insert(0, HERE)
 
-OUT = r"E:/pingpong_data/_wb_044"
+OUT = DATA_ROOT + "/_wb_044"
 STEP = 30          # 每 30 帧扫一帧
 MIN_AREA = 0.05    # 台面至少占画面 5%
 

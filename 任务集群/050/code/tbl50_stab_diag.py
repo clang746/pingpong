@@ -11,9 +11,10 @@ import json
 import os
 import statistics as st
 import sys
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-D = "E:/pingpong_data/_wb_050/stab"
+D = DATA_ROOT + "/_wb_050/stab"
 TR = sys.argv[1] if len(sys.argv) > 1 else os.path.join(D, "tracks_stab.json")
 W0, H0 = 960.0, 540.0
 

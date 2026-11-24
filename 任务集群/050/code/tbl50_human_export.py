@@ -24,10 +24,11 @@ import os
 import shutil
 import sqlite3
 import subprocess
+from paths import DATA_ROOT
 
-D = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+D = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 EDGE = os.path.join(D, "_wb_048")
-STAGE = os.environ.get("TBL50_STAGE", r"E:\pingpong_data\_wb_050\human")
+STAGE = os.environ.get("TBL50_STAGE", DATA_ROOT + "/_wb_050\human")
 REMOTE = "/gemini/data-1/tbl50_human"
 
 

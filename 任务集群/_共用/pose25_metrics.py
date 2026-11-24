@@ -25,8 +25,9 @@ import sqlite3
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_025"
+OUT = DATA_ROOT + "/_wb_025"
 CAND = os.path.join(OUT, "cand")
 VIDS = (21, 22, 66, 70, 71, 72, 73, 74)
 CONF = 0.3
@@ -36,7 +37,7 @@ LHIP, RHIP, LKN, RKN, LANK, RANK, NECK, HIPM = 11, 12, 13, 14, 15, 16, 18, 19
 
 
 def load(vid):
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro",
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro",
                           uri=True, timeout=30)
     con.row_factory = sqlite3.Row
     v = con.execute("SELECT id, session_key, stored_path, work_dir, fps FROM videos "

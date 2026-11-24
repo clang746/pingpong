@@ -9,8 +9,8 @@
     删任一个名字另一个仍在(inode 引用计数),安全。
 
 产出:
-    E:\\pingpong_data\\dataset\\<技术英文名>\\<来源>__<视角>__NNN.<ext>   (硬链接)
-    E:\\pingpong_data\\dataset\\manifest.csv                              (中英对照+标签+规格)
+    <DATA_ROOT>/dataset\\<技术英文名>\\<来源>__<视角>__NNN.<ext>   (硬链接)
+    <DATA_ROOT>/dataset\\manifest.csv                              (中英对照+标签+规格)
     控制台打印每技术/每来源计数
 
 分类逻辑:
@@ -31,6 +31,7 @@ from collections import Counter
 
 import cv2
 from video_io import open_video
+from paths import DATA_ROOT
 
 VIDEO_EXT = (".mp4", ".mov", ".avi", ".mkv", ".MP4", ".MOV", ".flv")
 
@@ -97,8 +98,8 @@ def source_of(root, path):
 
 def main():
     ap = argparse.ArgumentParser(description="重组为英文归类数据集(硬链接)")
-    ap.add_argument("--root", default=r"E:\pingpong_data\挑战杯视频")
-    ap.add_argument("--out", default=r"E:\pingpong_data\dataset")
+    ap.add_argument("--root", default=DATA_ROOT + "/挑战杯视频")
+    ap.add_argument("--out", default=DATA_ROOT + "/dataset")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 

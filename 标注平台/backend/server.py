@@ -1707,7 +1707,7 @@ def api_table_bg(vid: int, x_token: str = Header(default=""), t: str = ""):
     v = con.execute("SELECT * FROM videos WHERE id=?", (vid,)).fetchone()
     if not v or not v["stored_path"] or not os.path.exists(v["stored_path"]):
         return JSONResponse({"error": "视频文件不在"}, status_code=404)
-    # 缓存放数据盘,不放项目目录 —— 数据在 E:\pingpong_data,
+    # 缓存放数据盘,不放项目目录 —— 数据在 PINGPONG_DATA 指定的目录,
     # 项目目录里不该长出二进制产物
     cache_dir = os.path.join(os.path.dirname(D.DB_PATH), "table_bg")
     os.makedirs(cache_dir, exist_ok=True)

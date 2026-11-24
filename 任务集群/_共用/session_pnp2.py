@@ -10,7 +10,7 @@
 为什么在相机坐标系里乘：乘的是同一条视线上的深度，所以**投到画面上的 2D 位置一点不变**，
 关节角度也不变（所有边长同比例），只是人"变大一号、同时站远一点"。
 
-产物：`E:\\pingpong_data\\_wb_012\\pnp2.json`
+产物：`<DATA_ROOT>/_wb_012\\pnp2.json`
 用法：python analysis/session_pnp2.py
 """
 import json
@@ -20,6 +20,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -27,9 +28,9 @@ sys.path.insert(0, r"E:\乒乓球动作识别\analysis")      # table_detect / p
 
 import table_detect as TD            # noqa: E402
 
-IN = r"E:\pingpong_data\_wb_011"     # 上一轮的输入，只读
-OUT = r"E:\pingpong_data\_wb_012"
-DB = r"E:\pingpong_data\platform\pingpong.db"
+IN = DATA_ROOT + "/_wb_011"     # 上一轮的输入，只读
+OUT = DATA_ROOT + "/_wb_012"
+DB = DATA_ROOT + "/platform\pingpong.db"
 L, W = TD.TABLE_L, TD.TABLE_W
 FLOOR = -0.76
 ANKLE_H = 0.07

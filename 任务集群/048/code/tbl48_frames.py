@@ -20,15 +20,16 @@ import tempfile
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tbl44_geom as G  # noqa: E402
 
-PLAT_DB = r"E:/pingpong_data/platform/pingpong.db"
-OUT = r"E:/pingpong_data/_wb_048"
+PLAT_DB = DATA_ROOT + "/platform/pingpong.db"
+OUT = DATA_ROOT + "/_wb_048"
 FRAMES = os.path.join(OUT, "frames")
-W044 = r"E:/pingpong_data/_wb_044"
+W044 = DATA_ROOT + "/_wb_044"
 
 MAX_IMAGES = 500          # 硬上限
 PER_VIDEO = 2             # 每段最多保留 2 帧（稀疏，避免连续帧）

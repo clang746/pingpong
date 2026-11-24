@@ -13,6 +13,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN = r"E:/乒乓球动作识别"
@@ -23,7 +24,7 @@ import tbl44_geom as G       # noqa: E402
 import tbl44_pipeline as PL  # noqa: E402
 from tbl44_posegrid import load_grays  # noqa: E402
 
-OUT50 = r"E:/pingpong_data/_wb_050"
+OUT50 = DATA_ROOT + "/_wb_050"
 
 
 def evidence_score(info):
@@ -63,7 +64,7 @@ def main():
         return out
 
     qa, qb = load(a.a), load(a.b)
-    idx = json.load(open(r"E:/pingpong_data/_wb_044/tbl44_index.json", encoding="utf-8"))
+    idx = json.load(open(DATA_ROOT + "/_wb_044/tbl44_index.json", encoding="utf-8"))
     sks = sorted(k for k, v in idx.items() if v.get("corners"))
     rows = []
     print("%-26s %8s %8s %8s %6s %6s" % ("场次", "A证据分", "B证据分", "选", "A残差", "B残差"))

@@ -7,7 +7,7 @@
   - npz/H_hum40_*.npz 的 joints_cam（骨架腕/肘 → 前臂方向）、detected 掩码、settings.focal
   - 从原始观测算出的段中位指形模板 T（与 hum40_hand_steady.py 同一口径）
 
-输出 E:\\pingpong_data\\_wb_040\\train\\hand_train_pack.npz（object 数组，allow_pickle 读）：
+输出 <DATA_ROOT>/_wb_040\\train\\hand_train_pack.npz（object 数组，allow_pickle 读）：
   names  (S,)        段名
   X      (S,) of (T,2,21,3)  原始观测 21 点相对腕坐标
   TPL    (S,) of (2,21,3)    每手段中位冻结指形模板
@@ -25,8 +25,9 @@ import os
 import numpy as np
 
 import hum40_contact as C
+from paths import DATA_ROOT
 
-BASE = r"E:\pingpong_data\_wb_040"
+BASE = DATA_ROOT + "/_wb_040"
 RAW = os.path.join(BASE, "hands_hamer_raw")
 NPZ = os.path.join(BASE, "npz")
 OUT = os.path.join(BASE, "train", "hand_train_pack.npz")

@@ -12,8 +12,9 @@ import csv
 import os
 
 import cv2
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_025"
+OUT = DATA_ROOT + "/_wb_025"
 FR = os.path.join(OUT, "frames")
 
 
@@ -22,7 +23,7 @@ def main():
     rows = list(csv.DictReader(open(os.path.join(OUT, "挑中的画面.csv"),
                                     encoding="utf-8-sig")))
     con = __import__("sqlite3").connect(
-        "file:E:/pingpong_data/platform/pingpong.db?mode=ro", uri=True)
+        "file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro", uri=True)
     paths = {r[0]: r[1] for r in con.execute("SELECT id, stored_path FROM videos")}
     con.close()
 

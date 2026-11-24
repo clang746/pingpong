@@ -1,0 +1,212 @@
+{
+ "mean_shape": [
+  {
+   "session_key": "ball_trajectory__back",
+   "err": 156.81705110820613
+  },
+  {
+   "session_key": "ball_trajectory__front_side",
+   "err": 142.16647805779277
+  },
+  {
+   "session_key": "ball_trajectory__side",
+   "err": 210.93565091306542
+  },
+  {
+   "session_key": "lessons__023_35fdd2",
+   "err": 156.17502985015784
+  },
+  {
+   "session_key": "matches__001_e6d12a",
+   "err": 135.9339981479277
+  },
+  {
+   "session_key": "matches__002_7fa8c6",
+   "err": 211.3613765595237
+  },
+  {
+   "session_key": "matches__004_17961f",
+   "err": 276.5659051876004
+  },
+  {
+   "session_key": "matches__006_944c3d",
+   "err": 191.0248672646896
+  },
+  {
+   "session_key": "matches__007_c93429",
+   "err": 216.74669082813145
+  },
+  {
+   "session_key": "matches__008_6f0887",
+   "err": 46.1788538504015
+  },
+  {
+   "session_key": "matches__009_8dc3d0",
+   "err": 46.07283375056962
+  },
+  {
+   "session_key": "matches__010_d3938c",
+   "err": 88.17913660501142
+  },
+  {
+   "session_key": "school_team__closeup",
+   "err": 96.3724664001936
+  },
+  {
+   "session_key": "students__001_d2287b",
+   "err": 137.27027625465192
+  },
+  {
+   "session_key": "students__005_c18390",
+   "err": 135.84022280819272
+  },
+  {
+   "session_key": "students__009_aa5f3f",
+   "err": 185.64910058901216
+  },
+  {
+   "session_key": "students__010_95227e",
+   "err": 78.28892837229964
+  },
+  {
+   "session_key": "students__011_d51e49",
+   "err": 153.5943321173627
+  },
+  {
+   "session_key": "students__013_318c14",
+   "err": 103.0109940318003
+  },
+  {
+   "session_key": "联调测试",
+   "err": 337.7654001141382
+  }
+ ],
+ "detect_table": [
+  {
+   "session_key": "ball_trajectory__back",
+   "ok": true,
+   "err": 210.463895930998,
+   "score": 5.661960058990309,
+   "center": 1.0
+  },
+  {
+   "session_key": "ball_trajectory__front_side",
+   "ok": true,
+   "err": 265.8671411255798,
+   "score": 5.629841993297932,
+   "center": 0.96
+  },
+  {
+   "session_key": "ball_trajectory__side",
+   "ok": true,
+   "err": 6.286160829217018,
+   "score": 7.197883062892562,
+   "center": 0.9709090909090909
+  },
+  {
+   "session_key": "lessons__023_35fdd2",
+   "ok": false,
+   "reason": "107 个候选四边形都没过关(要求:整张台在画面内、四边压白线>=45%、拉平后长轴中线可见>=25%、边外反差>=12)。多半是台面被挡掉太多、机位太斜,或者没拍到整张台子"
+  },
+  {
+   "session_key": "matches__001_e6d12a",
+   "ok": true,
+   "err": 158.7078544866515,
+   "score": 4.407263152449451,
+   "center": 0.5709090909090909
+  },
+  {
+   "session_key": "matches__002_7fa8c6",
+   "ok": true,
+   "err": 179.6736515076665,
+   "score": 5.03994957625556,
+   "center": 0.7381818181818182
+  },
+  {
+   "session_key": "matches__004_17961f",
+   "ok": true,
+   "err": 200.3556218619438,
+   "score": 2.237729932769991,
+   "center": 0.2690909090909091
+  },
+  {
+   "session_key": "matches__006_944c3d",
+   "ok": true,
+   "err": 522.3961000215851,
+   "score": 3.9563109778597116,
+   "center": 0.6072727272727273
+  },
+  {
+   "session_key": "matches__007_c93429",
+   "ok": true,
+   "err": 216.1757813487704,
+   "score": 5.573201958102053,
+   "center": 0.9527272727272728
+  },
+  {
+   "session_key": "matches__008_6f0887",
+   "ok": true,
+   "err": 203.7893206997779,
+   "score": 2.9761838459423346,
+   "center": 0.4
+  },
+  {
+   "session_key": "matches__009_8dc3d0",
+   "ok": false,
+   "reason": "42 个候选四边形都没过关(要求:整张台在画面内、四边压白线>=45%、拉平后长轴中线可见>=25%、边外反差>=12)。多半是台面被挡掉太多、机位太斜,或者没拍到整张台子"
+  },
+  {
+   "session_key": "matches__010_d3938c",
+   "ok": false,
+   "reason": "299 个候选四边形都没过关(要求:整张台在画面内、四边压白线>=45%、拉平后长轴中线可见>=25%、边外反差>=12)。多半是台面被挡掉太多、机位太斜,或者没拍到整张台子"
+  },
+  {
+   "session_key": "school_team__closeup",
+   "ok": true,
+   "err": 350.0559630316941,
+   "score": 3.536307731959018,
+   "center": 0.48
+  },
+  {
+   "session_key": "students__001_d2287b",
+   "ok": false,
+   "reason": "88 个候选四边形都没过关(要求:整张台在画面内、四边压白线>=45%、拉平后长轴中线可见>=25%、边外反差>=12)。多半是台面被挡掉太多、机位太斜,或者没拍到整张台子"
+  },
+  {
+   "session_key": "students__005_c18390",
+   "ok": false,
+   "reason": "46 个候选四边形都没过关(要求:整张台在画面内、四边压白线>=45%、拉平后长轴中线可见>=25%、边外反差>=12)。多半是台面被挡掉太多、机位太斜,或者没拍到整张台子"
+  },
+  {
+   "session_key": "students__009_aa5f3f",
+   "ok": true,
+   "err": 265.3982522413496,
+   "score": 3.8896512157321146,
+   "center": 0.5563636363636364
+  },
+  {
+   "session_key": "students__010_95227e",
+   "ok": false,
+   "reason": "117 个候选四边形都没过关(要求:整张台在画面内、四边压白线>=45%、拉平后长轴中线可见>=25%、边外反差>=12)。多半是台面被挡掉太多、机位太斜,或者没拍到整张台子"
+  },
+  {
+   "session_key": "students__011_d51e49",
+   "ok": true,
+   "err": 379.3951971106251,
+   "score": 3.0400398017588457,
+   "center": 0.36
+  },
+  {
+   "session_key": "students__013_318c14",
+   "ok": false,
+   "reason": "274 个候选四边形都没过关(要求:整张台在画面内、四边压白线>=45%、拉平后长轴中线可见>=25%、边外反差>=12)。多半是台面被挡掉太多、机位太斜,或者没拍到整张台子"
+  },
+  {
+   "session_key": "联调测试",
+   "ok": true,
+   "err": 2.9435776781278458,
+   "score": 8.638218947524635,
+   "center": 0.9672727272727273
+  }
+ ]
+}

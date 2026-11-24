@@ -21,6 +21,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN = r"E:/乒乓球动作识别"
@@ -30,7 +31,7 @@ for p in (MAIN + "/analysis", MAIN + "/backend", os.path.dirname(HERE)):
 import tbl44_geom as G        # noqa: E402
 from tbl44_posegrid import load_grays  # noqa: E402
 
-OUT50 = r"E:/pingpong_data/_wb_050"
+OUT50 = DATA_ROOT + "/_wb_050"
 RES_OK = 2.0
 
 

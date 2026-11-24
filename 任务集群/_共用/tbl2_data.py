@@ -5,18 +5,18 @@
   - 库表 table_calib：20 条人标四角（src='human'），corners 是背景帧像素坐标，
     **点的顺序不固定**；
   - 库表 videos：width/height，用来和背景帧实际尺寸核对；
-  - 背景帧 E:\\pingpong_data\\platform\\table_bg\\<ref_video_id>.jpg
+  - 背景帧 <DATA_ROOT>/platform\\table_bg\\<ref_video_id>.jpg
     （table_detect.background() 合成：整段均匀 25 帧取中位数）；
   - 库表 table_unusable：9 个「标不了」的场次，只列进排除名单，
     既不当正样本也不当负样本（用户 11-02 的口径：标不了 ≠ 画面里没台）；
-  - 可选弱真值 E:\\pingpong_data\\table_label_results.json 里 status=='good' 的 11 条，
+  - 可选弱真值 <DATA_ROOT>/table_label_results.json 里 status=='good' 的 11 条，
     扣掉已在 table_calib 的 3 条和 wang_demo，剩 7 条 web_*。这些是
     detect_table 的自动结果、人按键判了「准」，不是人点的，只单列，不进训练。
 
 角点统一用 pnp_long_edge.ring() 排序：左上起、图像里顺时针。
 像素误差统一乘 1280/max(W,H)，记作 px@1280。
 
-输出 E:\\pingpong_data\\_wb_014\\samples.json
+输出 <DATA_ROOT>/_wb_014\\samples.json
 用法：python analysis/tbl2_data.py
 """
 import json
@@ -26,14 +26,15 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pnp_long_edge import ring  # noqa: E402
 
-DB = os.environ.get("PINGPONG_DB", r"E:\pingpong_data\platform\pingpong.db")
+DB = os.environ.get("PINGPONG_DB", DATA_ROOT + "/platform\pingpong.db")
 BG = os.path.join(os.path.dirname(DB), "table_bg")
-OUT = r"E:\pingpong_data\_wb_014"
-WEAK_JSON = r"E:\pingpong_data\table_label_results.json"
+OUT = DATA_ROOT + "/_wb_014"
+WEAK_JSON = DATA_ROOT + "/table_label_results.json"
 
 
 def imread_u(path):

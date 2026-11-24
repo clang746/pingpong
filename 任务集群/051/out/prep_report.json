@@ -1,0 +1,200 @@
+{
+ "segments": {
+  "game_1_014383": {
+   "n": 73,
+   "start": 14239,
+   "end": 14527,
+   "tech": "block",
+   "fps": 30.0
+  },
+  "game_3_024222": {
+   "n": 73,
+   "start": 24078,
+   "end": 24366,
+   "tech": "block",
+   "fps": 30.0
+  },
+  "game_1_014327": {
+   "n": 73,
+   "start": 14183,
+   "end": 14471,
+   "tech": "block",
+   "fps": 30.0
+  },
+  "game_3_005396": {
+   "n": 73,
+   "start": 5252,
+   "end": 5540,
+   "tech": "block",
+   "fps": 30.0
+  },
+  "game_3_009705": {
+   "n": 73,
+   "start": 9561,
+   "end": 9849,
+   "tech": "chop",
+   "fps": 30.0
+  },
+  "game_4_004991": {
+   "n": 73,
+   "start": 4847,
+   "end": 5135,
+   "tech": "chop",
+   "fps": 30.0
+  },
+  "game_1_016468": {
+   "n": 73,
+   "start": 16324,
+   "end": 16612,
+   "tech": "flick",
+   "fps": 30.0
+  },
+  "game_1_014220": {
+   "n": 73,
+   "start": 14076,
+   "end": 14364,
+   "tech": "flick",
+   "fps": 30.0
+  },
+  "game_2_005791": {
+   "n": 73,
+   "start": 5647,
+   "end": 5935,
+   "tech": "lob",
+   "fps": 30.0
+  },
+  "game_4_057961": {
+   "n": 73,
+   "start": 57817,
+   "end": 58105,
+   "tech": "lob",
+   "fps": 30.0
+  },
+  "game_1_002245": {
+   "n": 73,
+   "start": 2101,
+   "end": 2389,
+   "tech": "loop",
+   "fps": 30.0
+  },
+  "game_5_006780": {
+   "n": 73,
+   "start": 6636,
+   "end": 6924,
+   "tech": "loop",
+   "fps": 30.0
+  },
+  "game_1_012548": {
+   "n": 73,
+   "start": 12404,
+   "end": 12692,
+   "tech": "loop",
+   "fps": 30.0
+  },
+  "game_1_009309": {
+   "n": 73,
+   "start": 9165,
+   "end": 9453,
+   "tech": "push",
+   "fps": 30.0
+  },
+  "game_1_012397": {
+   "n": 73,
+   "start": 12253,
+   "end": 12541,
+   "tech": "push",
+   "fps": 30.0
+  },
+  "game_4_001440": {
+   "n": 73,
+   "start": 1296,
+   "end": 1584,
+   "tech": "push",
+   "fps": 30.0
+  },
+  "game_4_013030": {
+   "n": 73,
+   "start": 12886,
+   "end": 13174,
+   "tech": "serve",
+   "fps": 30.0
+  },
+  "game_1_002185": {
+   "n": 73,
+   "start": 2041,
+   "end": 2329,
+   "tech": "serve",
+   "fps": 30.0
+  },
+  "game_4_058833": {
+   "n": 73,
+   "start": 58689,
+   "end": 58977,
+   "tech": "smash",
+   "fps": 30.0
+  },
+  "game_1_002305": {
+   "n": 73,
+   "start": 2161,
+   "end": 2449,
+   "tech": "smash",
+   "fps": 30.0
+  },
+  "game_2_018203": {
+   "n": 73,
+   "start": 18059,
+   "end": 18347,
+   "tech": "smash",
+   "fps": 30.0
+  }
+ },
+ "videos": {
+  "game_1": {
+   "ankle_z_med": -0.705,
+   "head_z_med": 0.556,
+   "cam_z_check": 0.948,
+   "cam_z_calib": 0.95
+  },
+  "game_3": {
+   "ankle_z_med": -0.617,
+   "head_z_med": 0.759,
+   "cam_z_check": 1.613,
+   "cam_z_calib": 1.61
+  },
+  "game_4": {
+   "ankle_z_med": -0.792,
+   "head_z_med": 0.56,
+   "cam_z_check": 1.597,
+   "cam_z_calib": 1.6
+  },
+  "game_2": {
+   "ankle_z_med": -0.706,
+   "head_z_med": 0.605,
+   "cam_z_check": 0.96,
+   "cam_z_calib": 0.96
+  },
+  "game_5": {
+   "ankle_z_med": -0.618,
+   "head_z_med": 0.635,
+   "cam_z_check": 1.56,
+   "cam_z_calib": 1.56
+  }
+ },
+ "trio": {
+  "g1s1": {
+   "n": 289,
+   "fps": 120.0,
+   "who": "(0, 1)"
+  },
+  "g1s2": {
+   "n": 145,
+   "fps": 60.0,
+   "who": "(0, 1)"
+  },
+  "g1s4": {
+   "n": 73,
+   "fps": 30.0,
+   "who": "(0, 1)"
+  }
+ }
+}

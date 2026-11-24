@@ -11,6 +11,7 @@ import sys
 
 import numpy as np
 import matplotlib
+from paths import DATA_ROOT
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
@@ -19,9 +20,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 
-OLD = r"E:/pingpong_data/_wb_040/npz"
-R1 = r"E:/pingpong_data/_wb_047/pz"
-OUT = r"E:/pingpong_data/_wb_047"
+OLD = DATA_ROOT + "/_wb_040/npz"
+R1 = DATA_ROOT + "/_wb_047/pz"
+OUT = DATA_ROOT + "/_wb_047"
 SEGS = ["hum40_v71_0_89", "hum40_v74_0_113", "hum40_v73_13_201"]
 SH, WR = 6, 10
 

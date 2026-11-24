@@ -30,10 +30,13 @@ import secrets
 import sqlite3
 import time
 
-# 默认值跟着系统走:Windows 开发机保持原样(不用改任何配置),
-# Linux 服务器退到 /srv/pingpong/data。两者都可用环境变量覆盖。
-_ROOT = (r"E:\pingpong_data\platform" if os.name == "nt"
-         else "/srv/pingpong/data")
+# 数据根目录统一从 paths 读(PINGPONG_DATA),与人体/球台模块同一套配置。
+# PINGPONG_DB / PINGPONG_UPLOADS 仍可单独覆盖,用于把库或上传目录挪到别处。
+import sys as _sys
+_sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import DATA_ROOT as _DATA_ROOT
+
+_ROOT = os.path.join(_DATA_ROOT, "platform")
 DB_PATH = os.environ.get("PINGPONG_DB", os.path.join(_ROOT, "pingpong.db"))
 UPLOAD_DIR = os.environ.get("PINGPONG_UPLOADS", os.path.join(_ROOT, "uploads"))
 

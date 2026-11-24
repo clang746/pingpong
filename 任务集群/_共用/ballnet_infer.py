@@ -32,8 +32,8 @@
 
 ## 用法
 
-    python analysis/ballnet_infer.py --onnx E:\\pingpong_data\\_wb_016\\models\\tracknet_zero.onnx \
-        --out E:\\pingpong_data\\_wb_016\\zeroshot --ids 21 22 14
+    python analysis/ballnet_infer.py --onnx <DATA_ROOT>/_wb_016\\models\\tracknet_zero.onnx \
+        --out <DATA_ROOT>/_wb_016\\zeroshot --ids 21 22 14
 """
 
 import argparse
@@ -47,6 +47,7 @@ import time
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 
 def _add_cuda_dlls():
@@ -96,7 +97,7 @@ BATCH = 1              # 一次推几个窗口。实测 batch 8 会撑爆 6GB �
 
 def db_video(vid):
     import sqlite3
-    con = sqlite3.connect("file:E:/pingpong_data/platform/pingpong.db?mode=ro",
+    con = sqlite3.connect("file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro",
                           uri=True)
     con.row_factory = sqlite3.Row
     r = con.execute("select id, orig_name, stored_path, width, height, fps "

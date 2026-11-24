@@ -35,10 +35,11 @@ import time
 import numpy as np
 
 import hum40_contact as C
+from paths import DATA_ROOT
 
-HANDS = r"E:\pingpong_data\_wb_040\hands"
-RAW = r"E:\pingpong_data\_wb_040\hands_hamer_raw"   # 只读基线，保证幂等
-NPZ_DIR = r"E:\pingpong_data\_wb_040\npz"
+HANDS = DATA_ROOT + "/_wb_040\hands"
+RAW = DATA_ROOT + "/_wb_040\hands_hamer_raw"   # 只读基线，保证幂等
+NPZ_DIR = DATA_ROOT + "/_wb_040\npz"
 WIN = 5                 # 朝向平滑窗口（帧），30fps 下 ≈0.17s，不抹掉挥拍
 MAX_FOREARM_DEG = 75.0  # 掌纵向与前臂夹角超过就弱插值，防翻面
 MAX_SPAN_DEG = 70.0     # 掌心滚转相对前臂参考的最大偏角（旋前/旋后 ±70°）

@@ -4,7 +4,7 @@
 
 ## 为什么不用平台现成的背景帧
 
-实测 `E:\\pingpong_data\\platform\\table_bg\\<id>.jpg` 有一半是**糊的**
+实测 `<DATA_ROOT>/platform\\table_bg\\<id>.jpg` 有一半是**糊的**
 （动镜头场次用中值合成，人一动就是重影；matches__002 那张连白线都看不出）。
 在糊图上做任何检测/配准都是在拿噪声当信号。所以改成**从原视频里挑最清晰的帧**。
 
@@ -35,9 +35,10 @@ import cv2
 import numpy as np
 
 import tbl44_geom as G
+from paths import DATA_ROOT
 
-OUT = r"E:/pingpong_data/_wb_044"
-DB = r"E:/pingpong_data/platform/pingpong.db"
+OUT = DATA_ROOT + "/_wb_044"
+DB = DATA_ROOT + "/platform/pingpong.db"
 
 
 # ---------------------------------------------------------------- 小工具

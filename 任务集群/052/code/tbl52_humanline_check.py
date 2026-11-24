@@ -23,8 +23,9 @@ import os
 import sqlite3
 
 import numpy as np
+from paths import DATA_ROOT
 
-D = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+D = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 EDGE_DB = os.path.join(D, "_wb_048", "edge_labels.db")
 MANI = os.path.join(D, "_wb_048", "frames_manifest.json")
 

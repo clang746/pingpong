@@ -1,0 +1,257 @@
+{
+ "0": {
+  "sel": "performance"
+ },
+ "1": {
+  "sel": "wholebody"
+ },
+ "2": {
+  "sel": "wholebody"
+ },
+ "3": {
+  "sel": "wholebody"
+ },
+ "4": {
+  "sel": "wholebody"
+ },
+ "5": {
+  "sel": "wholebody"
+ },
+ "6": {
+  "sel": "wholebody"
+ },
+ "7": {
+  "sel": "performance"
+ },
+ "8": {
+  "sel": "wholebody"
+ },
+ "9": {
+  "sel": "wholebody"
+ },
+ "10": {
+  "sel": "wholebody"
+ },
+ "11": {
+  "sel": "balanced"
+ },
+ "12": {
+  "note": "wholebody为啥不会有头部的那条竖线呢，是算法本身识别习惯问题对吧，应该不算入识别的是否准确",
+  "sel": "tie"
+ },
+ "13": {
+  "sel": "performance"
+ },
+ "14": {
+  "sel": "performance"
+ },
+ "15": {
+  "sel": "tie"
+ },
+ "16": {
+  "sel": "performance"
+ },
+ "17": {
+  "sel": "tie"
+ },
+ "18": {
+  "sel": "wholebody"
+ },
+ "19": {
+  "sel": "wholebody"
+ },
+ "20": {
+  "sel": "bad"
+ },
+ "21": {
+  "sel": "performance"
+ },
+ "22": {
+  "sel": "performance"
+ },
+ "23": {
+  "sel": "tie"
+ },
+ "24": {
+  "sel": "wholebody"
+ },
+ "25": {
+  "sel": "wholebody"
+ },
+ "26": {
+  "sel": "wholebody"
+ },
+ "27": {
+  "sel": "wholebody"
+ },
+ "28": {
+  "sel": "wholebody"
+ },
+ "29": {
+  "sel": "tie"
+ },
+ "30": {
+  "sel": "bad"
+ },
+ "31": {
+  "sel": "wholebody"
+ },
+ "32": {
+  "note": "wholebody没显示骨架",
+  "sel": "bad"
+ },
+ "33": {
+  "sel": "tie"
+ },
+ "34": {
+  "sel": "performance"
+ },
+ "35": {
+  "sel": "performance"
+ },
+ "36": {
+  "sel": "performance"
+ },
+ "37": {
+  "sel": "wholebody"
+ },
+ "38": {
+  "sel": "wholebody"
+ },
+ "39": {
+  "sel": "wholebody"
+ },
+ "40": {
+  "sel": "wholebody"
+ },
+ "41": {
+  "sel": "tie"
+ },
+ "42": {
+  "sel": "tie"
+ },
+ "43": {
+  "sel": "tie"
+ },
+ "44": {
+  "sel": "performance"
+ },
+ "45": {
+  "sel": "tie"
+ },
+ "46": {
+  "sel": "performance"
+ },
+ "47": {
+  "sel": "performance"
+ },
+ "48": {
+  "sel": "wholebody"
+ },
+ "49": {
+  "sel": "tie"
+ },
+ "50": {
+  "sel": "tie"
+ },
+ "51": {
+  "sel": "wholebody"
+ },
+ "52": {
+  "sel": "wholebody"
+ },
+ "53": {
+  "sel": "performance"
+ },
+ "54": {
+  "sel": "performance"
+ },
+ "55": {
+  "sel": "performance"
+ },
+ "56": {
+  "sel": "performance",
+  "note": "wb识别到背景里的人了，是没跟好对象吗"
+ },
+ "57": {
+  "sel": "performance"
+ },
+ "58": {
+  "sel": "performance"
+ },
+ "59": {
+  "sel": "tie"
+ },
+ "60": {
+  "sel": "performance"
+ },
+ "61": {
+  "sel": "performance"
+ },
+ "62": {
+  "sel": "performance",
+  "note": "wholebody喜欢猜，手一般猜得准，但是脚猜的不好，好几张我看到脚的角度猜的都很诡异"
+ },
+ "63": {
+  "sel": "performance"
+ },
+ "64": {
+  "sel": "performance"
+ },
+ "65": {
+  "sel": "balanced"
+ },
+ "66": {
+  "sel": "balanced",
+  "note": "脚猜的不准"
+ },
+ "67": {
+  "sel": "performance"
+ },
+ "68": {
+  "sel": "bad",
+  "note": "我选都不准的一般这一帧就是无效帧。必须让识别出来的东西不要跟错人，整个视频下来还是很好锁定应该跟的对象的。不要出现锁定的人出现跳变的情况"
+ },
+ "69": {
+  "sel": "balanced"
+ },
+ "70": {
+  "sel": "bad"
+ },
+ "71": {
+  "sel": "wholebody"
+ },
+ "72": {
+  "sel": "bad"
+ },
+ "73": {
+  "sel": "balanced"
+ },
+ "74": {
+  "sel": "balanced"
+ },
+ "75": {
+  "sel": "balanced"
+ },
+ "76": {
+  "sel": "wholebody",
+  "note": "这几张都是脚的问题"
+ },
+ "77": {
+  "sel": "bad",
+  "note": "脚"
+ },
+ "78": {
+  "sel": "performance"
+ },
+ "79": {
+  "sel": "bad"
+ },
+ "80": {
+  "sel": "balanced"
+ },
+ "81": {
+  "sel": "balanced",
+  "note": "performance和wholebody脚都飞出去了，看起来在滑跪"
+ }
+}

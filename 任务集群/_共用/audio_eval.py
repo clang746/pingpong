@@ -27,6 +27,7 @@ import sqlite3
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import audio_hits as AH
@@ -34,8 +35,8 @@ from compare_to_reference import (read_angle_csv, find_contacts, infer_fps,
                                   load_ball_hits)
 from stroke_features import extract_strokes_ex, ball_info, BALL_TRUST_MIN_RATIO
 
-DB = r"E:/pingpong_data/platform/pingpong.db"
-ROOT = r"E:/pingpong_data/_wb_015"
+DB = DATA_ROOT + "/platform/pingpong.db"
+ROOT = DATA_ROOT + "/_wb_015"
 K_LIST = (4, 6, 8)
 
 

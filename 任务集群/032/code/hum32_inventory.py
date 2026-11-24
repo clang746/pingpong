@@ -11,8 +11,8 @@
       --out /gemini/code/zoo/hum32/out/inventory.json \
       --md  /gemini/code/zoo/hum32/out/inventory.md
 
-再取回本机 E:/pingpong_data/_wb_032/：
-  ssh ks2 "cat /gemini/code/zoo/hum32/out/inventory.json" > E:/pingpong_data/_wb_032/inventory.json
+再取回本机 <DATA_ROOT>/_wb_032/：
+  ssh ks2 "cat /gemini/code/zoo/hum32/out/inventory.json" > <DATA_ROOT>/_wb_032/inventory.json
 
 只用 CPU / 磁盘，不占显卡；可在等 gpu_big.lock 的时候跑。
 """
@@ -23,6 +23,7 @@ import os
 import subprocess
 import time
 from pathlib import Path
+from paths import DATA_ROOT
 
 DEFAULT_ROOT = "/gemini/code/zoo/hum32"
 ENVS_GLOB = "/gemini/code/envs"

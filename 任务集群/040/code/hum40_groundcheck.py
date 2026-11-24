@@ -30,10 +30,11 @@ import numpy as np
 from scipy.signal import find_peaks
 
 import hum40_contact as C
+from paths import DATA_ROOT
 
-SRC2 = r"E:\pingpong_data\_wb_032\npz"
-SRC4 = r"E:\pingpong_data\_wb_040\npz"
-PNP = r"E:\pingpong_data\_wb_011\session_pnp.json"
+SRC2 = DATA_ROOT + "/_wb_032\npz"
+SRC4 = DATA_ROOT + "/_wb_040\npz"
+PNP = DATA_ROOT + "/_wb_011\session_pnp.json"
 
 
 def landings(h, fps, prom_cm=3.0, min_gap=5):
@@ -103,7 +104,7 @@ def gather(src, tag_skip=("_M3_", "_wrist")):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--csv", default=r"E:\pingpong_data\_wb_040\落地核对.csv")
+    ap.add_argument("--csv", default=DATA_ROOT + "/_wb_040\落地核对.csv")
     args = ap.parse_args()
     cfg = C.load_cfg()
     pnp = json.load(open(PNP, encoding="utf-8"))

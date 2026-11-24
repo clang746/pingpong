@@ -10,7 +10,7 @@
 1. `hum40_hand.detect_clip`  —— H 腕投影引导 ROI → MediaPipe → 21 点
 2. `hum40_hand_attach.attach` —— 手形插值补 ≤12 帧的空档 → 推测补全剩余空档
    （GLAMR 同款思想的轻量版：位置永远来自 H 的腕，只补手形，标 inferred）→ 锚定到 H 腕
-输出：`E:\\pingpong_data\\_wb_040\\hands\\hand_H_hum40_<vid>_<start>_<end>.npz`
+输出：`<DATA_ROOT>/_wb_040\\hands\\hand_H_hum40_<vid>_<start>_<end>.npz`
 
 检测很慢（MediaPipe 逐段几分钟）：`_hand_tmp` 里已有该段的检测结果就直接复用，
 要重跑检测加 `--force-detect`。全局先验（13 段检出帧均值手形）存在
@@ -28,10 +28,11 @@ import numpy as np
 import hum40_contact as C
 import hum40_hand as H
 import hum40_hand_attach as HA
+from paths import DATA_ROOT
 
-DB = r"E:\pingpong_data\platform\pingpong.db"
-PNP = r"E:\pingpong_data\_wb_011\session_pnp.json"
-HANDS = r"E:\pingpong_data\_wb_040\hands"
+DB = DATA_ROOT + "/platform\pingpong.db"
+PNP = DATA_ROOT + "/_wb_011\session_pnp.json"
+HANDS = DATA_ROOT + "/_wb_040\hands"
 
 
 def source_video(video_id):
@@ -49,7 +50,7 @@ def source_video(video_id):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="", help="只跑文件名含这个串的段")
-    ap.add_argument("--tmp", default=r"E:\pingpong_data\_wb_040\_hand_tmp")
+    ap.add_argument("--tmp", default=DATA_ROOT + "/_wb_040\_hand_tmp")
     ap.add_argument("--force-detect", action="store_true",
                     help="不复用 _hand_tmp 里的检测结果，重新跑 MediaPipe")
     ap.add_argument("--no-fill", action="store_true", help="不补推测帧（旧行为）")
@@ -59,7 +60,7 @@ def main():
     os.makedirs(HANDS, exist_ok=True)
     os.makedirs(a.tmp, exist_ok=True)
 
-    files = sorted(glob.glob(r"E:\pingpong_data\_wb_040\npz\H_hum40_*.npz"))
+    files = sorted(glob.glob(DATA_ROOT + "/_wb_040\npz\H_hum40_*.npz"))
     if a.only:
         files = [p for p in files if a.only in os.path.basename(p)]
     print("共 %d 段" % len(files))

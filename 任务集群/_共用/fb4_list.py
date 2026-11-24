@@ -18,15 +18,16 @@ import csv
 import os
 import sqlite3
 import sys
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 
-OUT = r"E:\pingpong_data\_wb_020"
-DB = r"E:/pingpong_data/platform/pingpong.db"
-HAVE_3D = r"E:\pingpong_data\_wb_019\feat3d_all.csv"
+OUT = DATA_ROOT + "/_wb_020"
+DB = DATA_ROOT + "/platform/pingpong.db"
+HAVE_3D = DATA_ROOT + "/_wb_019\feat3d_all.csv"
 MB_PER_STROKE = 0.21
 LIMIT_MB = 30.0
 

@@ -11,15 +11,17 @@ code/     174 个脚本，按前缀分三组
   tbl44_*    46 个：矩形精配准、深度反解焦距、千问/SAM 路线
   tbl48_*    13 个：/edge 球台线标注台（软删 + 触发器保护）
   table_detect.py / table_label_loop.py / paths.py / video_io.py：旧入口与公共函数
-models/   两个最新自训模型（各 94 MB）
+models/   当前最新自训模型（94 MB，同类只留一版）
 ```
 
 ## 模型
 
 | 文件 | 训练时间 | 用途 |
 |---|---|---|
-| `tbl50a_self3_best.pt` | 2026-11-17 | **当前最新**，自训练 + 三轮自举 |
-| `tbl50a_self_best.pt` | 2026-11-16 | 上一版，保留用于对照与回退 |
+| `tbl50a_self3_best.pt` | 2026-11-17 | **当前唯一在库版本**，自训练 + 三轮自举 |
+
+上一版 `tbl50a_self_best.pt`（11-16）已按[模型管理规范](../模型管理规范.md)从工作树移除；需要回退时从 git 历史取：
+`git show <旧提交>:球台识别/models/tbl50a_self_best.pt > tbl50a_self_best.pt`。
 
 - 结构：U-Net（resnet34 骨干），输出 **6 个关键点热图**：4 个台角 + 2 个网交点。
 - 输入：单帧 RGB；输出：热图 → 亚像素角点 → 几何拟合（台面 2.74 m × 1.525 m 已知刚体）。

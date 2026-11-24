@@ -1,6 +1,6 @@
 """生成可 360° 拖动的 3D 骨架查看页（纯 canvas，无外部依赖）。
 
-输入：E:\\pingpong_data\\_wb_011\\clips\\<vid>_3d.npz / <vid>_kp.npz / <vid>_p2_3d.npz、
+输入：<DATA_ROOT>/_wb_011\\clips\\<vid>_3d.npz / <vid>_kp.npz / <vid>_p2_3d.npz、
       _wb_011\\session_pnp.json（焦距/R/t）、clips\\<vid>.mp4（抽原图用）
 输出：_wb_011\\对照\\3D查看.html  +  _wb_011\\对照\\frames\\*.jpg
 
@@ -11,8 +11,9 @@ import os
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-D = r"E:\pingpong_data\_wb_011"
+D = DATA_ROOT + "/_wb_011"
 OUT = os.path.join(D, "对照")
 FR = os.path.join(OUT, "frames")
 # 尺度校准系数（Claude 11-03 指定的做法：相机坐标系里乘 k，画面位置和关节角都不变）

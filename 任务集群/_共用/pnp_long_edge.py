@@ -27,11 +27,12 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import table_detect as TD  # noqa: E402
 
-DB = os.environ.get("PINGPONG_DB", r"E:\pingpong_data\platform\pingpong.db")
+DB = os.environ.get("PINGPONG_DB", DATA_ROOT + "/platform\pingpong.db")
 BG = os.path.join(os.path.dirname(DB), "table_bg")
 L, W_ = 2.74, 1.525
 DEFAULT = ["ball_trajectory__side", "联调测试", "ball_trajectory__back",

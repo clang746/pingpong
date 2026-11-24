@@ -3,16 +3,17 @@
 
 先跑 `python analysis/table_precompute.py` 生成缓存，本脚本秒开、不卡。
 按键：y/空格/回车=准，n=塌，q/Esc=退出（进度实时保存，下次接着来）。
-结果存 E:\\pingpong_data\\table_label_results.json
+结果存 <DATA_ROOT>/table_label_results.json
 """
 import sys
 import os
 import json
 
 import cv2
+from paths import DATA_ROOT
 
-CACHE_DIR = r"E:\pingpong_data\table_cache"
-OUT = r"E:\pingpong_data\table_label_results.json"
+CACHE_DIR = DATA_ROOT + "/table_cache"
+OUT = DATA_ROOT + "/table_label_results.json"
 DISP_W, DISP_H = 960, 540
 
 

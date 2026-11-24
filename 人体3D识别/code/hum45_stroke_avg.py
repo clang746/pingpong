@@ -21,11 +21,12 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, r"E:\乒乓球动作识别\analysis")
 
-DATA = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+DATA = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 H43 = os.path.join(DATA, "_claude_手部诊断", "out")
 HNPZ = os.path.join(DATA, "_wb_040", "npz")
 PNP = os.path.join(DATA, "_wb_011", "session_pnp.json")

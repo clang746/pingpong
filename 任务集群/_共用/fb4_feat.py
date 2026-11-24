@@ -18,6 +18,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -26,9 +27,9 @@ sys.path.insert(0, os.path.join(ROOT, "backend"))
 import fb_feat3d as F3          # 013 的身体坐标系（只 import）   # noqa: E402
 import fb_features as F2        # 013 的 Halpe26 / 躯干坐标        # noqa: E402
 
-OUT = r"E:\pingpong_data\_wb_020"
-DIRS = [(r"E:\pingpong_data\_wb_011\clips", "011"),
-        (r"E:\pingpong_data\_wb_019\clips", "019"),
+OUT = DATA_ROOT + "/_wb_020"
+DIRS = [(DATA_ROOT + "/_wb_011\clips", "011"),
+        (DATA_ROOT + "/_wb_019\clips", "019"),
         (os.path.join(OUT, "clips"), "020")]
 WIN = 0.30
 NOSE, NECK, RSH, REL, RWR, LSH, LEL, LWR, HIPM = 0, 1, 2, 3, 4, 5, 6, 7, 8
@@ -73,7 +74,7 @@ def main():
     new_ids = {r["label_id"] for r in csv.DictReader(
         open(os.path.join(OUT, "pick.csv"), encoding="utf-8-sig"))}
     hands = {r["video_id"]: r for r in csv.DictReader(
-        open(r"E:\pingpong_data\_wb_013\hands.csv", encoding="utf-8-sig"))}
+        open(DATA_ROOT + "/_wb_013\hands.csv", encoding="utf-8-sig"))}
 
     cache, rows, miss = {}, [], []
     nose_pos = nose_all = 0

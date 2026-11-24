@@ -17,11 +17,12 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tbl2_track as T  # noqa: E402
 
-OUT = r"E:\pingpong_data\_wb_014"
+OUT = DATA_ROOT + "/_wb_014"
 
 
 def load_npz(p):

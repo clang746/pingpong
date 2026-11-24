@@ -10,12 +10,13 @@ import csv
 import os
 import sqlite3
 import sys
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from technique_taxonomy import TAXONOMY, to_slug, to_cn  # noqa: E402
 
-DB = "file:E:/pingpong_data/platform/pingpong.db?mode=ro"
-OUT_DIR = r"E:\pingpong_data\_wb_017"
+DB = "file:" + DATA_ROOT + "/platform/pingpong.db?mode=ro"
+OUT_DIR = DATA_ROOT + "/_wb_017"
 
 
 def db_counts():

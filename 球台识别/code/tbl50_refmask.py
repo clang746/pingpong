@@ -4,11 +4,10 @@
 时大时小（联调测试出现过 0.004–0.172 的面积占比），谁当尺子谁偏，044 基线的目视合格场次
 也压到 0.5–0.8。最终评分改用 `tbl50_eval.py` 的对称验证（每个方法自己的四角去 prompt
 SAM2，box/box_up 取 IoU 大者），这三种尺子的数字在结果文件里只作过程记录。
-"""
 
 跑法（本机，GPU 锁）：
   KMP_DUPLICATE_LIB_OK=TRUE python analysis/tbl50_refmask.py
-输出：E:/pingpong_data/_wb_050/refmasks/<场次目录名>.png + refmasks.json
+输出：<DATA_ROOT>/_wb_050/refmasks/<场次目录名>.png + refmasks.json
 """
 import argparse
 import json
@@ -17,6 +16,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN = r"E:/乒乓球动作识别"
@@ -30,8 +30,8 @@ import tbl44_maskline as ML   # noqa: E402
 import tbl44_sam as S         # noqa: E402
 from tbl44_posegrid import load_grays  # noqa: E402
 
-OUT44 = r"E:/pingpong_data/_wb_044"
-OUT50 = r"E:/pingpong_data/_wb_050"
+OUT44 = DATA_ROOT + "/_wb_044"
+OUT50 = DATA_ROOT + "/_wb_050"
 
 
 def clean_mask(mk, keep_ratio=0.15):

@@ -5,14 +5,15 @@
 （重投影、ankle_max_clean、all_p95_clean、骨长/限位/反关节）。
 
 用法：
-  python analysis/hum47_r2_table.py --dirs pz=E:/pingpong_data/_wb_047/pz \
-      s0.5=E:/pingpong_data/_wb_047/r2_sweep2/velmap_s0.50 ... [--csv xxx.csv]
+  python analysis/hum47_r2_table.py --dirs pz=<DATA_ROOT>/_wb_047/pz \
+      s0.5=<DATA_ROOT>/_wb_047/r2_sweep2/velmap_s0.50 ... [--csv xxx.csv]
 """
 import argparse
 import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hum47_jitter_check as J            # noqa: E402

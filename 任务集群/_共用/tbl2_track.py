@@ -43,6 +43,7 @@ import time
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from video_io import open_video  # noqa: E402
@@ -50,9 +51,9 @@ from tbl2_check import check    # noqa: E402
 from pnp_long_edge import ring  # noqa: E402
 import table_detect as TD       # noqa: E402
 
-DB = os.environ.get("PINGPONG_DB", r"E:\pingpong_data\platform\pingpong.db")
+DB = os.environ.get("PINGPONG_DB", DATA_ROOT + "/platform\pingpong.db")
 BG = os.path.join(os.path.dirname(DB), "table_bg")
-OUT = r"E:\pingpong_data\_wb_014"
+OUT = DATA_ROOT + "/_wb_014"
 LONG = 960                 # 匹配统一缩到长边 960
 ANCHOR_JSON = os.path.join(OUT, "anchor.json")
 

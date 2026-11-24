@@ -12,9 +12,10 @@ import shutil
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = r"E:\pingpong_data\_wb_038"
+OUT = DATA_ROOT + "/_wb_038"
 D = os.path.join(OUT, "data")
 
 NAME = {

@@ -6,7 +6,7 @@
         出界用边缘像素补（保证手完整且居中）。命名/尺寸口径与旧裁法一致，只有"居中"这一项不同。
 
 用法：
-  python analysis/hum40_hand43_recrop.py --out E:/pingpong_data/_wb_040/h43_center/crops \
+  python analysis/hum40_hand43_recrop.py --out <DATA_ROOT>/_wb_040/h43_center/crops \
       --segs H_hum40_v66_0_274 H_hum40_v71_0_89 H_hum40_v74_1034_1103
 """
 import argparse
@@ -15,14 +15,15 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, r"E:\乒乓球动作识别\analysis")     # hum40_hand（只读 import）
 import hum40_hand as H                                  # noqa: E402
 import hum40_hamer as HM                                # noqa: E402
 
-NPZ_DIR = r"E:\pingpong_data\_wb_040\npz"
-RTMW_DIR = r"E:\pingpong_data\_wb_040\h43"
+NPZ_DIR = DATA_ROOT + "/_wb_040\npz"
+RTMW_DIR = DATA_ROOT + "/_wb_040\h43"
 
 
 def crop_pad(img, cx, cy, side):

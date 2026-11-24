@@ -11,7 +11,7 @@ Claude 11-03 退回意见要求的四件事都做了：
 另外记一件事：漂移是"单向慢慢漂"还是"来回抖"。用 `dx`、`dy` 对帧号做线性拟合，
 报斜率（px@1920/秒）和 R² —— R² 高说明是三脚架没拧紧/防抖在动，可以"分段各自重解球台"。
 
-产物：`E:\\pingpong_data\\_wb_012\\camera_segments.json`
+产物：`<DATA_ROOT>/_wb_012\\camera_segments.json`
 用法：python analysis/camera_segments2.py
 """
 import json
@@ -22,11 +22,12 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-IN = r"E:\pingpong_data\_wb_011"
-OUT = r"E:\pingpong_data\_wb_012"
-DB = r"E:\pingpong_data\platform\pingpong.db"
+IN = DATA_ROOT + "/_wb_011"
+OUT = DATA_ROOT + "/_wb_012"
+DB = DATA_ROOT + "/platform\pingpong.db"
 PROC = (640, 360)
 PX_UNIT = 1920.0 / PROC[0]        # 偏移统一换算到 px@1920
 RESP_MIN = 0.05

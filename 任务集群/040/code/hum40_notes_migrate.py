@@ -23,10 +23,11 @@ import json
 import os
 import sqlite3
 import sys
+from paths import DATA_ROOT
 
-DB = r"E:\pingpong_data\platform\pingpong.db"
-CSV_032 = r"E:\pingpong_data\_wb_032\3D判断.csv"
-OUT_DIR = r"E:\pingpong_data\_wb_040\对比页"
+DB = DATA_ROOT + "/platform\pingpong.db"
+CSV_032 = DATA_ROOT + "/_wb_032\3D判断.csv"
+OUT_DIR = DATA_ROOT + "/_wb_040\对比页"
 OUT = os.path.join(OUT_DIR, "判断_自动保存.json")
 
 # 方案前缀 → 完整方法名（页面里 method 存全名；csv 只导出了 M2/M3）

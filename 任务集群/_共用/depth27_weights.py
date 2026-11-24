@@ -5,7 +5,7 @@
     python analysis/depth27_weights.py                 # 扫默认目录
     python analysis/depth27_weights.py --dir <目录>    # 扫别处
 
-输出（默认写到 `E:\\pingpong_data\\_wb_027\\`，服务器上写到权重目录旁边）：
+输出（默认写到 `<DATA_ROOT>/_wb_027\\`，服务器上写到权重目录旁边）：
   - `weights.json`：机器可读
   - `weights.md`  ：给人看的表
 
@@ -20,10 +20,11 @@ import io
 import json
 import os
 import sys
+from paths import DATA_ROOT
 
 if os.name == "nt":
-    DEF_DIR = r"E:\pingpong_data\_wb_027\weights"
-    DEF_OUT = r"E:\pingpong_data\_wb_027"
+    DEF_DIR = DATA_ROOT + "/_wb_027\weights"
+    DEF_OUT = DATA_ROOT + "/_wb_027"
 else:
     DEF_DIR = "/gemini/code/zoo/depth27/weights"
     DEF_OUT = "/gemini/code/zoo/depth27"

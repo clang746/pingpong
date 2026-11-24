@@ -22,8 +22,9 @@ import csv
 import os
 import sqlite3
 import sys
+from paths import DATA_ROOT
 
-DEFAULT_DB = os.environ.get("PINGPONG_DB") or r"E:\pingpong_data\platform\pingpong.db"
+DEFAULT_DB = os.environ.get("PINGPONG_DB") or DATA_ROOT + "/platform\pingpong.db"
 
 
 def ro(path):

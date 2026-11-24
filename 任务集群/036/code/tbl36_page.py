@@ -19,10 +19,11 @@ import shutil
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-OUT = r"E:\pingpong_data\_wb_036"
+OUT = DATA_ROOT + "/_wb_036"
 PAGE = os.path.join(OUT, "核对页")
-BG = r"E:\pingpong_data\platform\table_bg"
+BG = DATA_ROOT + "/platform\table_bg"
 ZOOM = 3.0
 ZOOM_HALF = 70          # 放大图取角点周围 ±70 px（原图坐标）
 COLOR = (255, 255, 255)  # 甲乙同色同粗细（BGR）

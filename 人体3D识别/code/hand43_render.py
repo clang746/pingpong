@@ -6,7 +6,7 @@
 视角 = 相机视角（x 向右、y 向下），外加一条灰线表示前臂（肘→腕）。
 
 用法：python analysis/hand43_render.py H_hum40_v66_0_274 [帧数=8]
-输出：E:\\pingpong_data\\_claude_手部诊断\\render_<段>.png
+输出：<DATA_ROOT>/_claude_手部诊断\\render_<段>.png
 """
 import json
 import os
@@ -14,6 +14,7 @@ import sys
 
 import numpy as np
 import matplotlib
+from paths import DATA_ROOT
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.collections import PolyCollection
@@ -21,7 +22,7 @@ from matplotlib.collections import PolyCollection
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hand43_mano as HM  # noqa: E402
 
-DATA = os.environ.get("PINGPONG_DATA", r"E:\pingpong_data")
+DATA = os.environ.get("PINGPONG_DATA", DATA_ROOT)
 SRC = os.path.join(DATA, "_wb_040")
 OUTD = os.path.join(DATA, "_claude_手部诊断")
 FINGER_COL = ["#d62728", "#ff7f0e", "#2ca02c", "#1f77b4", "#9467bd"]

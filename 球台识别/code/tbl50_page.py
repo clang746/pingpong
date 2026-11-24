@@ -15,6 +15,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN = r"E:/乒乓球动作识别"
@@ -24,7 +25,7 @@ for p in (MAIN + "/analysis", MAIN + "/backend", os.path.dirname(HERE)):
 import tbl44_geom as G  # noqa: E402
 from tbl44_posegrid import load_grays  # noqa: E402
 
-OUT50 = r"E:/pingpong_data/_wb_050"
+OUT50 = DATA_ROOT + "/_wb_050"
 
 # 「照实分类」：不过关的原因（按 044 的口径 + 本次的证据）
 def classify(row, summary_failed):
@@ -49,7 +50,7 @@ def main():
     a = ap.parse_args()
     ev = json.load(open(os.path.join(OUT50, "eval", "eval_%s.json" % a.tag), encoding="utf-8"))
     rows = {r["sk"]: r for r in ev["rows"]}
-    idx = json.load(open(r"E:/pingpong_data/_wb_044/tbl44_index.json", encoding="utf-8"))
+    idx = json.load(open(DATA_ROOT + "/_wb_044/tbl44_index.json", encoding="utf-8"))
     # 概率掩膜图（模型掩膜叠底图用）若存在则用之
     sks = sorted(rows.keys())
     cols = 4

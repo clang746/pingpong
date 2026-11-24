@@ -21,11 +21,12 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import audio_hits as AH
 
-ROOT = r"E:/pingpong_data/_wb_015"
+ROOT = DATA_ROOT + "/_wb_015"
 CFG = r"E:/乒乓球动作识别-WB-015/analysis/clip_regression.json"
 WIN = 10.0
 K = 6

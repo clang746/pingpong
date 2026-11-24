@@ -3,7 +3,7 @@
 朝向判定沿用 Claude 的 pnp_long_edge.py：角点先排环 → rect_aspect 反算焦距 → 固定 K，
 两种长边假设 × 两种手性各跑一次，用「相机必须在台面上方」筛，取残差最小的解。
 
-输出：E:\\pingpong_data\\_wb_011\\session_pnp.json
+输出：<DATA_ROOT>/_wb_011\\session_pnp.json
 """
 import json
 import os
@@ -12,13 +12,14 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, r"E:\乒乓球动作识别\analysis")
 import pnp_long_edge as P            # noqa: E402
 import table_detect as TD            # noqa: E402
 
-DB = r"E:\pingpong_data\platform\pingpong.db"
-OUT = r"E:\pingpong_data\_wb_011\session_pnp.json"
+DB = DATA_ROOT + "/platform\pingpong.db"
+OUT = DATA_ROOT + "/_wb_011\session_pnp.json"
 L, W = TD.TABLE_L, TD.TABLE_W
 
 SESSIONS = ["ball_trajectory__front_side", "matches__001_e6d12a", "matches__002_7fa8c6",

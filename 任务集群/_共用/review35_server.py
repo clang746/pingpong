@@ -9,7 +9,7 @@
 打印中文提示退出，绝不换端口、绝不碰平台（8620）和真库。
 
 环境变量（只有测试时才设，正式双击 bat 时都不设）：
-  REVIEW35_DATA  数据根目录，默认 E:\\pingpong_data
+  REVIEW35_DATA  数据根目录，默认 <DATA_ROOT>/
                  测试时指到自己的临时目录，就不会碰真实判断文件。
   REVIEW35_LOG   日志文件，默认 <数据根>/_wb_035/server.log
 
@@ -33,6 +33,7 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, unquote, urlparse
+from paths import DATA_ROOT
 
 HOST = "127.0.0.1"
 # 正式双击「核对网页.bat」时不设这个变量，固定 8765。
@@ -40,7 +41,7 @@ HOST = "127.0.0.1"
 # 程序自己绝不换端口：被占就打印中文提示退出。
 PORT = int(os.environ.get("REVIEW35_PORT", "8765"))
 
-DATA = os.environ.get("REVIEW35_DATA", r"E:\pingpong_data")
+DATA = os.environ.get("REVIEW35_DATA", DATA_ROOT)
 CSV_PATH = os.path.join(DATA, "骨架判断.csv")
 WB035 = os.path.join(DATA, "_wb_035")
 LOG_PATH = os.environ.get("REVIEW35_LOG", os.path.join(WB035, "server.log"))

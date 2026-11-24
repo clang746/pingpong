@@ -4,16 +4,17 @@
 
 数据来源（上一轮跑好的，只读）：`_wb_011\\clips\\71_{3d,kp}.npz` 和 `71.mp4`
 坐标处理：相机系乘 k → 球台系（台面 z=0）→ 归一化（长边沿 x、落到 [0,2.74]×[0,1.525]）→ 抬到地面 z=0
-产物：`E:\\pingpong_data\\_wb_012\\3D动图.html` + 同目录 `player\\` 下的原图缩略图
+产物：`<DATA_ROOT>/_wb_012\\3D动图.html` + 同目录 `player\\` 下的原图缩略图
 """
 import json
 import os
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-D = r"E:\pingpong_data\_wb_011"
-OUT = r"E:\pingpong_data\_wb_012"
+D = DATA_ROOT + "/_wb_011"
+OUT = DATA_ROOT + "/_wb_012"
 TPL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_player_template.html")
 SESSION = "matches__007_c93429"
 TL, TW = 2.74, 1.525

@@ -4,8 +4,9 @@ import glob
 import json
 import os
 import sys
+from paths import DATA_ROOT
 
-OUT50 = r"E:/pingpong_data/_wb_050"
+OUT50 = DATA_ROOT + "/_wb_050"
 ORDER = ["baseline_rI", "baseline_rI_polish", "qwenJ_c0", "model", "r2", "r2zoom",
          "model_c10", "r1zoom", "fuse", "baseline_rI_c10"]
 

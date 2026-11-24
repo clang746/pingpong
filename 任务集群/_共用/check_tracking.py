@@ -30,6 +30,7 @@ import sys
 from collections import defaultdict
 
 import numpy as np
+from paths import DATA_ROOT
 
 try:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -191,7 +192,7 @@ def main():
             for n, c in sorted(aff.items(), key=lambda kv: -sum(kv[1].values())):
                 lv = next(r["level"] for r in bad if r["name"] == n)
                 print(f"  [{lv}] {n[:40]:<42}{sum(c.values()):>4}拍  {c}")
-        print("\n下一步:打开 E:\\pingpong_data\\骨架视频\\ 里对应的片段,")
+        print("\n下一步:打开 " + DATA_ROOT + "/骨架视频\\ 里对应的片段,")
         print("      跳到下面这些时刻看骨架是不是换人了:")
         for r in bad[:6]:
             if r["jump_times"]:

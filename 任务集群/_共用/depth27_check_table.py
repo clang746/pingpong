@@ -39,7 +39,7 @@
   - `platform/table_bg/<id>.jpg` 标定背景图 + 标定帧前后各 10 帧
   - 权重/仓库：同 depth27_run.py（默认服务器 /gemini/code/zoo/depth27）
 
-## 输出（`E:\\pingpong_data\\_wb_027\\`）
+## 输出（`<DATA_ROOT>/_wb_027\\`）
 
   - `表平面检查.csv`      每个 (场次, 模型, 图) 一行
   - `表平面检查_汇总.csv` 每个 (场次, 模型) 的中位数汇总
@@ -55,6 +55,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)

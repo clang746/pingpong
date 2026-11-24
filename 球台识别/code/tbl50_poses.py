@@ -10,6 +10,7 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MAIN = r"E:/乒乓球动作识别"
@@ -18,7 +19,7 @@ for p in (MAIN + "/analysis", os.path.dirname(HERE)):
         sys.path.insert(0, p)
 import tbl44_pipeline as PL  # noqa: E402
 
-OUT50 = r"E:/pingpong_data/_wb_050"
+OUT50 = DATA_ROOT + "/_wb_050"
 
 
 def main():

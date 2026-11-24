@@ -19,14 +19,15 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, "backend"))
 
-OUT = r"E:\pingpong_data\_wb_019"
-CLIPS = r"E:\pingpong_data\_wb_011\clips"
+OUT = DATA_ROOT + "/_wb_019"
+CLIPS = DATA_ROOT + "/_wb_011\clips"
 VIDS = (14, 65, 66, 70, 71, 72, 73, 74)
 WIN = 0.75          # 上传窗口：击球帧前后各 0.75 秒
 PRE = 0.30          # 特征要用的「击球前 0.3 秒」

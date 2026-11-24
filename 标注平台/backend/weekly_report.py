@@ -15,8 +15,8 @@
     python backend/weekly_report.py --start 2026-10-26 --end 2026-11-01
 
 输出：
-    E:\\pingpong_data\\platform\\组员周报\\组员周报_2026-10-26_2026-11-01.xlsx
-    E:\\pingpong_data\\platform\\组员周报\\组员周报_累计.xlsx
+    <DATA_ROOT>/platform/组员周报/组员周报_<起止>.xlsx
+    <DATA_ROOT>/platform/组员周报/组员周报_累计.xlsx
 
 为什么单独一个文件：`标注总表.xlsx` 是给全平台对账用的，含回收站、脚本、
 管理员操作；老师只需要看组员这一周的动作，混在一起反而看不清。这里**不写**
@@ -33,9 +33,12 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-DB = os.environ.get("PINGPONG_DB") or r"E:\pingpong_data\platform\pingpong.db"
+import sys as _sys
+_sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from paths import DATA_ROOT as _DATA_ROOT
+DB = os.environ.get("PINGPONG_DB") or os.path.join(_DATA_ROOT, "platform", "pingpong.db")
 OUT_DIR = (os.environ.get("PINGPONG_WEEKLY_DIR")
-           or r"E:\pingpong_data\platform\组员周报")
+           or os.path.join(_DATA_ROOT, "platform", "组员周报"))
 
 FONT = "微软雅黑"
 TITLE_FILL = PatternFill("solid", fgColor="D9E2F3")

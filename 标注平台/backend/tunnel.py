@@ -46,7 +46,7 @@ Cloudflare Tunnel **不限流量**,而且**没有插页警告**(ngrok 免费版�
   零配置、不限流量、无警告页,但**网址每次重启都换** —— 所以另有一个跳转用的
   "固定入口"(gate.py),把 ngrok 的保留域名当永久链接 302 过来。
 - **命名隧道(接了自己的域名以后)**:只要 `固定地址.txt` 和 `cloudflared.yml`
-  两个文件在(`E:\pingpong_data\platform\` 下),这里就自动改用
+  两个文件在(`<DATA_ROOT>/platform/` 下),这里就自动改用
   `cloudflared tunnel --config cloudflared.yml run`。**地址永久固定**,
   学生怎么收藏都不会失效,登录态(localStorage 按域名隔离)也不会丢。
   这种模式下 **gate.py 就不需要了**(autostart 会自动跳过它)。
@@ -60,9 +60,9 @@ Cloudflare Tunnel **不限流量**,而且**没有插页警告**(ngrok 免费版�
    生成 `C:\Users\<你>\.cloudflared\cert.pem`;
 4. `cloudflared tunnel create pingpong` → 记下隧道 UUID,并生成凭据 json;
 5. `cloudflared tunnel route dns pingpong pingpong.<你的域名>` → 建 CNAME;
-6. 写 `E:\pingpong_data\platform\cloudflared.yml`(tunnel/credentials-file/ingress),
+6. 写 `<DATA_ROOT>/platform/cloudflared.yml`(tunnel/credentials-file/ingress),
    内容照抄 `backend/cloudflared.sample.yml`(那是填空模板,三个值换成自己的);
-7. 写 `E:\pingpong_data\platform\固定地址.txt`,一行 `https://pingpong.<你的域名>`;
+7. 写 `<DATA_ROOT>/platform/固定地址.txt`,一行 `https://pingpong.<你的域名>`;
 8. 重启 tunnel(或重新登录让自启拉起)。**完事,地址再也不会变。**
    (autostart 看到固定地址会自动**跳过 gate.py** —— 那个跳转门不再需要了。)
 
@@ -115,7 +115,10 @@ def _data_dir():
     p = os.environ.get("PINGPONG_DB")
     if p:
         return os.path.dirname(p)
-    return r"E:\pingpong_data\platform"
+    import sys as _sys
+    _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from paths import DATA_ROOT
+    return os.path.join(DATA_ROOT, "platform")
 
 
 URL_FILE = os.path.join(_data_dir(), "外网地址.txt")
@@ -167,7 +170,7 @@ def find_cloudflared():
     p = os.environ.get("PINGPONG_CLOUDFLARED")
     if p and os.path.exists(p):
         return p
-    p = os.path.join(r"E:\pingpong_data\tools", "cloudflared.exe")
+    p = os.path.join(DATA_ROOT, "tools", "cloudflared.exe")
     if os.path.exists(p):
         return p
     p = shutil.which("cloudflared")

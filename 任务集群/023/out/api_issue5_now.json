@@ -1,0 +1,78 @@
+{
+  "url": "https://api.github.com/repos/clang746/pingpong/issues/5",
+  "repository_url": "https://api.github.com/repos/clang746/pingpong",
+  "labels_url": "https://api.github.com/repos/clang746/pingpong/issues/5/labels{/name}",
+  "comments_url": "https://api.github.com/repos/clang746/pingpong/issues/5/comments",
+  "events_url": "https://api.github.com/repos/clang746/pingpong/issues/5/events",
+  "html_url": "https://github.com/clang746/pingpong/issues/5",
+  "id": 6200837857,
+  "node_id": "I_kwDOVVbjo88AAAABcZlG4Q",
+  "number": 5,
+  "title": "方向四 把 3D 人做得像真人：光滑、贴着真人轮廓的人体网格",
+  "user": {
+    "login": "clang746",
+    "id": 227947454,
+    "node_id": "U_kgDODZYzvg",
+    "avatar_url": "https://avatars.githubusercontent.com/u/227947454?v=4",
+    "gravatar_id": "",
+    "url": "https://api.github.com/users/clang746",
+    "html_url": "https://github.com/clang746",
+    "followers_url": "https://api.github.com/users/clang746/followers",
+    "following_url": "https://api.github.com/users/clang746/following{/other_user}",
+    "gists_url": "https://api.github.com/users/clang746/gists{/gist_id}",
+    "starred_url": "https://api.github.com/users/clang746/starred{/owner}{/repo}",
+    "subscriptions_url": "https://api.github.com/users/clang746/subscriptions",
+    "organizations_url": "https://api.github.com/users/clang746/orgs",
+    "repos_url": "https://api.github.com/users/clang746/repos",
+    "events_url": "https://api.github.com/users/clang746/events{/privacy}",
+    "received_events_url": "https://api.github.com/users/clang746/received_events",
+    "type": "User",
+    "user_view_type": "public",
+    "site_admin": false
+  },
+  "labels": [
+
+  ],
+  "state": "open",
+  "locked": false,
+  "assignees": [
+
+  ],
+  "milestone": null,
+  "comments": 0,
+  "created_at": "2026-11-04T10:19:54Z",
+  "updated_at": "2026-11-05T04:21:22Z",
+  "closed_at": null,
+  "assignee": null,
+  "author_association": "OWNER",
+  "active_lock_reason": null,
+  "sub_issues_summary": {
+    "total": 0,
+    "completed": 0,
+    "percent_completed": 0
+  },
+  "issue_dependencies_summary": {
+    "blocked_by": 0,
+    "total_blocked_by": 0,
+    "blocking": 0,
+    "total_blocking": 0
+  },
+  "body": "负责人 11-04 定：现在的 3D 人像火柴人。方向四把两名球员变成像 Blender 人体模型那样光滑、贴着真人轮廓的 3D 人体（以 SMPL 网格为起点，按人的轮廓掩码和 2D 关键点贴合，同一个人一个体型）；**还要模仿出肌肉的动作**——先在火柴人骨骼上做出人体肌肉、用算法训练到和真人一样收缩，再覆盖皮肤。不做球拍和球，球台只当场景参照；负责人这边在做火柴人精度，两边不冲突。难度 ★★★★，需要 Blender 或 Unity、3D 几何和 PyTorch 优化。详见规范「方向四」一节。",
+  "closed_by": null,
+  "reactions": {
+    "url": "https://api.github.com/repos/clang746/pingpong/issues/5/reactions",
+    "total_count": 0,
+    "+1": 0,
+    "-1": 0,
+    "laugh": 0,
+    "hooray": 0,
+    "confused": 0,
+    "heart": 0,
+    "rocket": 0,
+    "eyes": 0
+  },
+  "timeline_url": "https://api.github.com/repos/clang746/pingpong/issues/5/timeline",
+  "performed_via_github_app": null,
+  "state_reason": null,
+  "pinned_comment": null
+}

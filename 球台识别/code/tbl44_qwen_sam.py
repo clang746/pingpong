@@ -25,6 +25,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -32,7 +33,7 @@ import tbl44_geom as G       # noqa: E402
 import tbl44_index as IDX    # noqa: E402
 import tbl44_pipeline as PL  # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
+OUT = DATA_ROOT + "/_wb_044"
 
 # 清晰度清单（tbl44_sharp.py 产出）。★ 之前本脚本固定用 _medbg.jpg，
 # 但实测 20 场里 15 场的中值背景是糊的（清晰度 72~404），会拖累千问定位。

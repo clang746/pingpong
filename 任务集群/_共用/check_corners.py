@@ -10,17 +10,18 @@
 中文路径下 `cv2.imwrite` 会静默失败，这里一律用 `cv2.imencode(...)[1].tofile(...)`。
 
 用法：python analysis/check_corners.py
-产物：`E:\\pingpong_data\\_wb_012\\四角核对\\<场次>.jpg` + `corners_check.json`
+产物：`<DATA_ROOT>/_wb_012\\四角核对\\<场次>.jpg` + `corners_check.json`
 """
 import json
 import os
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
-D = r"E:\pingpong_data\_wb_011"          # 上一轮的输入（只读）
-OUT = r"E:\pingpong_data\_wb_012\四角核对"
-BG = r"E:\pingpong_data\platform\table_bg"
+D = DATA_ROOT + "/_wb_011"          # 上一轮的输入（只读）
+OUT = DATA_ROOT + "/_wb_012\四角核对"
+BG = DATA_ROOT + "/platform\table_bg"
 L, W = 2.74, 1.525
 
 
@@ -75,7 +76,7 @@ def main():
                          within_5px=bool(d.max() <= 5), image=name))
         print("%-28s %-6d %9.2f %9.2f   %s" % (sk, vid, d.mean(), d.max(), ok))
 
-    json.dump(rows, open(r"E:\pingpong_data\_wb_012\corners_check.json", "w", encoding="utf-8"),
+    json.dump(rows, open(DATA_ROOT + "/_wb_012\corners_check.json", "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
     n_ok = sum(1 for r in rows if r["within_5px"])
     print("\n%d/%d 个场次四角投回都在 5 px 以内" % (n_ok, len(rows)))

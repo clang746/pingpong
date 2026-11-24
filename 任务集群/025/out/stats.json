@@ -1,0 +1,198 @@
+{
+ "models": [
+  "balanced",
+  "performance",
+  "wholebody"
+ ],
+ "single": {
+  "A_手臂朝镜头": {
+   "balanced": {
+    "n": 16,
+    "conf_median": 0.6572963893413544,
+    "miss_rate": 0.0
+   },
+   "performance": {
+    "n": 16,
+    "conf_median": 0.728985607624054,
+    "miss_rate": 0.0
+   },
+   "wholebody": {
+    "n": 16,
+    "conf_median": 0.7004193961620331,
+    "miss_rate": 0.0
+   }
+  },
+  "B_侧身肩重叠": {
+   "balanced": {
+    "n": 16,
+    "conf_median": 0.5694957375526428,
+    "miss_rate": 0.0
+   },
+   "performance": {
+    "n": 16,
+    "conf_median": 0.6734997928142548,
+    "miss_rate": 0.0
+   },
+   "wholebody": {
+    "n": 16,
+    "conf_median": 0.6518692970275879,
+    "miss_rate": 0.0
+   }
+  },
+  "C_远景人小": {
+   "balanced": {
+    "n": 6,
+    "conf_median": 0.6471571922302246,
+    "miss_rate": 0.0
+   },
+   "performance": {
+    "n": 6,
+    "conf_median": 0.6526332795619965,
+    "miss_rate": 0.0
+   },
+   "wholebody": {
+    "n": 6,
+    "conf_median": 0.7384802401065826,
+    "miss_rate": 0.0
+   }
+  },
+  "D_挥拍糊": {
+   "balanced": {
+    "n": 16,
+    "conf_median": 0.6224989295005798,
+    "miss_rate": 0.0
+   },
+   "performance": {
+    "n": 16,
+    "conf_median": 0.6587624549865723,
+    "miss_rate": 0.0
+   },
+   "wholebody": {
+    "n": 16,
+    "conf_median": 0.6712019741535187,
+    "miss_rate": 0.0
+   }
+  },
+  "E_被挡住": {
+   "balanced": {
+    "n": 15,
+    "conf_median": 0.6059072017669678,
+    "miss_rate": 0.0
+   },
+   "performance": {
+    "n": 15,
+    "conf_median": 0.6282766461372375,
+    "miss_rate": 0.0
+   },
+   "wholebody": {
+    "n": 15,
+    "conf_median": 0.6491801738739014,
+    "miss_rate": 0.0
+   }
+  },
+  "F_背对镜头": {
+   "balanced": {
+    "n": 14,
+    "conf_median": 0.47695206105709076,
+    "miss_rate": 0.0
+   },
+   "performance": {
+    "n": 14,
+    "conf_median": 0.6569186151027679,
+    "miss_rate": 0.0
+   },
+   "wholebody": {
+    "n": 14,
+    "conf_median": 0.607967883348465,
+    "miss_rate": 0.0
+   }
+  }
+ },
+ "seq": {
+  "A_手臂朝镜头": {
+   "balanced": {
+    "n": 30,
+    "jitter": 0.01956261804697142
+   },
+   "performance": {
+    "n": 30,
+    "jitter": 0.017716283824560256
+   },
+   "wholebody": {
+    "n": 30,
+    "jitter": 0.020356423557811663
+   }
+  },
+  "B_侧身肩重叠": {
+   "balanced": {
+    "n": 30,
+    "jitter": 0.030311519362987042
+   },
+   "performance": {
+    "n": 30,
+    "jitter": 0.02411960662081417
+   },
+   "wholebody": {
+    "n": 30,
+    "jitter": 0.036332347897231235
+   }
+  },
+  "C_远景人小": {
+   "balanced": {
+    "n": 30,
+    "jitter": 0.03677871298397041
+   },
+   "performance": {
+    "n": 30,
+    "jitter": 0.05334851861264339
+   },
+   "wholebody": {
+    "n": 30,
+    "jitter": 0.04819746612510009
+   }
+  },
+  "D_挥拍糊": {
+   "balanced": {
+    "n": 30,
+    "jitter": 0.0215394422350106
+   },
+   "performance": {
+    "n": 30,
+    "jitter": 0.02614773545552544
+   },
+   "wholebody": {
+    "n": 30,
+    "jitter": 0.027811262184232126
+   }
+  },
+  "E_被挡住": {
+   "balanced": {
+    "n": 30,
+    "jitter": 0.03369542300925541
+   },
+   "performance": {
+    "n": 30,
+    "jitter": 0.03594353387181689
+   },
+   "wholebody": {
+    "n": 30,
+    "jitter": 0.04132921717814444
+   }
+  },
+  "F_背对镜头": {
+   "balanced": {
+    "n": 26,
+    "jitter": 0.032794681739871115
+   },
+   "performance": {
+    "n": 26,
+    "jitter": 0.03275107344308775
+   },
+   "wholebody": {
+    "n": 26,
+    "jitter": 0.03669296218971541
+   }
+  }
+ },
+ "notes": []
+}

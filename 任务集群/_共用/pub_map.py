@@ -13,11 +13,12 @@ import collections
 import csv
 import os
 import sys
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from technique_taxonomy import to_slug, to_cn  # noqa: E402
 
-OUT = r"E:\pingpong_data\_wb_017\pub_label_map.csv"
+OUT = DATA_ROOT + "/_wb_017\pub_label_map.csv"
 
 # (dataset, label_raw, 我们的 slug 或 pub_only:xxx, 状态, 理由)
 RAW = [

@@ -19,7 +19,7 @@
 
 用法：
   python analysis/hum47_fit_extrema.py --variant base,wvel0,wvel0_jerk,angvel0 --segs H_hum40_v71_0_89 ...
-  python analysis/hum47_fit_extrema.py --variant extrema --all --out-npz E:/pingpong_data/_wb_047/npz
+  python analysis/hum47_fit_extrema.py --variant extrema --all --out-npz <DATA_ROOT>/_wb_047/npz
 """
 import argparse
 import glob
@@ -31,6 +31,7 @@ import time
 import numpy as np
 import scipy.sparse as sp
 from scipy.optimize import least_squares
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, r"E:\乒乓球动作识别\analysis")
@@ -41,8 +42,8 @@ import hum40_swivel as SW                      # noqa: E402
 import hum47_baseline as BL                    # noqa: E402
 from scipy.signal import find_peaks            # noqa: E402
 
-NPZ = r"E:/pingpong_data/_wb_040/npz"
-PNP = r"E:/pingpong_data/_wb_011/session_pnp.json"
+NPZ = DATA_ROOT + "/_wb_040/npz"
+PNP = DATA_ROOT + "/_wb_011/session_pnp.json"
 
 # 锚点权重（米；角度按 米/度 换算）。可用环境变量扫参，最终值写死回这里。
 W_ANCHOR = float(os.environ.get("H47_W_ANCHOR", 6.0))
@@ -435,7 +436,7 @@ def main():
     ap.add_argument("--segs", nargs="*", default=None)
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--out-npz", default=None)
-    ap.add_argument("--csv", default=r"E:/pingpong_data/_wb_047/ablation.csv")
+    ap.add_argument("--csv", default=DATA_ROOT + "/_wb_047/ablation.csv")
     ap.add_argument("--jobs", type=int, default=1)
     a = ap.parse_args()
     names = a.segs or sorted(os.path.basename(p)[2:-4] for p in glob.glob(os.path.join(NPZ, "F_hum40_*.npz")))

@@ -22,9 +22,10 @@ import re
 import shutil
 import sys
 from urllib.parse import quote
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = r"E:\pingpong_data"
+DATA = DATA_ROOT
 CFG = os.path.join(HERE, "hub41_pages.json")
 JS = os.path.join(HERE, "review35_autosave.js")
 

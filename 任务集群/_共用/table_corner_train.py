@@ -16,6 +16,7 @@ import sqlite3
 
 import numpy as np
 import cv2
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import table_detect as TD
@@ -23,7 +24,7 @@ import table_detect as TD
 INPUT_W, INPUT_H = 160, 90
 # 用户 2026-09 筛出的"清晰"机位（detect_table 在这几类上准）
 GOOD_SESSIONS = {"ball_trajectory__side", "wang_demo", "联调测试"}
-DB = r"E:\pingpong_data\platform\pingpong.db"
+DB = DATA_ROOT + "/platform\pingpong.db"
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_corner_cache.npz")
 
 

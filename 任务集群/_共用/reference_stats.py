@@ -18,7 +18,7 @@
     - 正式阈值仍需我方多机位标定 + 教练确认。
 
 用法:
-    python reference_stats.py "E:\\pingpong_data\\reference_analysis\\wang_all"
+    python reference_stats.py DATA_ROOT + "/reference_analysis\\wang_all"
         [--out 汇总.csv]
 """
 
@@ -30,6 +30,7 @@ import re
 from collections import defaultdict
 
 import numpy as np
+from paths import DATA_ROOT
 
 # 技术动作关键词 → 归类(顺序敏感:先匹配更具体的)
 TECH_RULES = [

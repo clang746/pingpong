@@ -10,7 +10,7 @@ k 怎么求：每帧取两只脚里**低的那只**的脚底，对所有帧取�
 
 脚底 = BODY_25 的踝关节（11 右 / 14 左）再往下 0.07 m（成人踝关节中心离脚底约 7 cm）。
 
-**产物**：`E:\\pingpong_data\\_wb_011\\scale_fix.json`
+**产物**：`<DATA_ROOT>/_wb_011\\scale_fix.json`
 
 用法：python analysis/scale_fix.py
 只读库、只读 npz，不写任何平台数据。
@@ -19,8 +19,9 @@ import json
 import os
 
 import numpy as np
+from paths import DATA_ROOT
 
-D = r"E:\pingpong_data\_wb_011"
+D = DATA_ROOT + "/_wb_011"
 FLOOR = -0.76          # 台面 z = 0（球台高 0.76），地面在台面下 0.76
 ANKLE_H = 0.07         # 踝关节中心离脚底
 R_ANK, L_ANK = 11, 14  # BODY_25：11 右踝、14 左踝

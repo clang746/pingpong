@@ -27,9 +27,10 @@ from sklearn.metrics import f1_score, roc_auc_score
 from sklearn.model_selection import LeaveOneGroupOut
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from paths import DATA_ROOT
 
 warnings.filterwarnings("ignore")
-OUT = r"E:\pingpong_data\_wb_020"
+OUT = DATA_ROOT + "/_wb_020"
 MODELS = [("wl3", ["wl3"], "wl2", ["wl2"]),
           ("sw3", ["sw3"], "sw2", ["sw2"]),
           ("wl3+sw3", ["wl3", "sw3"], "wl2+sw2", ["wl2", "sw2"])]

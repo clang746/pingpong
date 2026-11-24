@@ -14,8 +14,8 @@
    不能当 3D 真值。作参考库趋势分析可以,写进正式阈值前要用我们自己的多机位标定。
 
 用法:
-    python batch_reference.py "E:\\pingpong_data\\挑战杯视频\\王老师的教学视频" \
-        --out "E:\\pingpong_data\\reference_analysis\\王老师" [--hand right]
+    python batch_reference.py DATA_ROOT + "/挑战杯视频\\王老师的教学视频" \
+        --out DATA_ROOT + "/reference_analysis\\王老师" [--hand right]
         [--mode balanced] [--limit N] [--stride 1]
 """
 
@@ -28,6 +28,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import analyze_reference_video as arv  # 复用已验证的单视频分析

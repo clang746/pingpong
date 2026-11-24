@@ -33,7 +33,7 @@ v73 的帧 58..522 投给 track 1，帧 720..1356 投给 track 0。
 
 用法
 ----
-  python analysis/hum32_person.py --out E:/pingpong_data/_wb_032/person_map.json
+  python analysis/hum32_person.py --out <DATA_ROOT>/_wb_032/person_map.json
   python analysis/hum32_person.py --self-test
 """
 
@@ -45,8 +45,9 @@ import os
 import sys
 
 import numpy as np
+from paths import DATA_ROOT
 
-ROOT = r"E:\pingpong_data"
+ROOT = DATA_ROOT
 ANCHOR = os.path.join(ROOT, "_wb_025", "anchor.npz")
 POSE_DIR = os.path.join(ROOT, "_wb_032", "pose")
 CLIPS = os.path.join(ROOT, "_wb_032", "clips.csv")

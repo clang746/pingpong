@@ -5,7 +5,7 @@
 本机职责：
   1. 按 H 档 npz 的 frames（绝对帧号）+ 库只读视频路径，13 段共 ~2091 帧抽帧，
      按 H 的 bbox_xyxy 外扩 15% 裁出整个人（保真度与 SAM 输入尺寸折衷，比整帧小、
-     比裁手大），写 E:\\pingpong_data\\_wb_040\\exam\\full13\\<段>\\<段>_f<帧号>.jpg；
+     比裁手大），写 <DATA_ROOT>/_wb_040\\exam\\full13\\<段>\\<段>_f<帧号>.jpg；
   2. 生成 bbox13.json：{段: {帧号: [x0,y0,x1,y1]}}（裁剪后坐标系的人框）；
   3. 打包上传服务器（用户 scp 或 run_sam13_v2 前手动）。
 
@@ -29,12 +29,13 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
 
-H_NPZ_DIR = r"E:\pingpong_data\_wb_040\npz"
-OUT = r"E:\pingpong_data\_wb_040\exam\full13"
-DB = r"E:\pingpong_data\platform\pingpong.db"
+H_NPZ_DIR = DATA_ROOT + "/_wb_040\npz"
+OUT = DATA_ROOT + "/_wb_040\exam\full13"
+DB = DATA_ROOT + "/platform\pingpong.db"
 
 
 def video_paths():
@@ -47,7 +48,7 @@ def main():
     ap.add_argument("--upload", action="store_true")
     a = ap.parse_args()
     vp = video_paths()
-    focals = json.load(open(r"E:\pingpong_data\_wb_040\exam\focal13.json", encoding="utf-8"))
+    focals = json.load(open(DATA_ROOT + "/_wb_040\exam\focal13.json", encoding="utf-8"))
     bbox13 = {}
     n_total = 0
     for hp in sorted(glob.glob(os.path.join(H_NPZ_DIR, "H_hum40_*.npz"))):
@@ -91,15 +92,15 @@ def main():
         cap.release()
         n_total += n
         print("  %s: %d 帧" % (seg, n))
-    json.dump(bbox13, open(r"E:\pingpong_data\_wb_040\exam\bbox13.json", "w"))
+    json.dump(bbox13, open(DATA_ROOT + "/_wb_040\exam\bbox13.json", "w"))
     print("共 %d 帧 → %s；bbox13.json 已写" % (n_total, OUT))
     if a.upload:
-        r = subprocess.run(["tar", "czf", r"E:\pingpong_data\_wb_040\exam\full13.tar.gz", "-C",
-                            r"E:\pingpong_data\_wb_040\exam", "full13", "bbox13.json"])
+        r = subprocess.run(["tar", "czf", DATA_ROOT + "/_wb_040\exam\full13.tar.gz", "-C",
+                            DATA_ROOT + "/_wb_040\exam", "full13", "bbox13.json"])
         print("tar RC=%d" % r.returncode)
         r = subprocess.run(["scp", "-o", "BatchMode=yes", "-q",
-                            r"E:\pingpong_data\_wb_040\exam\full13.tar.gz",
-                            r"E:\pingpong_data\_wb_040\exam\bbox13.json", "ks2:/gemini/code/zoo/exam44/"])
+                            DATA_ROOT + "/_wb_040\exam\full13.tar.gz",
+                            DATA_ROOT + "/_wb_040\exam\bbox13.json", "ks2:/gemini/code/zoo/exam44/"])
         print("scp RC=%d（返回码非 0 也可能已成功，服务器上核实）" % r.returncode)
 
 

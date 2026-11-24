@@ -26,12 +26,13 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tbl36_geom as G
 import tbl36_quad as Q
 
-OUT = r"E:\pingpong_data\_wb_036"
+OUT = DATA_ROOT + "/_wb_036"
 CFGP = os.path.join(OUT, "tbl36_cfg.json")
 
 
@@ -472,7 +473,7 @@ def _corner_set_dist(a, b):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out_dir", default=r"E:\pingpong_data\_wb_036\server_out")
+    ap.add_argument("--out_dir", default=DATA_ROOT + "/_wb_036\server_out")
     ap.add_argument("--sessions", nargs="*", default=[])
     a = ap.parse_args()
     cfg_all = load_cfg()
@@ -547,7 +548,7 @@ def main():
             continue
         res = one_session(sk, items, cfg, W, H, d["video_id"])
         res["bg_source"] = "本机原图" if os.path.exists(
-            os.path.join(r"E:\pingpong_data\platform\table_bg", "%d.jpg" % d["video_id"])) else "服务器现合成"
+            os.path.join(DATA_ROOT + "/platform\table_bg", "%d.jpg" % d["video_id"])) else "服务器现合成"
         with open(os.path.join(props, "%s.json" % sk), "w", encoding="utf-8") as f:
             json.dump(res, f, ensure_ascii=False, indent=1)
         n_ok += 1

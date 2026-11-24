@@ -31,11 +31,12 @@ import cv2
 import numpy as np
 
 import tbl44_geom as G
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-OUT = r"E:/pingpong_data/_wb_044"
+OUT = DATA_ROOT + "/_wb_044"
 DATA = os.path.join(OUT, "train")
 IN_W, IN_H = 384, 216          # 网络输入（16:9）
 HM_W, HM_H = 96, 54            # 热图尺寸（4 倍下采样）

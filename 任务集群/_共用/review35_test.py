@@ -26,10 +26,11 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-DATA = r"E:\pingpong_data"
+DATA = DATA_ROOT
 TD = os.path.join(DATA, "_wb_035", "test_data")
 PORT = 8766
 BASE = "http://127.0.0.1:%d" % PORT

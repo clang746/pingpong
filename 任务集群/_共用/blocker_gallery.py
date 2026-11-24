@@ -10,7 +10,7 @@
 输入：
   交接/堵塞点清单-待用户定性.md     —— 条目文字（### Bxx 开头）
   --map  映射 JSON                  —— {"items":[{id, kind, frames:[{video_id,t,caption,overlay}], chart, chart_title, reason}]}
-输出：E:\\pingpong_data\\_堵塞点图集\\index.html + 图片
+输出：<DATA_ROOT>/_堵塞点图集\\index.html + 图片
 只读库、只读视频。
 """
 import argparse
@@ -24,14 +24,15 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from video_io import open_video  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHEET = os.path.join(ROOT, "交接", "堵塞点清单-待用户定性.md")
-DB = r"E:\pingpong_data\platform\pingpong.db"
-OUT = r"E:\pingpong_data\_堵塞点图集"
+DB = DATA_ROOT + "/platform\pingpong.db"
+OUT = DATA_ROOT + "/_堵塞点图集"
 W = 480                                     # 每张图缩到这么宽
 BONES = [(5, 6), (5, 7), (7, 9), (6, 8), (8, 10), (5, 11), (6, 12), (11, 12),
          (11, 13), (13, 15), (12, 14), (14, 16), (0, 18), (18, 19)]

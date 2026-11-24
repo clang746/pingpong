@@ -29,14 +29,15 @@ import argparse
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import tbl44_geom as G      # noqa: E402
 import tbl44_index as IDX   # noqa: E402
 
-OUT = r"E:/pingpong_data/_wb_044"
-W36 = r"E:/pingpong_data/_wb_036/upload_bg"
+OUT = DATA_ROOT + "/_wb_044"
+W36 = DATA_ROOT + "/_wb_036/upload_bg"
 CI = [0, 1, 4, 5]
 K_FRAMES = 5          # 每场取最清晰的前 K 帧（前 3 拟合 / 后 2 留出评估）
 N_FIT = 3

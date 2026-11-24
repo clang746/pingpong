@@ -6,8 +6,8 @@
 - 视频：本机 E 盘放不下，也不许放；解压后直接 `| ssh ks2 "cat > 文件"` 送到服务器。
 
 用法：
-    python analysis/pub_pull.py rounds --out E:/pingpong_data/_wb_017/_dl/t3set --jobs 4
-    python analysis/pub_pull.py videos --plan E:/pingpong_data/_wb_017/_dl/sample_plan.json --jobs 6
+    python analysis/pub_pull.py rounds --out <DATA_ROOT>/_wb_017/_dl/t3set --jobs 4
+    python analysis/pub_pull.py videos --plan <DATA_ROOT>/_wb_017/_dl/sample_plan.json --jobs 6
 """
 import argparse
 import json
@@ -17,12 +17,13 @@ import subprocess
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pub_fetch as pf  # noqa: E402
 
-CD = r"E:\pingpong_data\_wb_017\_dl\cd.json"
+CD = DATA_ROOT + "/_wb_017\_dl\cd.json"
 ROOT = "T3Set_release_full_data/"
 
 
@@ -75,8 +76,8 @@ def stream_to_server(ent, remote_dir, host="ks2"):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["rounds", "videos", "probe"])
-    ap.add_argument("--out", default=r"E:\pingpong_data\_wb_017\_dl\t3set")
-    ap.add_argument("--plan", default=r"E:\pingpong_data\_wb_017\_dl\sample_plan.json")
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_017\_dl\t3set")
+    ap.add_argument("--plan", default=DATA_ROOT + "/_wb_017\_dl\sample_plan.json")
     ap.add_argument("--remote", default="/gemini/data-1/public_datasets/t3set/raw")
     ap.add_argument("--jobs", type=int, default=4)
     a = ap.parse_args()

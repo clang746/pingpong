@@ -32,7 +32,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
 
 import db as D
 
-RA = r"E:\pingpong_data\reference_analysis"
+from paths import DATA_ROOT as _DATA_ROOT
+RA = os.path.join(_DATA_ROOT, "reference_analysis")
 SOURCE_ONLY = {"wang_all", "students", "lessons", "matches"}
 
 

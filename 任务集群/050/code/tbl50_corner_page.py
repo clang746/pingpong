@@ -8,8 +8,9 @@
 import base64
 import json
 import os
+from paths import DATA_ROOT
 
-D = "E:/pingpong_data/_wb_050/角点核对页"
+D = DATA_ROOT + "/_wb_050/角点核对页"
 OUT = os.path.join(D, "任务-050-角点核对页.html")
 IMG = os.path.join(D, "overlay")
 

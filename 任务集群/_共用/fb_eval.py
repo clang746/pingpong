@@ -23,9 +23,10 @@ from sklearn.metrics import f1_score, roc_auc_score
 from sklearn.model_selection import GroupKFold, LeaveOneGroupOut, cross_val_predict
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from paths import DATA_ROOT
 
 warnings.filterwarnings("ignore")
-OUT = r"E:\pingpong_data\_wb_013"
+OUT = DATA_ROOT + "/_wb_013"
 ALL2D = ["wl2", "sw2", "el2", "rot2", "shw2", "old"]
 SETS = {"old": ["old"], "wl2": ["wl2"], "sw2": ["sw2"], "all2d": ALL2D}
 

@@ -12,7 +12,7 @@
 命令（本机给补判页出图，或服务器给路线 V 出图，都用这一个）：
 
     python analysis/judge34_render.py --csv <挑中的画面.csv> --out <目录> \
-        --work025 E:\\pingpong_data\\_wb_025 --videos <视频根> [--frames 全部|--only f1,f2]
+        --work025 <DATA_ROOT>/_wb_025 --videos <视频根> [--frames 全部|--only f1,f2]
 
 输出：<out>/<stem>__raw.jpg、__balanced.jpg、__performance.jpg、__wholebody.jpg、
       __arm_raw.jpg、__arm_<model>.jpg，以及 <out>/render_index.json（每帧的框、锚点、
@@ -28,6 +28,7 @@ import sys
 
 import cv2
 import numpy as np
+from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -228,8 +229,8 @@ def render_one(img, box, cands, anchor, file):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--csv", default=r"E:/pingpong_data/_wb_025/挑中的画面.csv")
-    ap.add_argument("--work025", default=r"E:/pingpong_data/_wb_025")
+    ap.add_argument("--csv", default=DATA_ROOT + "/_wb_025/挑中的画面.csv")
+    ap.add_argument("--work025", default=DATA_ROOT + "/_wb_025")
     ap.add_argument("--out", required=True)
     ap.add_argument("--videos", default="/gemini/data-1/videos")
     ap.add_argument("--video-map", default="", help="JSON: video_id -> 视频路径（本机用真库查）")
