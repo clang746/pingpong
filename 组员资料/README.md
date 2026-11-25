@@ -64,15 +64,15 @@ git clone -b members --single-branch https://github.com/clang746/pingpong.git
 | `v58/` | 72 段视频，`v<编号>.mp4`（1.6 GB） |
 | `README.md` | 打开方式和字段口径 |
 
-**怎么看**（页面必须走 HTTP，不能双击）：
+**怎么看**（页面必须走 HTTP，不能双击；**用目录里的 `serve.py`，别用 `python3 -m http.server`**——它不支持分段请求，拖视频进度条会失效）：
 
 ```bash
-# 服务器上起静态服务
-cd /gemini/data-1/hum40_page && python3 -m http.server 8800
+# 服务器上起服务
+cd /gemini/data-1/hum40_page && python3 serve.py 8800
 
 # 自己电脑另开终端做端口转发
 ssh -p 30022 -L 8800:localhost:8800 <用户名>@ks2.sufe.edu.cn
-# 浏览器打开 http://localhost:8800/compare.html
+# 浏览器打开 http://127.0.0.1:8800/compare.html
 ```
 
 批注存在**你自己的浏览器**，不会上传；想对照负责人的判断，用页面上的"导入"选 `判断_自动保存.json`。
