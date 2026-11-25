@@ -39,3 +39,16 @@ git clone -b members --single-branch https://github.com/clang746/pingpong.git
 两份 `说明*.md` 写了字段口径和 md5。**标注人真名已去掉，只留 `by_user` 编号**。视频在 `/gemini/data-1/videos`（`v1.mp4`…`v244.mp4`），按 `video_id` 对上。
 
 快照只读、不回写平台库；要新版找负责人重新导出（新文件名带日期，旧的不删）。
+
+### 方向四专用：H 档骨架与手部 MANO 网格
+
+`/gemini/data-1/d4_h_input/`（README.md 写了完整字段口径）：
+
+| 目录 | 内容 |
+|---|---|
+| `H_hum40/` | 17 段准骨架：`joints_cam (T,17,3)` 相机系米制、脚踩地、骨长一致 |
+| `hands/` | 手部：`mesh_H_*` 是 MANO 网格（778 顶点 + 1538 面，已纠手性），`hand_H_*` 是 21 关节逐帧 |
+
+**边界（别拿错）**：H 档是**关节点**，不是 SMPL 表面网格，没有 `betas`/`body_pose`/`vertices`。方向四要的"光滑人体表面"仍要自己跑 4D-Humans 拿参数，H 档的关节可以当更准的 3D 约束/初值。手部网格可以直接用。
+
+场次覆盖：v66、v70–v74 有（6 个），**v14、v65 没有**——这两个按规范用 4D-Humans 现成结果。
