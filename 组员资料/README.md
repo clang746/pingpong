@@ -52,3 +52,27 @@ git clone -b members --single-branch https://github.com/clang746/pingpong.git
 **边界（别拿错）**：H 档是**关节点**，不是 SMPL 表面网格，没有 `betas`/`body_pose`/`vertices`。方向四要的"光滑人体表面"仍要自己跑 4D-Humans 拿参数，H 档的关节可以当更准的 3D 约束/初值。手部网格可以直接用。
 
 场次覆盖：v66、v70–v74 有（6 个），**v14、v65 没有**——这两个按规范用 4D-Humans 现成结果。
+
+### 不用重跑：任务-040 · 3D 人对比页（72 段全量）
+
+`/gemini/data-1/hum40_page/`，**负责人这边的核对页原样搬过去了，打开就能看**，不需要跑任何骨架。
+
+| 文件 | 内容 |
+|---|---|
+| `compare.html` | 页面（26 MB，骨架已内嵌：A–H 档、手、拍） |
+| `items58.json` | 058 全量 72 段的逐帧 3D 关节、2D 关键点、人框（145 MB） |
+| `v58/` | 72 段视频，`v<编号>.mp4`（1.6 GB） |
+| `README.md` | 打开方式和字段口径 |
+
+**怎么看**（页面必须走 HTTP，不能双击）：
+
+```bash
+# 服务器上起静态服务
+cd /gemini/data-1/hum40_page && python3 -m http.server 8800
+
+# 自己电脑另开终端做端口转发
+ssh -p 30022 -L 8800:localhost:8800 <用户名>@ks2.sufe.edu.cn
+# 浏览器打开 http://localhost:8800/compare.html
+```
+
+批注存在**你自己的浏览器**，不会上传；想对照负责人的判断，用页面上的"导入"选 `判断_自动保存.json`。
