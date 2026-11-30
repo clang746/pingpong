@@ -1,21 +1,21 @@
 # 组员资料
 
-给加入项目的同学看的入口。内容与 `members` 分支一致，方便在主线里直接查阅。
+给加入项目的同学看的入口。**拉 main 分支到本地运行；要改动就从 main 开 feature 分支、完成后提 Pull Request**。members 分支只放任务包的规则与规范，作展示用。
 
 | 文件 | 先读哪个 | 内容 |
 |---|---|---|
 | `组员四个方向规范.md` | **第一个读** | 四个方向、怎么选、一个月节奏、硬规矩、月底验收 |
 | `GitHub协作使用说明.md` | 第二个 | 分支策略、PR 流程、代理设置、算力服务器怎么连 |
-| `参考代码/` | 需要时 | 项目里几段现成代码（读视频、找球、击球时刻），拷进自己目录用，不直接 import |
+| `参考代码/` | 方向一联验必读 | **方向一 03/04/07：d1 正式 CPU 分析入口**（`analyze_reference_video.py` 平台同源链 + `multi_person.py` 多人跟踪 + `d1_pre_signals.py` 四份前置信号 + v53/v74/v94 示例输出），**先读 `参考代码/examples/README.md`**。方向二：找球/球落点/击球时刻（video_io、帧差基线、TrackNet 推理参考）。拷进自己目录用，不直接 import |
 | `参考资料/` | 方向二必读 | 找球 AI 的任务单与收尾结果 |
 | `算力服务器使用说明/` | 上手前 | 开发环境、挂数据集、传数据、计费、GPU 注意 |
 
 ## 怎么提交作业
 
-组员只做 `members` 分支：从它开 `feature/dX-xxx` 任务分支，完成后提 PR 回 `members`，**不要直接推 `members`**。
+组员从 `main` 拉 `feature/dX-xxx` 任务分支（名字见《组员四个方向规范》第八节），完成后提 PR 回 `main`，**不要直接推 `main`**。
 
 ```bash
-git clone -b members --single-branch https://github.com/clang746/pingpong.git
+git clone https://github.com/clang746/pingpong.git
 ```
 
 主线（`main`）的算法——人体 3D、球台识别、标注平台——由项目负责人维护，组员不用改；想参考可以读，但不要往主线提 PR。

@@ -1,6 +1,6 @@
 # GitHub 协作使用说明
 
-> 本仓库：**clang746/pingpong**（私有）。**组员只用 `members` 分支**：它是专门给组员的任务包，不带项目主线和历史。
+> 本仓库：**clang746/pingpong**（私有）。**组员拉 `main` 分支到本地运行**（组员资料就在 main 的 `组员资料/` 下）；要改动就从 main 开 feature 分支、完成后提 Pull Request。`members` 分支只放任务包的规则与规范，作展示用。
 
 ---
 
@@ -15,18 +15,19 @@
 
 ## 二、分支策略（多人协作）
 
-- **`members`**：组员的任务包分支（规范、参考代码、参考资料、四个方向的文件夹）。它**不是项目主线**，不带项目主线的代码和历史，和主线也没有共同历史。组员只用这一个分支。
-- **功能分支**：每个组员从 `members` 拉出 `feature/dX-xxx` 分支开发（名字见《组员四个方向规范》第八节），完成后用 Pull Request（PR）合并回 `members`。
+- **`main`**：组员资料与项目主线发布集。组员拉 main 到本地运行材料；改动一律走 feature 分支 + PR。
+- **`members`**：只放任务包的规则与规范（规范、算力说明等），作展示用，不是工作分支。
+- **功能分支**：要改动时从 `main` 拉出 `feature/dX-xxx` 分支开发（名字见《组员四个方向规范》第八节），完成后用 Pull Request（PR）合并回 `main`。
 
-> 约定：**不要直接 push 到 members**，一律走功能分支 + PR 合并。
+> 约定：**不要直接 push 到 main**，一律走功能分支 + PR 合并。
 
 ---
 
 ## 三、首次使用（新成员）
 
 ```bash
-# 1. 克隆仓库（一定要带 -b members --single-branch，只拉组员的任务包分支）
-git clone -b members --single-branch https://github.com/clang746/pingpong.git
+# 1. 克隆仓库（默认就是 main 分支，组员资料在 组员资料/ 下）
+git clone https://github.com/clang746/pingpong.git
 
 # 2. 进入目录
 cd pingpong
@@ -35,9 +36,8 @@ cd pingpong
 git config user.name "你的英文名"
 git config user.email "你的英文邮箱"
 
-# 4. 检查拉对了没有：git branch 应该只看到 members；目录里应该有 directions/、参考代码/
-#    看到 backend/、webapp/ 就是拉错了分支，删掉整个文件夹重新克隆
-git branch
+# 4. 检查拉对了没有：目录里应该有 组员资料/（README.md、参考代码/、算力服务器使用说明/）
+git branch   # 当前应显示 main
 ```
 
 **代理（可选）**：GitHub 直连不通时才需要，而且**只有本机开着代理软件才配**。
@@ -60,8 +60,8 @@ git config --unset http.proxy
 ## 四、日常协作流程
 
 ```bash
-# 1. 拉取 members 分支最新内容
-git pull origin members
+# 1. 拉取 main 分支最新内容
+git pull origin main
 
 # 2. 创建功能分支（名字和《组员四个方向规范》第八节一致：feature/dX-xxx）
 git checkout -b feature/d2-ball-contact      # 方向一、三、四同理：d1 / d3 / d4 开头
@@ -73,7 +73,7 @@ git commit -m "feat: 一句话说明改了什么"
 # 4. 推送到远程功能分支
 git push -u origin feature/d2-ball-contact
 
-# 5. 到 GitHub 网页提 Pull Request，合并到 members
+# 5. 到 GitHub 网页提 Pull Request，合并到 main
 ```
 
 ---
@@ -81,13 +81,13 @@ git push -u origin feature/d2-ball-contact
 ## 五、⚠️ 硬性规则（务必遵守）
 
 1. **永远不要 `git add -A`** —— 会卷走别人未提交的文件。用 `git add <具体文件>`。
-2. **永远不要 force push 到 members**（`--force` / `--force-with-lease` 都禁止）。
-3. **提交前先 `git pull origin members`**，减少冲突。
+2. **永远不要 force push**（`--force` / `--force-with-lease` 都禁止）。
+3. **提交前先 `git pull origin main`**，减少冲突。
 4. **提交信息写「为什么改」**，不要只写「改了哪些文件」。
 5. **只改 `directions/<自己的方向>/`**，别的目录（包括根目录的 `.gitignore`、`参考代码/`、`参考资料/`）不要动。
 6. **不提交视频、图片、权重、真值 csv、环境目录**。训练出来的权重只放服务器 `/gemini/code/weights/`，不上传到 GitHub 或任何公开的地方。
 
-> members 分支上**没有** `CLAUDE.md`、`backend/`、`webapp/`、`work_claim`、`session_log` 这些东西。参考资料或别处提到它们，一律忽略，不要去找。
+> 组员的 feature 分支上**没有** `CLAUDE.md`、`backend/`、`webapp/`、`work_claim`、`session_log` 这些东西。参考资料或别处提到它们，一律忽略，不要去找。
 
 ---
 
@@ -221,5 +221,5 @@ ssh -p 30022 "<用户名>@ks2.sufe.edu.cn" "cat > /gemini/code/<你的名字>/�
 
 - **push 报 403 / 认证失败**：检查是否已受邀加入仓库；Windows 凭据管理器里确认 GitHub 登录态有效。
 - **pull 报冲突**：先 `git stash` 暂存本地改动，`git pull` 后再 `git stash pop`，手动解决冲突。
-- **clone 超时**：先确认本机代理软件开着、端口对，再按第三节只对本仓库配 http.proxy；clone 之前还没有仓库，可以临时这样：`git -c http.proxy=http://127.0.0.1:<你的端口> clone -b members --single-branch https://github.com/clang746/pingpong.git`。
+- **clone 超时**：先确认本机代理软件开着、端口对，再按第三节只对本仓库配 http.proxy；clone 之前还没有仓库，可以临时这样：`git -c http.proxy=http://127.0.0.1:<你的端口> clone https://github.com/clang746/pingpong.git`。
 - **设了代理后全都连不上**：多半是代理软件没开或端口不对，`git config --unset http.proxy` 取消后再试。
