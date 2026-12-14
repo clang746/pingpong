@@ -1,0 +1,2 @@
+# Python 3.10 standard library only for batch.py.
+# Blender 5.0.1 supplies bpy, bmesh, mathutils and NumPy.
