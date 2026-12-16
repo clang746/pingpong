@@ -67,7 +67,6 @@ def check_files():
     want = {
         "球台识别/code/tbl50_run.py": "球台粗定位入口",
         "球台识别/code/tbl44_pipeline.py": "球台精配准",
-        "球台识别/models/tbl50a_self3_best.pt": "当前球台模型",
         "人体3D识别/code/hum32_batch.py": "服务器 GVHMR",
         "人体3D识别/code/hum40_hamer_runner.py": "服务器 HaMeR",
         "人体3D识别/code/hum40_batch.py": "本机 IK/接触约束",

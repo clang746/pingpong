@@ -89,8 +89,8 @@ def log_dir():
     return d
 
 
-ENVS = [r"C:\Users\23108\Miniconda3\envs\Pose2SimGPU\python.exe",
-        r"C:\Users\23108\Miniconda3\envs\Pose2Sim\python.exe"]
+ENVS = [os.path.expanduser(r"~\Miniconda3\envs\Pose2SimGPU\python.exe"),
+        os.path.expanduser(r"~\Miniconda3\envs\Pose2Sim\python.exe")]
 
 
 def python_exe(need=None):

@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PY = r"C:/Users/23108/miniconda3/envs/Pose2SimGPU/python.exe"
+PY = os.path.expanduser(r"~/miniconda3/envs/Pose2SimGPU/python.exe")
 EVAL = os.path.join(HERE, "hum54_eval.py")
 GT = os.path.join(HERE, "local", "gtall")
 SEQS = ["38_mvs_a", "41_indoor_jogging_workout", "42_indoor_dancing", "43_indoor_drink_water"]

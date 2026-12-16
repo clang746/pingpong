@@ -6,6 +6,20 @@
 
 ---
 
+## 2026-12-16 — 权重外置与公开仓库清理
+
+**删除**
+- `球台识别/models/tbl50a_self3_best.pt`（94 MB）移出仓库，统一放到 ks2 的 `/srv/pingpong/data/models/tbl50a_self3_best.pt`（sha256 `c2511fb6…`），使用前用 `scp` 取回
+- `人体3D识别/models/MANO_RIGHT.pkl`（第三方许可禁止再分发）移出仓库，改从 ks2 或 MANO 官网获取
+
+**更新**
+- README / 球台识别 / 人体3D识别 / 模型管理规范：权重获取方式改为 ks2，数据目录统一说明为 `PINGPONG_DATA=/srv/pingpong/data`
+- 文档与脚本里的个人机器路径改为 `~/` 或占位符
+- LICENSE / NOTICE 改为与公开仓库一致的说明
+- `verify_repo.py` 不再要求权重文件在仓库内
+
+---
+
 ## 2026-11-24 — 全量同步与规范收尾
 
 当前 `main`：结构定型后的第二个版本。

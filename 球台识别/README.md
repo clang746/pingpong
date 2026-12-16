@@ -11,22 +11,26 @@ code/     174 个脚本，按前缀分三组
   tbl44_*    46 个：矩形精配准、深度反解焦距、千问/SAM 路线
   tbl48_*    13 个：/edge 球台线标注台（软删 + 触发器保护）
   table_detect.py / table_label_loop.py / paths.py / video_io.py：旧入口与公共函数
-models/   当前最新自训模型（94 MB，同类只留一版）
+models/   不放权重；运行前从 ks2 取 tbl50a_self3_best.pt（见“模型”）
 ```
 
 ## 模型
 
 | 文件 | 训练时间 | 用途 |
 |---|---|---|
-| `tbl50a_self3_best.pt` | 2026-11-17 | **当前唯一在库版本**，自训练 + 三轮自举 |
+| `tbl50a_self3_best.pt` | 2026-11-17 | **当前版本**（自训练 + 三轮自举），98,430,410 字节，sha256 `c2511fb681c3204de227567542cebfd3c85a1a7a078253004058b64f7f8cec05` |
 
-上一版 `tbl50a_self_best.pt`（11-16）已按[模型管理规范](../模型管理规范.md)从工作树移除；需要回退时从 git 历史取：
-`git show <旧提交>:球台识别/models/tbl50a_self_best.pt > tbl50a_self_best.pt`。
+权重**不随仓库分发**，放在学校服务器 ks2：`/srv/pingpong/data/models/tbl50a_self3_best.pt`（与训练输出 `/gemini/code/zoo/tbl50/out_self3/tbl50_unet34_best.pt` 为同一文件）。连校园网/VPN 后取到本地：
+
+```bash
+mkdir -p 球台识别/models
+scp <用户名>@ks2:/srv/pingpong/data/models/tbl50a_self3_best.pt 球台识别/models/
+```
 
 - 结构：U-Net（resnet34 骨干），输出 **6 个关键点热图**：4 个台角 + 2 个网交点。
 - 输入：单帧 RGB；输出：热图 → 亚像素角点 → 几何拟合（台面 2.74 m × 1.525 m 已知刚体）。
-- 许可：自训权重，随仓库发布。
-- 其余训练中间产物与早期版本在服务器 `/gemini/code/zoo/tbl50/out*/`，仓库只保留最终两个。
+- 许可：自训权重，仅由项目组在服务器提供，不进 GitHub 仓库。
+- 其余训练中间产物与早期版本在服务器 `/gemini/code/zoo/tbl50/out*/`，版本约定见[模型管理规范](../模型管理规范.md)。
 
 ## 训练在服务器（A40）
 
@@ -38,7 +42,7 @@ models/   当前最新自训模型（94 MB，同类只留一版）
 | 训练脚本 | `tbl50_kptrain.py`（角点热图，当前主线）、`tbl50_train.py`（掩膜）、`tbl50_segtrain.py`（分割） |
 | 环境 | `/gemini/code/envs/tbl36/bin/python`（torch + ultralytics） |
 | 启动范例 | `/gemini/code/zoo/tbl50/tbl50_train9.sh`：`960×544`、σ=4、`--shape-w 5.0`、45 epoch、`--lock /gemini/code/zoo/gpu_big.lock --lock-wait 1200` |
-| 输出 | `/gemini/code/zoo/tbl50/out_kp9/`（每轮 `*_best.pt` / `*_last.pt`）；最终两个已放进本仓库 `models/` |
+| 输出 | `/gemini/code/zoo/tbl50/out_kp9/`（每轮 `*_best.pt` / `*_last.pt`）；当前发布权重由 `out_self3/tbl50_unet34_best.pt` 导出到 `/srv/pingpong/data/models/tbl50a_self3_best.pt` |
 | 评估 | `/gemini/code/zoo/tbl50/compare061/`、`out*/` 的对比页 |
 
 要点：
@@ -49,7 +53,7 @@ models/   当前最新自训模型（94 MB，同类只留一版）
 
 ## 怎么用
 
-这些是**研究脚本**，不是打包好的命令行工具：数据路径写在脚本顶部常量或 `--out` 参数里，默认指向项目的数据目录（`E:/pingpong_data`）。换机器时先改路径或在环境变量里指到自己的数据目录。
+这些是**研究脚本**，不是打包好的命令行工具：数据路径由环境变量 `PINGPONG_DATA` 指定（ks2 为 `/srv/pingpong/data`），或写在脚本顶部常量 / `--out` 参数里。换机器时先设好环境变量；运行前请先从 ks2 取回权重放到 `球台识别/models/tbl50a_self3_best.pt`。
 
 常用入口：
 

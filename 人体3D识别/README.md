@@ -26,8 +26,7 @@ code/      100 个脚本
   hand43_*  手部（4 个）：跟踪、先验、MANO 拟合、渲染
   hum45–53  球拍锁手、手部输入清洗、保极值 H、选人链路、拍面规则（26 个）
   lift3d.py / make_3d_player.py / skeleton_sequence.py：2D→3D 提升与 3D 查看页
-models/
-  MANO_RIGHT.pkl   右手 MANO 模板（内部复现用，见下方许可）
+models/   不放权重；MANO_RIGHT.pkl 从服务器或 MANO 官网获取后放这里
 ```
 
 ## 权重在哪（学校算力服务器，已经就位）
@@ -58,7 +57,7 @@ scp -P 30022 <用户名>@ks2.sufe.edu.cn:/gemini/code/zoo/hamer/_DATA/hamer_ckpt
 
 | 权重 | 说明 |
 |---|---|
-| `models/MANO_RIGHT.pkl` | MANO 是 MPI 版权作品，**原始许可禁止再分发**。仓库里这份只为本项目内部复现保留；外部使用者请到 <https://mano.is.tue.mpg.de/> 自行注册下载 |
+| `MANO_RIGHT.pkl` | MANO 是 MPI 版权作品，**原始许可禁止再分发**，不随仓库分发；请到 <https://mano.is.tue.mpg.de/> 自行注册下载，或从学校服务器 `/gemini/code/zoo/hamer/_DATA/data/mano/MANO_RIGHT.pkl` 取到 `人体3D识别/models/` |
 | GVHMR / HaMeR / HMR2 / FlowHMR | 各自遵循原始仓库许可（研究用途）；权重不入仓库，只放在学校服务器 |
 | SMPL / SMPL-H | MPI 许可，需自行注册；服务器上的是项目内部使用 |
 
@@ -136,7 +135,7 @@ $PY hum40_wrist_metrics.py
 $PY hum40_rebuild_page.py
 ```
 
-路径常量在脚本顶部，默认指向 `E:/pingpong_data`；换机器先改这里或设 `PINGPONG_DATA`。
+路径由环境变量 `PINGPONG_DATA` 指定（ks2 为 `/srv/pingpong/data`）；换机器先设它。
 
 ## 已知边界
 

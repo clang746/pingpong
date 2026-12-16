@@ -16,7 +16,7 @@ Markers_Coco17.xml/IK_Setup_Pose2Sim_Coco17.xml 与我们 17 点格式对应。
   --run  全部 13 段：TRC → scaling → IK → ID → 抽取力矩 → settings["T"] + 关节力矩.csv
 
 用法（必须用 Pose2Sim 环境的 python 跑）：
-  C:/Users/23108/Miniconda3/envs/Pose2Sim/python.exe analysis/hum40_opensim_c.py --run [--only v66]
+  python analysis/hum40_opensim_c.py --run [--only v66]
 """
 import argparse
 import glob
@@ -33,7 +33,7 @@ from paths import DATA_ROOT
 HANDS = DATA_ROOT + "/_wb_040\hands"
 NPZ_DIR = DATA_ROOT + "/_wb_040\npz"
 OSIM_DIR = DATA_ROOT + "/_wb_040\osim"
-MARKERS_XML = r"C:\Users\23108\Miniconda3\envs\Pose2Sim\Lib\site-packages\Pose2Sim\OpenSim_Setup\Markers_Coco17.xml"
+MARKERS_XML = os.path.expanduser(r"~\Miniconda3\envs\Pose2Sim\Lib\site-packages\Pose2Sim\OpenSim_Setup\Markers_Coco17.xml")
 FPS = 30.0
 SUBJECT_H, SUBJECT_M = 1.75, 70.0   # 未知，默认值——力矩绝对值需单标
 
@@ -175,7 +175,7 @@ def main():
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--only", default="", help="只跑文件名含此串的段")
     ap.add_argument("--env-python",
-                    default=r"C:\Users\23108\Miniconda3\envs\Pose2Sim\python.exe")
+                    default=os.path.expanduser(r"~\Miniconda3\envs\Pose2Sim\python.exe"))
     a = ap.parse_args()
     if not a.run:
         print(__doc__)

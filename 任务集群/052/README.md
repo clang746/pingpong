@@ -1,6 +1,6 @@
 # 任务 052 · 手部收尾与换新身体骨架
 
-> `exam.py` / `audit_clear.py` / `tp_2d.py` 要在 **Pose2SimGPU** 环境跑（`C:\Users\23108\miniconda3\envs\Pose2SimGPU\python.exe`）。
+> `exam.py` / `audit_clear.py` / `tp_2d.py` 要在 **Pose2SimGPU** 环境跑（`C:\Users\<你的用户名>\miniconda3\envs\Pose2SimGPU\python.exe`）。
 
 ## 本目录有什么
 
