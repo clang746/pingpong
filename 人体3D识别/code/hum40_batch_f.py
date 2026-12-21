@@ -29,10 +29,10 @@ import hum40_pin as P
 from paths import DATA_ROOT
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_SRC = DATA_ROOT + "/_wb_032\npz"
-DEFAULT_OUT = DATA_ROOT + "/_wb_040\npz"
-DEFAULT_CSV = DATA_ROOT + "/_wb_040\F指标.csv"
-PNP = DATA_ROOT + "/_wb_011\session_pnp.json"
+DEFAULT_SRC = DATA_ROOT + "/_wb_032/npz"
+DEFAULT_OUT = DATA_ROOT + "/_wb_040/npz"
+DEFAULT_CSV = DATA_ROOT + "/_wb_040/F指标.csv"
+PNP = DATA_ROOT + "/_wb_011/session_pnp.json"
 
 
 def gather(src):

@@ -268,7 +268,7 @@ def load_item(path, hand_dir=None):
                 # 左手逐帧「原始识别形状」：诊断开关用，默认不显示。从只读基线
                 # hands_hamer_raw/hand3d_rel 读（未经指形冻结/朝向模型），缺帧沿时间插值，
                 # 转到显示系后仍锚到骨架左腕。用来观察非握拍手真正被识别成什么样。
-                rp = os.path.join(DATA_ROOT + "/_wb_040\hands_hamer_raw",
+                rp = os.path.join(DATA_ROOT + "/_wb_040/hands_hamer_raw",
                                   "hand_" + nm + ".npz")
                 if os.path.exists(rp):
                     rd = np.load(rp, allow_pickle=True)
@@ -430,12 +430,12 @@ def self_test():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--npz-dir", default=DATA_ROOT + "/_wb_032\npz")
+    ap.add_argument("--npz-dir", default=DATA_ROOT + "/_wb_032/npz")
     ap.add_argument("--npz", nargs="*", default=[])
-    ap.add_argument("--out", default=DATA_ROOT + "/_wb_040\对比页\compare.html")
-    ap.add_argument("--frames-dir", default=DATA_ROOT + "/_wb_032\frames",
+    ap.add_argument("--out", default=DATA_ROOT + "/_wb_040/对比页/compare.html")
+    ap.add_argument("--frames-dir", default=DATA_ROOT + "/_wb_032/frames",
                     help="每片段一张代表帧 jpg，文件名与 npz 同名（不含 .npz）")
-    ap.add_argument("--videos", default=DATA_ROOT + "/_wb_032\clips\web",
+    ap.add_argument("--videos", default=DATA_ROOT + "/_wb_032/clips/web",
                     help="压缩后的片段视频目录，文件名 <video_id>_<start>_<end>.mp4")
     ap.add_argument("--hands", default=None,
                     help="手部 21 点目录（hum40_hand_attach.py 的输出），文件名 hand_<npz名>.npz")

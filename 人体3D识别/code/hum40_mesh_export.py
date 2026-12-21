@@ -25,8 +25,8 @@ import sys
 import numpy as np
 from paths import DATA_ROOT
 
-HANDS = DATA_ROOT + "/_wb_040\hands"
-RAW = DATA_ROOT + "/_wb_040\hands_hamer_raw"
+HANDS = DATA_ROOT + "/_wb_040/hands"
+RAW = DATA_ROOT + "/_wb_040/hands_hamer_raw"
 CROPS_REMOTE = "/gemini/code/zoo/hamer/crops"
 REMOTE_DIR = "/gemini/code/zoo/hamer"
 MESH_OUT_REMOTE = "/gemini/code/zoo/hamer/mesh_out"
@@ -48,10 +48,22 @@ def sh(cmd, timeout=None, stdin_path=None):
     return r.returncode, clean
 
 
-def pick_frames():
-    """每段每手：检出帧里 |腕→中指根| 最接近中位的那个（代表帧）。"""
+def pick_frames(only=""):
+    """每段每手：检出帧里 |腕→中指根| 最接近中位的那个（代表帧）。
+
+    --only a,b：只算这几个段，写进 _mesh_manifest_pending.json（不覆盖全量 manifest，
+    只导出这几段；全量 manifest 仍由无参调用维护）。
+    """
+    mp = os.path.join(HANDS, "_mesh_manifest.json")
+    if only:
+        mp = os.path.join(HANDS, "_mesh_manifest_pending.json")
+        keys = [k.strip() for k in only.split(",") if k.strip()]
+        pats = [hp for hp in sorted(glob.glob(os.path.join(HANDS, "hand_H_*.npz")))
+                if any(k in os.path.basename(hp) for k in keys)]
+    else:
+        pats = sorted(glob.glob(os.path.join(HANDS, "hand_H_*.npz")))
     manifest = {}
-    for hp in sorted(glob.glob(os.path.join(HANDS, "hand_H_*.npz"))):
+    for hp in pats:
         base = os.path.basename(hp).replace(".npz", "")
         seg = base[5:] if base.startswith("hand_") else base
         d = np.load(hp, allow_pickle=True)
@@ -71,8 +83,8 @@ def pick_frames():
             manifest[seg] = entry
             print("  %-28s 代表帧 L%s R%s" % (seg,
                   entry.get("0", {}).get("frame", "-"), entry.get("1", {}).get("frame", "-")))
-    json.dump(manifest, open(os.path.join(HANDS, "_mesh_manifest.json"), "w"))
-    print("manifest → hands/_mesh_manifest.json")
+    json.dump(manifest, open(mp, "w"))
+    print("manifest → %s（%d 段%s）" % (os.path.basename(mp), len(manifest), "，仅 pending 子集" if only else ""))
 
 
 SERVER_CODE = r'''
@@ -118,8 +130,13 @@ print("VERTS_DONE", flush=True)
 '''
 
 
-def stage_server():
-    man = os.path.join(HANDS, "_mesh_manifest.json")
+def stage_server(only=""):
+    if only:
+        man = os.path.join(HANDS, "_mesh_manifest_pending.json")
+        if not os.path.exists(man):
+            raise SystemExit("先跑 --pick --only <段> 生成 _mesh_manifest_pending.json")
+    else:
+        man = os.path.join(HANDS, "_mesh_manifest.json")
     rc, out = sh(["ssh", "ks2", "cat > %s/mesh_manifest.json" % REMOTE_DIR], stdin_path=man)
     # 服务器代码先上传，再在 hamer 环境里跑（模型只载一次）
     code_path = os.path.join(HANDS, "_server_verts.py")
@@ -161,8 +178,12 @@ def kabsch(P, Q):
     return R, Pc, Qc
 
 
-def stage_align():
-    for mf in sorted(glob.glob(os.path.join(HANDS, "meshraw_H_*.npz"))):
+def stage_align(only=""):
+    pats = sorted(glob.glob(os.path.join(HANDS, "meshraw_H_*.npz")))
+    if only:
+        keys = [k.strip() for k in only.split(",") if k.strip()]
+        pats = [p for p in pats if any(k in os.path.basename(p) for k in keys)]
+    for mf in pats:
         seg = os.path.basename(mf).replace("meshraw_H_hum40_", "").replace(".npz", "")
         hand_path = os.path.join(HANDS, "hand_H_hum40_%s.npz" % seg)
         hd = dict(np.load(hand_path, allow_pickle=True))
@@ -215,12 +236,15 @@ def stage_align():
 
 def main():
     a = sys.argv[1] if len(sys.argv) > 1 else ""
+    only = ""
+    if "--only" in sys.argv:
+        only = sys.argv[sys.argv.index("--only") + 1]
     if a == "--pick":
-        pick_frames()
+        pick_frames(only)
     elif a == "--server":
-        stage_server()
+        stage_server(only)
     elif a == "--align":
-        stage_align()
+        stage_align(only)
     else:
         print(__doc__)
 

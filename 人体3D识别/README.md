@@ -137,6 +137,25 @@ $PY hum40_rebuild_page.py
 
 路径由环境变量 `PINGPONG_DATA` 指定（ks2 为 `/srv/pingpong/data`）；换机器先设它。
 
+## 一条命令出 H 模型：`h_model.py`
+
+从一段视频到带 MANO 手（hand 21 点 + mesh + h43 + 拍 + 腕角）并上服务器核对台，只走这一个顶层入口（阶段只对外叫「H 模型」）：
+
+```bash
+python h_model.py --video 86 --start 628 --end 848 --track 1
+```
+
+阶段顺序：`calib → motion → ground → body → hand → hand3d → racket → mesh → wrist → clip → page`，已完成自动跳过（`--force` 重做，`--stages a,b` 只跑几步，`--dry-run` 看计划）。
+每段状态记在 `$PINGPONG_DATA/_wb_040/_h_model/<vNN_start_end>/state.json`。
+
+- **标定 `table_pnp_solve.py`**：球台四角 + 已知台面 2.74×1.525 m 就能解出焦距和位姿（越靠下的边越近，镜头从上往下拍）。
+  标注页 `/edge` 只需沿看得见的四条边拖线，**不用区分近边/远边、不用点球网**；程序按图像 y 自动认近/远，拖线两两求交得四角再解 PnP。
+  来源优先级：`session_pnp_ext.json` 已有场次 → `table_calib` 人工四角 → `/edge` 拖线。
+- **手部 `hum40_hamer.py --only <段>`**：单段 prepare/upload/pull/attach（单段 tar 用 `hamer_crops_only.tgz`，不覆盖全量 `hamer_crops.tgz`）。
+- **mesh `hum40_mesh_export.py --pick/--server/--align --only <段>`**：单段写 `_mesh_manifest_pending.json`，不覆盖全量 manifest。
+- 单段补算写旁边 CSV（`hand43_指标_one.csv` / `racket45_判定_only.csv`），不覆盖全量表。
+- `ks2_page_add_items.py`：把新 H 条目并入服务器核对台 p032（只追加 items/videos，不整页重建）。
+
 ## 已知边界
 
 - 只有 4/17 段视频的**下肢完整**（膝盖以上取景的段，踝点是由比例外推的，不能当测量值）。

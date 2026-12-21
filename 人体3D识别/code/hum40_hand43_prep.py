@@ -187,6 +187,7 @@ def main():
     ap.add_argument("--self-test", action="store_true")
     ap.add_argument("--src", default=SRC)
     ap.add_argument("--dst", default=DST)
+    ap.add_argument("--only", default="", help="只处理名字含这些串的段（逗号分隔）")
     a = ap.parse_args()
     if a.self_test:
         return self_test()
@@ -197,7 +198,11 @@ def main():
     with open(fp, "w", encoding="utf-8") as fh:
         json.dump(faces.tolist(), fh, separators=(",", ":"))
     rows = []
-    for p in sorted(glob.glob(os.path.join(a.src, "hand43_*.npz"))):
+    pats = sorted(glob.glob(os.path.join(a.src, "hand43_*.npz")))
+    if a.only:
+        keys = [k.strip() for k in a.only.split(",") if k.strip()]
+        pats = [p for p in pats if any(k in os.path.basename(p) for k in keys)]
+    for p in pats:
         rows.append(prep_one(p, faces, dst))
     print("%-24s %5s %8s %8s %s" % ("段", "帧", "npz KB", "JSON KB", "src 观测/改判/推测"))
     for r in rows:
@@ -206,6 +211,8 @@ def main():
     tj = sum(r["json_bytes"] for r in rows)
     print("\n%d 段，页面内嵌 JSON 合计 %.2f MB（+面片 %.1f KB），任务单上限约 2 MB" %
           (len(rows), tj / 1048576, os.path.getsize(fp) / 1024))
+    if a.only and len(rows) < 1:
+        print("H43_PREP_EMPTY（--only 没匹配到任何段）")
     print("H43_PREP_OK")
     return 0
 

@@ -15,6 +15,7 @@ audio_hits 不可用（用户明示），不做击球对齐；球拍是组员任
 
 输出：H npz settings["W"]（页面画曲线）+ 腕角指标.csv。
 """
+import argparse
 import csv
 import glob
 import json
@@ -25,9 +26,9 @@ import numpy as np
 import hum40_contact as C
 from paths import DATA_ROOT
 
-HANDS = DATA_ROOT + "/_wb_040\hands"
-NPZ_DIR = DATA_ROOT + "/_wb_040\npz"
-CSV_OUT = DATA_ROOT + "/_wb_040\腕角指标.csv"
+HANDS = DATA_ROOT + "/_wb_040/hands"
+NPZ_DIR = DATA_ROOT + "/_wb_040/npz"
+CSV_OUT = DATA_ROOT + "/_wb_040/腕角指标.csv"
 FPS = 30.0
 SMOOTH_AX = 5    # 轴线平滑（抗 H 高频抖动）
 SMOOTH_V = 9     # 角速度平滑（峰值取前再平滑，防噪声尖峰）
@@ -160,8 +161,15 @@ def compute_segment(npz_path, hand_path):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--only", default="", help="只处理名字含这些串的段（逗号分隔）；给了就不重写全量 CSV")
+    a = ap.parse_args()
     rows = []
-    for npz_path in sorted(glob.glob(os.path.join(NPZ_DIR, "H_hum40_*.npz"))):
+    pats = sorted(glob.glob(os.path.join(NPZ_DIR, "H_hum40_*.npz")))
+    if a.only:
+        keys = [k.strip() for k in a.only.split(",") if k.strip()]
+        pats = [p for p in pats if any(k in os.path.basename(p) for k in keys)]
+    for npz_path in pats:
         name = os.path.basename(npz_path).replace(".npz", "")
         hand_path = os.path.join(HANDS, "hand_" + name + ".npz")
         if not os.path.exists(hand_path):
@@ -183,12 +191,15 @@ def main():
         rows.append([name, W["dom_arm"], W["bend2d_peak"], W["bend2d_med"],
                      W["omega2d_peak"], W["omega2d_t"], W["bend3d_med"],
                      ch["躯干"]["t"], ch["上臂"]["t"], ch["前臂"]["t"], ch["手"]["t"]])
-    with open(CSV_OUT, "w", newline="", encoding="utf-8-sig") as f:
-        w = csv.writer(f)
-        w.writerow(["段", "主导臂", "腕角2D峰值(deg)", "腕角2D中位(deg)", "腕角速度峰值(deg/s)",
-                    "ω峰值时刻(s)", "θ3D中位(正则化,deg)", "躯干峰(s)", "上臂峰(s)", "前臂峰(s)", "手峰(s)"])
-        w.writerows(rows)
-    print("CSV → %s（%d 段）" % (CSV_OUT, len(rows)))
+    if not a.only:
+        with open(CSV_OUT, "w", newline="", encoding="utf-8-sig") as f:
+            w = csv.writer(f)
+            w.writerow(["段", "主导臂", "腕角2D峰值(deg)", "腕角2D中位(deg)", "腕角速度峰值(deg/s)",
+                        "ω峰值时刻(s)", "θ3D中位(正则化,deg)", "躯干峰(s)", "上臂峰(s)", "前臂峰(s)", "手峰(s)"])
+            w.writerows(rows)
+        print("CSV → %s（%d 段）" % (CSV_OUT, len(rows)))
+    else:
+        print("--only 已处理 %d 段（不重写全量 %s）" % (len(rows), CSV_OUT))
 
 
 if __name__ == "__main__":

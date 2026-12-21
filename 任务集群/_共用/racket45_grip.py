@@ -514,7 +514,7 @@ def place_clip(mano, name, hand, grip):
 
 
 def grip_truth():
-    r"""用户确认的持拍手/握法：<DATA_ROOT>/_claude_手部诊断\grip_truth.json（一处配置）。"""
+    r"""用户确认的持拍手/握法：<DATA_ROOT>/_claude_手部诊断/grip_truth.json（一处配置）。"""
     p = os.path.join(DATA, "_claude_手部诊断", "grip_truth.json")
     try:
         with open(p, encoding="utf-8") as f:
@@ -539,9 +539,12 @@ def auto_grip_by_twist(ds, hand, cfg=CFG):
     return "unsure", tw, len(x), dv
 
 
-def main():
+def main(only=""):
     mano = HM.Mano()
     names = sorted(os.path.basename(p)[7:-4] for p in glob.glob(os.path.join(H43_DIR, "hand43_H_*.npz")))
+    if only:
+        keys = [k.strip() for k in only.split(",") if k.strip()]
+        names = [n for n in names if any(k in n for k in keys)]
     by_vid = {}
     for n in names:
         by_vid.setdefault(n.split("_")[2], []).append(n)   # H_hum40_v74_... → v74
@@ -598,7 +601,9 @@ def main():
             print("  %s %s 持拍手=%s 握法=%s(%s) 动作判据=%s(旋后中位 %+.0f° 桡尺偏 %+.0f°) 穿模 %.1f%%/%.1fmm 手指改 %.0f°"
                   % (vid, n[8:], "左右"[hand], G[grip], src_note, G[grip_a], tw, dv, rep["穿模顶点比例"] * 100,
                      rep["最深穿入_mm"], rep["手指平均改动_度"]), flush=True)
-    with open(os.path.join(os.path.dirname(OUT), "racket45_判定.csv"), "w", encoding="utf-8-sig", newline="") as f:
+    # --only 单段补算时写旁边文件，不覆盖全量 racket45_判定.csv
+    _csv = "racket45_判定_only.csv" if only else "racket45_判定.csv"
+    with open(os.path.join(os.path.dirname(OUT), _csv), "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
@@ -673,4 +678,7 @@ def _self_test():
 if __name__ == "__main__":
     if "--self-test" in sys.argv:
         sys.exit(_self_test())
-    sys.exit(main())
+    _only = ""
+    if "--only" in sys.argv:
+        _only = sys.argv[sys.argv.index("--only") + 1]
+    sys.exit(main(_only))

@@ -1066,7 +1066,9 @@ def main():
         rows += metrics(clip)
         print("  %s 完成" % n, flush=True)
     keys = list(rows[0].keys())
-    with open(os.path.join(os.path.dirname(OUT), "hand43_指标.csv"), "w", encoding="utf-8-sig", newline="") as f:
+    # --one 单段补算写旁边文件，不覆盖全量 hand43_指标.csv
+    _csv = "hand43_指标_one.csv" if "--one" in sys.argv else "hand43_指标.csv"
+    with open(os.path.join(os.path.dirname(OUT), _csv), "w", encoding="utf-8-sig", newline="") as f:
         w = csv.DictWriter(f, keys)
         w.writeheader()
         w.writerows(rows)

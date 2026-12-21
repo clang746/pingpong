@@ -42,7 +42,7 @@ import hum40_hand as H
 import hum40_hand_attach as HA
 from paths import DATA_ROOT
 
-DB = DATA_ROOT + "/platform\pingpong.db"
+DB = DATA_ROOT + "/platform/pingpong.db"
 DATA = DATA_ROOT + "/_wb_040"
 CROPS = os.path.join(DATA, "_hamer_crops")
 RESULT = os.path.join(DATA, "_hamer_result")
@@ -86,7 +86,8 @@ def source_video(video_id):
     return row[0]
 
 
-def stage_prepare():
+def stage_prepare(only=""):
+    _pick(only)
     import cv2
     os.makedirs(CROPS, exist_ok=True)
     for p in SEGMENTS:
@@ -134,17 +135,25 @@ def stage_prepare():
         json.dump(manifest, open(done_flag, "w"))
         print("  %-28s %d 帧 → %d 张裁剪" % (name, len(frames), len(manifest)))
     print("裁剪完成：%s" % CROPS)
-    # 打包
-    tar = os.path.join(DATA, "hamer_crops.tgz")
+    # 打包：--only 时只打选中的段，用独立文件名，不覆盖全量 hamer_crops.tgz
+    tar = os.path.join(DATA, "hamer_crops_only.tgz" if only else "hamer_crops.tgz")
+    names = [os.path.basename(p).replace(".npz", "") for p in SEGMENTS]
+    sel = [os.path.join(CROPS, n) for n in names if os.path.isdir(os.path.join(CROPS, n))] \
+        if only else [CROPS]
     with tarfile.open(tar, "w:gz") as tf:
-        tf.add(CROPS, arcname="crops")
-    print("打包 %s（%.1f MB）" % (tar, os.path.getsize(tar) / 1048576))
+        for d in sel:
+            tf.add(d, arcname="crops/" + os.path.basename(d))
+    print("打包 %s（%.1f MB，%d 个段目录）" % (tar, os.path.getsize(tar) / 1048576,
+                                           len(sel) if only else len(names)))
 
 
-def stage_upload():
-    tar = os.path.join(DATA, "hamer_crops.tgz")
+def stage_upload(only=""):
+    tar = os.path.join(DATA, "hamer_crops_only.tgz" if only else "hamer_crops.tgz")
+    if not os.path.exists(tar):
+        raise SystemExit("找不到 %s（先跑 --prepare%s）" % (tar, " --only ..." if only else ""))
     # 本机 scp 会「传成功但返回 -1」（记忆 2026-11-07），改 ssh + stdin 传文件
-    rc, out = sh(["ssh", "ks2", "cat > %s/hamer_crops.tgz" % REMOTE_DIR],
+    rtar = "hamer_crops_only.tgz" if only else "hamer_crops.tgz"
+    rc, out = sh(["ssh", "ks2", "cat > %s/%s" % (REMOTE_DIR, rtar)],
                  timeout=600, stdin_path=tar)
     if rc != 0:
         print(out[-400:])
@@ -154,8 +163,8 @@ def stage_upload():
     if rc != 0:
         print(out[-400:])
         raise SystemExit("上传 runner 失败")
-    rc, out = sh(["ssh", "ks2", "cd %s && tar xzf hamer_crops.tgz && "
-                  "wc -c out/run_hamer.py && ls crops | head -2 && ls crops | wc -l" % REMOTE_DIR])
+    rc, out = sh(["ssh", "ks2", "cd %s && tar xzf %s && "
+                  "wc -c out/run_hamer.py && ls crops | head -2 && ls crops | wc -l" % (REMOTE_DIR, rtar)])
     print(out[-400:])
     if rc != 0:
         raise SystemExit("解包失败")
@@ -172,9 +181,20 @@ def stage_run():
     print(out[-300:] or "已启动 tmux hamer_run")
 
 
-def stage_pull():
+def stage_pull(only=""):
+    _pick(only)
     os.makedirs(RESULT, exist_ok=True)
     # scp 返回码在本机不可信（传成功也返回 -1），拉完按文件存在校验
+    if only:
+        for p in SEGMENTS:
+            name = os.path.basename(p).replace(".npz", "")
+            sh(["scp", "ks2:%s/hamer_out/hamer_%s.npz" % (REMOTE_DIR, name), RESULT + "/"])
+        got = [os.path.join(RESULT, "hamer_%s.npz" % os.path.basename(p).replace(".npz", ""))
+               for p in SEGMENTS]
+        miss = [os.path.basename(x) for x in got if not os.path.exists(x)]
+        print("拉回 %d/%d 个文件%s" % (len(got) - len(miss), len(got),
+                                     ("，缺 " + str(miss[:4])) if miss else ""))
+        return
     rc, out = sh(["scp", "ks2:%s/hamer_out/hamer_H_*.npz" % REMOTE_DIR, RESULT + "/"])
     got = glob.glob(os.path.join(RESULT, "hamer_H_*.npz"))
     print("scp rc=%s；拉回 %d 个文件" % (rc, len(got)))
@@ -183,7 +203,18 @@ def stage_pull():
         raise SystemExit("拉回不全（%d/13）" % len(got))
 
 
-def stage_attach():
+def _pick(only):
+    """--only a,b,c：只留名字含这些串的段（子串匹配，如 H_hum40_v16_）。"""
+    global SEGMENTS
+    if not only:
+        return SEGMENTS
+    keys = [k.strip() for k in only.split(",") if k.strip()]
+    SEGMENTS = [p for p in SEGMENTS if any(k in os.path.basename(p) for k in keys)]
+    return SEGMENTS
+
+
+def stage_attach(only=""):
+    _pick(only)
     os.makedirs(HANDS_MP, exist_ok=True)
     for p in SEGMENTS:
         name = os.path.basename(p).replace(".npz", "")
@@ -260,17 +291,18 @@ def main():
     ap.add_argument("--run", action="store_true")
     ap.add_argument("--pull", action="store_true")
     ap.add_argument("--attach", action="store_true")
+    ap.add_argument("--only", default="", help="只处理名字含这些串的段（逗号分隔，如 H_hum40_v16_）")
     a = ap.parse_args()
     if a.prepare:
-        stage_prepare()
+        stage_prepare(a.only)
     if a.upload:
-        stage_upload()
+        stage_upload(a.only)
     if a.run:
         stage_run()
     if a.pull:
-        stage_pull()
+        stage_pull(a.only)
     if a.attach:
-        stage_attach()
+        stage_attach(a.only)
     if not any([a.prepare, a.upload, a.run, a.pull, a.attach]):
         print(__doc__)
 

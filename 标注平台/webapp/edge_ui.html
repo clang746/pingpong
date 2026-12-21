@@ -97,6 +97,7 @@
 <h1>球台边缘批量标注</h1>
 <div class="sub">
   沿<b>看得见的台面边</b>拖一条线（点起点、再点终点），拖几条存几条 —— 不必标满，被挡住的边不用管；
+  <b>不用说明哪条是近边 / 远边</b>（程序按图像位置自动认：越靠下越近，镜头从上往下拍）；
   整台四角由程序按线推算。看不清/没有球台就点「废帧」。<b>自动保存</b>，不用导出。
 </div>
 
@@ -151,7 +152,7 @@
         <span class="stat" id="lcount"></span>
       </div>
       <div class="stat" id="finfo"></div>
-      <div class="stat">拖线说明：沿球台的边拖，两点只要落在那条直线上即可，不用对齐端点；边只露一半也能拖。<b>不用点球网</b>。</div>
+      <div class="stat">拖线说明：沿球台的边拖，两点只要落在那条直线上即可，不用对齐端点；边只露一半也能拖。<b>不用点球网；不用区分近边 / 远边</b> —— 程序按位置自动认（越靠下的边越近，镜头从上往下拍）。</div>
     </div>
   </div>
 
@@ -177,10 +178,10 @@
 </div>
 </div>
 
-<script src="/topbar.js"></script>
+<script src="/topbar.js?v=20261204"></script>
 <script>
 // token 与平台标注页完全一致：localStorage.pp_token + X-Token 头
-function tok(){ try{ return localStorage.getItem('pp_token')||''; }catch(e){ return ''; } }
+function tok(){ try{ return (function(){try{var v=localStorage.getItem('pp_token');if(v)return v;var m=document.cookie.match(/(?:^|; )pp_token=([^;]+)/);return m?decodeURIComponent(m[1]):'';}catch(e){return '';}})(); }catch(e){ return ''; } }
 async function api(path,opt){
   opt=opt||{}; opt.headers=Object.assign({'X-Token':tok()},opt.headers||{});
   var r=await fetch(path,opt);

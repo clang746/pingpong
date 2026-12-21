@@ -170,11 +170,15 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--one", default=None)
     ap.add_argument("--src", default=None, help="racket45_*.npz 所在目录（默认 Claude 原产物）")
+    ap.add_argument("--only", default="", help="只处理名字含这些串的段（逗号分隔）")
     a = ap.parse_args()
     global RACK_SRC
     if a.src:
         RACK_SRC = a.src
     names = sorted(os.path.basename(p)[9:-4] for p in glob.glob(os.path.join(RACK_SRC, "racket45_*.npz")))
+    if a.only:
+        keys = [k.strip() for k in a.only.split(",") if k.strip()]
+        names = [n for n in names if any(k in n for k in keys)]
     if a.one:
         names = [a.one]
     mano = HM.Mano(os.environ.get("HAND43_MANO"))
@@ -186,8 +190,10 @@ def main():
             r["name"], "右" if r["hand"] else "左", r["grip"], r["stab"], r["n"], r["L"]), flush=True)
     print("\n13 段：拍面点在手模板系里的逐帧漂移 中位 %.2f mm（越小越说明拍子锁住了）" % (
         np.median([r["stab"] for r in rows])))
-    json.dump([{k: (v if not isinstance(v, float) else round(v, 3)) for k, v in r.items()} for r in rows],
-              open(os.path.join(DST, "summary.json"), "w", encoding="utf-8"), ensure_ascii=False)
+    if not a.only and not a.one:
+        # 全量才重写 summary.json；单段补算不覆盖全量摘要
+        json.dump([{k: (v if not isinstance(v, float) else round(v, 3)) for k, v in r.items()} for r in rows],
+                  open(os.path.join(DST, "summary.json"), "w", encoding="utf-8"), ensure_ascii=False)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<script charset="utf-8" src="review35_autosave.js"></script>
+<title>__TITLE__</title>
+<style>
+:root{--bg:#0b1220;--panel:#141d2e;--line:#25344c;--fg:#e6edf7;--dim:#8fa3bf;
+      --acc:#38bdf8;--warn:#f59e0b;--bad:#f87171;--ok:#34d399}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+     font:13px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+header{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;
+       align-items:center;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:15px;margin:0;font-weight:600}
+select,button{background:var(--panel);color:var(--fg);border:1px solid var(--line);
+       border-radius:6px;padding:5px 9px;font-size:13px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+select{max-width:400px}
+.wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:12px;padding:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.card h2{margin:0 0 6px;font-size:12px;color:var(--dim);font-weight:600;letter-spacing:.04em}
+.card h2 span{color:#4b6078;font-weight:400;letter-spacing:0}
+canvas{display:block;max-width:100%;height:auto;border-radius:6px;background:#0a1020}
+#c3d{cursor:grab;width:100%;height:auto}
+#c3d.drag{cursor:grabbing}
+.card.left{display:flex;flex-direction:column}
+/* 2D 面板：视频在底、骨架画在透明画布上，两者同一比例，逐帧对齐 */
+.vidwrap{position:relative;width:100%;aspect-ratio:620/349;background:#0a1020;
+  border-radius:6px;overflow:hidden}
+.vidwrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0a1020}
+#c2d{position:absolute;inset:0;width:100%;height:100%;background:transparent;
+  border-radius:0;max-width:none;pointer-events:none}
+.annot{margin-top:8px;display:flex;flex-direction:column;flex:1;min-height:0}
+.annot-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.annot-head .cnt{color:var(--dim);font-size:12px}
+.annot-head .flash{color:var(--ok);font-size:12px;transition:opacity .3s;opacity:0}
+.annot-head .flash.on{opacity:1}
+.annot-head button{padding:3px 8px;font-size:12px}
+/* 同一片段多个方案：用按钮切，不再在列表里重复出现 */
+.methods{display:inline-flex;gap:4px;margin-left:2px}
+.methods button{padding:3px 9px;font-size:12px;border-radius:6px;background:#16243a;
+  border:1px solid var(--line);color:#93a7bd;cursor:pointer}
+.methods button.on{background:#1d4ed8;border-color:#3b82f6;color:#fff}
+/* 一键标签：点一下就是一条批注，省得打字 */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.chips button{padding:3px 9px;font-size:12px;border-radius:999px;background:#16243a;
+  border:1px solid var(--line);color:#a9bccf;cursor:pointer}
+.chips button:hover{border-color:#3b82f6;color:#fff}
+.chips button.ok{border-color:#2f6f4f;color:#7dd3a8}
+.chips button.bad{border-color:#7f3030;color:#f3a3a3}
+.annot input{width:100%;background:#0f1828;border:1px solid var(--line);border-radius:6px;
+  color:var(--fg);padding:8px 10px;font-size:13px;outline:none}
+.annot input:focus{border-color:var(--acc)}
+.note-ctx{color:#6b82a0;font-size:11px;margin:4px 0 0;font-variant-numeric:tabular-nums}
+.note-list{margin-top:8px;overflow:auto;flex:1;min-height:60px}
+.note-item{display:flex;gap:8px;padding:5px 4px;border-bottom:1px solid #1a2a3e;
+  align-items:flex-start;cursor:pointer}
+.note-item:hover{background:#0f1828}
+.note-item .nmeta{color:#6b82a0;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:11px;padding-top:1px}
+.note-item .txt{flex:1;color:var(--fg);word-break:break-word;font-size:12px}
+.note-item button{background:none;border:none;color:#6b82a0;cursor:pointer;padding:0 4px;font-size:14px;line-height:1}
+.note-item button:hover{color:var(--bad)}
+.meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.kv{background:#0f1828;border-radius:6px;padding:6px 8px}
+.kv b{display:block;font-size:11px;color:var(--dim);font-weight:500}
+.kv span{font-size:15px;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px}
+.t-ok{background:#064e3b;color:#6ee7b7}.t-warn{background:#4a3410;color:#fcd34d}
+.t-bad{background:#4c1d1d;color:#fca5a5}
+.ctl{display:flex;gap:10px;align-items:center;padding:0 12px 12px}
+input[type=range]{flex:1;accent-color:var(--acc)}
+.note{color:var(--dim);font-size:12px;line-height:1.75}
+.note code{background:#0f1828;padding:1px 5px;border-radius:4px}
+.hint{color:#4b6078;font-size:11px;margin-top:4px}
+</style></head><body>
+<header>
+  <h1>__TITLE__</h1>
+  <select id="sel"></select>
+  <span class="methods" id="methods"></span>
+  <button id="play">播放</button>
+  <button id="btnFit">复位视角</button>
+  <span id="pos" style="color:var(--dim);font-variant-numeric:tabular-nums"></span>
+  <span id="badge"></span>
+</header>
+<div id="hRule" style="background:#fff3cd;border-bottom:1px solid #e0b400;color:#7a4b00;font-size:12px;line-height:1.7;padding:6px 16px">
+  <b>📌 H 模型上本页规矩（用户 2026-12-21 定）：</b>新 H 条目上服务器核对台<b>必须带 MANO 手</b>（hand 21点+mesh+h43，HaMeR→hand43→racket45→mesh 全链跑完）、<b>左栏有视频 + 2D 骨架</b>（看清锚定的是哪一个人）。只有骨架没手 / 没视频的条目不许上页面。详见 AGENTS.md 6.13。
+</div>
+<div class="wrap">
+  <div class="card left">
+    <h2>2D 输入（平台骨架 + 人框）</h2>
+    <div class="vidwrap">
+      <video id="v2d" muted playsinline preload="auto"></video>
+      <canvas id="c2d" width="620" height="349"></canvas>
+    </div>
+    <div class="hint">视频与骨架逐帧同步（拖时间轴/播放一起走）；绿色骨架 = 模型看到的 2D 点，橙色虚线 = 喂给 ViT/ViTPose 的人框</div>
+    <div class="annot">
+      <div class="annot-head">
+        <span class="cnt" id="noteCount">批注 0 条</span>
+        <span class="flash" id="noteFlash">已保存</span>
+        <span class="cnt" id="syncState"></span>
+        <span style="flex:1"></span>
+        <button id="btnExport">导出批注</button>
+      </div>
+      <input id="noteInput" placeholder="写批注回车即存；也可以直接点下面的标签">
+      <div class="note-ctx" id="noteCtx"></div>
+      <div class="chips" id="chips"></div>
+      <div class="note-list" id="noteList"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>3D 骨架 <span>· 按住拖动旋转 · 滚轮缩放 · 双击复位</span>
+      <button id="btnMesh" style="float:right;font-size:12px">手掌网格: 开</button>
+      <button id="btnLeftFree" style="float:right;font-size:12px;margin-right:6px" title="左手改显示 HaMeR 逐帧原始形状（不冻结指形）">左手: 精修</button>
+      <button id="btnRacket" style="float:right;font-size:12px;margin-right:6px" title="球拍是按握法推出来、锁在握拍手上的，不是画面里看到的">拍子: 显示</button>
+      <button id="btnHandMode" style="float:right;font-size:12px;margin-right:6px" title="同一帧切换两种手：hand43 姿态空间跟踪（默认）/ 040 现在的手">手: hand43</button></h2>
+    <canvas id="c3d" width="900" height="780"></canvas>
+    <div class="hint">已按这个人的包围球自动取景；近的骨节亮、远的暗；<b>手: 现在的手 / hand43</b> 可在同一帧切换对比</div>
+  </div>
+  <div class="card">
+    <h2>腕角与发力 <span>· H 档 · 图像面内真观测</span></h2>
+    <canvas id="c_curve" width="900" height="240"></canvas>
+    <div class="hint" id="curveHint">粉线 = 腕角 θ（图像面内掌-前臂夹角，真观测）；蓝线 = 角速度（°/s）；竖线 = 当前帧。前臂指向相机时透视缩短、噪声大。</div>
+  </div>
+  <div class="card">
+    <h2>关节力矩 <span>· C 档 OpenSim 逆动力学 · H 档 · 无外力口径</span></h2>
+    <canvas id="c_torque" width="900" height="260"></canvas>
+    <div class="hint" id="torqueHint">主导臂肩 / 肘 / 前臂旋前 / 腕的逐帧力矩（Nm，左轴 ±）；灰虚线 = 腰 L5/S1（单独缩放，只看趋势）。<b>无实测外力（GRF / 球拍力）→ 下肢/骨盆力矩作废、不画</b>；上肢与躯干是从链动力学，时序与相对比较可用。身高体重默认 1.75 m / 70 kg，绝对值待单标；v71_407_771 有脏帧尖峰，P4 待剔。</div>
+  </div>
+  <div class="card">
+    <h2>指标</h2>
+    <div class="meta" id="meta"></div>
+  </div>
+  <div class="card">
+    <h2>说明</h2>
+    <div class="note" id="noteDesc"></div>
+  </div>
+</div>
+<div class="ctl"><input id="rng" type="range" min="0" max="0" value="0"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const bones = D.bones, joints = D.joints;
+let idx = 0, t = 0, timer = null;
+
+/* ---- 相机状态：照 3D查看.html 那套球坐标，手动旋转 ---- */
+let yaw = -1.55, pitch = 0.55, dist = 4, target = [0, 0, 0];
+let drag = null;
+
+function q(id){ return document.getElementById(id); }
+function fmt(v,n=2){ return v==null ? '—' : Number(v).toFixed(n); }
+
+/* 坐标系与 3D查看.html 完全一致：z 向上，up = [0,0,1]。
+   注意 makeBasis 里的退化判断必须跟着 up 走（判 f[2]）；
+   之前我把 up 改成 y 却没改这个判断，俯仰接近竖直时基向量会算歪。 */
+function camPos(){
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return [target[0] + dist*cp*Math.cos(yaw),
+          target[1] + dist*cp*Math.sin(yaw),
+          target[2] + dist*sp];
+}
+function makeBasis(cam){
+  let f = [target[0]-cam[0], target[1]-cam[1], target[2]-cam[2]];
+  let n = Math.hypot(f[0],f[1],f[2]) || 1; f = f.map(v=>v/n);
+  let up = [0,0,1];
+  if (Math.abs(f[2]) > 0.995) up = [0,1,0];   // 视线快贴到竖直时换个 up
+  let r = [f[1]*up[2]-f[2]*up[1], f[2]*up[0]-f[0]*up[2], f[0]*up[1]-f[1]*up[0]];
+  n = Math.hypot(r[0],r[1],r[2]) || 1; r = r.map(v=>v/n);
+  const u = [r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
+  return {f, r, u};
+}
+
+/* 地板网格：给一个空间参照，人站得正不正一眼能看出来 */
+function drawGrid(ctx, proj, cx, cy, z0){
+  const half = 1.6, step = 0.4;
+  for(let i = -half; i <= half + 1e-9; i += step){
+    const major = Math.abs(i) < 1e-9;
+    ctx.strokeStyle = major ? '#31465f' : '#1a2a3e';
+    ctx.lineWidth = major ? 1.4 : 1;
+    const a = proj([cx+i, cy-half, z0]), b = proj([cx+i, cy+half, z0]);
+    if(a && b){ ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
+    const c = proj([cx-half, cy+i, z0]), d = proj([cx+half, cy+i, z0]);
+    if(c && d){ ctx.beginPath(); ctx.moveTo(c[0],c[1]); ctx.lineTo(d[0],d[1]); ctx.stroke(); }
+  }
+}
+
+function draw2d(cv, kp, bbx, W, H, im){
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const s = Math.min(cv.width/W, cv.height/H);
+  const ox = (cv.width - W*s)/2, oy = (cv.height - H*s)/2;
+  const to = p => [ox+p[0]*s, oy+p[1]*s];
+  // 有视频时画布是透明的，让视频透出来；没有视频才用静态帧兜底
+  if(im){
+    ctx.fillStyle='#0a1020'; ctx.fillRect(0,0,cv.width,cv.height);
+    if(im.complete && im.naturalWidth) ctx.drawImage(im, ox, oy, W*s, H*s);
+  }
+  if(!kp) return;
+  if(bbx){
+    ctx.strokeStyle='#f59e0b'; ctx.lineWidth=1.2; ctx.setLineDash([5,4]);
+    const a=to([bbx[0],bbx[1]]), b=to([bbx[2],bbx[3]]);
+    ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]); ctx.setLineDash([]);
+  }
+  const K = kp;
+  // 先黑描边再画亮色：直接叠在画面上，浅色视频里也看得清
+  for(const [a,b] of bones){
+    if(K[a][2]<0.3||K[b][2]<0.3) continue;
+    const p=to(K[a]), r=to(K[b]);
+    ctx.lineWidth=4.5; ctx.strokeStyle='rgba(0,0,0,.55)';
+    ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.lineTo(r[0],r[1]); ctx.stroke();
+    ctx.lineWidth=2; ctx.strokeStyle='#22d3a5';
+    ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.lineTo(r[0],r[1]); ctx.stroke();
+  }
+  for(let i=0;i<17;i++){
+    if(K[i][2]<0.3) continue;
+    const p=to(K[i]);
+    ctx.fillStyle='#0b1220'; ctx.beginPath(); ctx.arc(p[0],p[1],3.6,0,7); ctx.fill();
+    ctx.fillStyle='#6ee7b7'; ctx.beginPath(); ctx.arc(p[0],p[1],2.4,0,7); ctx.fill();
+  }
+}
+
+/* ---- 3D：单个可旋转视图 ---- */
+/* 手的三态：0=检出（实线）、1=插值（略淡）、2=推测（半透明+虚线）。
+   handState: [左,右] 状态数组（调用点按当前帧算好），无手部数据传 null。
+   位置永远来自骨架的腕，推测只补手形。 */
+/* 任务-043：手表模式 'now'=040 现在的手（默认）/ 'h43'=姿态空间跟踪的第二种手。
+   切换只换「同一帧的数据源」，t（当前帧）、视角、缩放都不动，方便并排对比。 */
+let handMode = 'h43';    // 任务-043 第 5 步：默认用 hand43（手大小固定 0.176 m、掌部刚性）；可切回 040 原来的手
+function h43On(it){ return handMode === 'h43' && !!(it && it.h43); }
+/* h43 数据是整数毫米（页面增量 ≤2MB）；这里只做「毫米→米」的惰性缓存，
+   D.items 里原始数据保持整数，e2e 能直接验紧凑性。 */
+function h43Of(it){
+  const d = it.h43;
+  if(!d._ready){
+    const mm = a => a.map(v => v/1000);
+    d._j = d.j.map(fr => fr.map(h => h.map(mm)));
+    d._T = d.T.map(h => h.map(mm));
+    d._V = d.V.map(h => h.map(mm));
+    d._ready = true;
+  }
+  return d;
+}
+function handStatesAt(it, t){
+  if(h43On(it)) return (it.h43.src[t] || [0,0]).slice(0,2); // 0观测 1改判 2推测
+  if(!it.hand) return null;
+  return [0,1].map(k =>
+    (it.hand.inf && it.hand.inf[t] && it.hand.inf[t][k]) ? 2 :
+    ((it.hand.itp && it.hand.itp[t] && it.hand.itp[t][k]) ? 1 : 0));
+}
+/* MANO 网格开关（主视图）：形状冻结后每段只有一个模板网格，
+   每帧用「模板关节→当前关节」的最小旋转驱动（骨长恒定，网格跟着转） */
+let meshOn = true;
+let racketOn = true;      // 任务-045：拍子显示开关（拍子=按握法推出来，锁在握拍手上）
+/* 左手诊断开关：默认仍用冻结模板；打开后第 0 只手改显示逐帧原始识别形状 */
+let leftFree = false;
+function handJAt(it, t){
+  if(h43On(it)){
+    const h = h43Of(it)._j[t];
+    return h || null;
+  }
+  const HJ = it.hand ? it.hand.j[t] : null;
+  if(!HJ) return null;
+  if(leftFree && it.hand.jRawL && it.hand.jRawL[t]) return [it.hand.jRawL[t], HJ[1]];
+  return HJ;
+}
+/* 骨线两种模式共用同一套 21 点连法；h43 自带一份，避免依赖 it.hand 是否存在。 */
+function handBonesAt(it){
+  if(h43On(it)) return it.h43.bones;
+  return it.hand ? it.hand.bones : null;
+}
+/* 手部渲染对比度下限：远帧与推测帧也不许淡到看不清（用户 2026-11-10 反馈） */
+const HAND_ALPHA_MIN = 0.85;
+/* 由 21 点（腕原点）构造手掌正交基：e1=腕→中指根、e2=食指根→小指根（正交化）、
+   e3=e1×e2。返回三个列向量，含俯仰（下压/上抬）与滚转（掌心翻转）。*/
+function handFrame(J){
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const nrm=a=>{const n=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/n,a[1]/n,a[2]/n];};
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const e1=nrm(sub(J[9],J[0]));
+  let e2=sub(J[5],J[17]);
+  const d=dot(e2,e1);
+  e2=nrm([e2[0]-d*e1[0],e2[1]-d*e1[1],e2[2]-d*e1[2]]);
+  return [e1,e2,cross(e1,e2)];
+}
+/* 完整三轴旋转（行主序 3×3）：R[i][j]=Σ_k F[k][i]·E[k][j]，使 R@e_k=f_k。
+   取代旧的「只对齐一根中指骨」最小旋转（那个会丢掉绕掌纵轴的滚转）。*/
+function frameRotation(E, F){
+  const M=[0,0,0,0,0,0,0,0,0];
+  for(let k=0;k<3;k++) for(let i=0;i<3;i++) for(let j=0;j<3;j++)
+    M[i*3+j]+=F[k][i]*E[k][j];
+  return M;
+}
+/* 旧版单向量最小旋转，保留仅作对照；网格渲染已改用 frameRotation。*/
+function rodriguesM(a, b){
+  const v = [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
+  const c = Math.max(-1, Math.min(1, a[0]*b[0]+a[1]*b[1]+a[2]*b[2]));
+  const nv = Math.hypot(v[0],v[1],v[2]);
+  if(nv < 1e-9) return c > 0 ? [1,0,0,0,1,0,0,0,1] : [-1,0,0,0,-1,0,0,0,-1];
+  const th = Math.acos(c), s = Math.sin(th);
+  const x = v[0]/nv, y = v[1]/nv, z = v[2]/nv;
+  const K2 = [-y*y-z*z, x*y, x*z, x*y, -x*x-z*z, y*z, x*z, y*z, -x*x-y*y];
+  const M = [];
+  for(let i=0;i<3;i++) for(let j2=0;j2<3;j2++){
+    const Kij = (i===0&&j2===1)?-z:(i===0&&j2===2)?y:(i===1&&j2===0)?z:(i===1&&j2===2)?-x:(i===2&&j2===0)?-y:(i===2&&j2===1)?x:0;
+    M[i*3+j2] = (i===j2?1:0) + s*Kij + (1-c)*K2[i*3+j2];
+  }
+  return M;
+}
+function matVec(M, p){
+  return [M[0]*p[0]+M[1]*p[1]+M[2]*p[2],
+          M[3]*p[0]+M[4]*p[1]+M[5]*p[2],
+          M[6]*p[0]+M[7]*p[1]+M[8]*p[2]];
+}
+function draw3D(cv, j, ensure, handJ, handBones, handState){
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#0a1020'; ctx.fillRect(0,0,W,H);
+  if(!j) return;
+
+  const hState = (hk) => (handState && handState[hk] != null) ? handState[hk] : 0;
+
+  const FOC = 0.9 * Math.min(W, H);
+  let d = dist, cam, basis, proj;
+
+  const build = (dd) => {
+    dist = dd;
+    cam = camPos(); basis = makeBasis(cam);
+    proj = P => {
+      const rx=P[0]-cam[0], ry=P[1]-cam[1], rz=P[2]-cam[2];
+      const xc = rx*basis.r[0]+ry*basis.r[1]+rz*basis.r[2];
+      const yc = rx*basis.u[0]+ry*basis.u[1]+rz*basis.u[2];
+      const zc = rx*basis.f[0]+ry*basis.f[1]+rz*basis.f[2];
+      if(zc < 0.02) return null;
+      return [W/2 + FOC*xc/zc, H/2 - FOC*yc/zc, zc];
+    };
+  };
+  build(d);
+
+  // 改变俯仰角后投影尺寸会变：变平视时人变高，会像之前那样冲出画面 111%。
+  // 这里按新角度重算一次，超界就临时拉远（只影响显示，滚轮仍可自由缩放）。
+  if(ensure){
+    for(let k=0; k<26; k++){
+      let bad = false;
+      for(const P of j){
+        const q = proj(P);
+        if(!q || q[0] < 2 || q[0] > W-2 || q[1] < 2 || q[1] > H-2){ bad = true; break; }
+      }
+      if(!bad) break;
+      d *= 1.05; build(d);
+    }
+  }
+
+  // 地板网格画在脚下（略低于该段最低点，避免穿进脚里）
+  const gz = (D.items[idx].ground_z != null ? D.items[idx].ground_z : -1.0) - 0.02;
+  drawGrid(ctx, proj, target[0], target[1], gz);
+
+  // 先按深度排序，远的先画，近的后画（遮挡关系大致对）
+  const segs = [];
+  for(const [a,b] of bones){
+    const pa = proj(j[a]), pb = proj(j[b]);
+    if(!pa || !pb) continue;
+    segs.push({pa, pb, z:(pa[2]+pb[2])/2, a, b});
+  }
+  // 手部 21 点：颜色用粉，和身体区分；同一套深度排序，遮挡关系一致
+  // 低多边形手：手掌面（腕+四个掌指关节的多边形）+ 指骨按段加粗——比纯骨架线「像手」
+  const HAND_PALM = [0, 5, 9, 13, 17];        // 腕 → 食/中/无名/小指根
+  const HAND_W = {5:1.45, 9:1.45, 13:1.45, 17:1.45,   // 掌→掌指关节（最粗）
+                  1:1.30, 2:1.10, 3:0.85, 4:0.70,     // 拇指三段
+                  6:1.15, 7:0.95, 8:0.75,             // 食指
+                  10:1.15, 11:0.95, 12:0.75,          // 中指
+                  14:1.15, 15:0.95, 16:0.75,          // 无名指
+                  18:1.15, 19:0.95, 20:0.75};         // 小指
+  const HAND_TIP = {4:1, 8:1, 12:1, 16:1, 20:1};
+  let handSegs = null, handPts = null, handPalms = null;
+  if(handJ && handBones){
+    handSegs = []; handPts = []; handPalms = [];
+    for(let hk=0; hk<handJ.length; hk++){
+      const HJ = handJ[hk];
+      if(!HJ || !HJ[0]) continue;
+      const st = hState(hk);
+      const pp = HAND_PALM.map(i => proj(HJ[i]));
+      if(pp.every(q => q)){
+        let zs = 0;
+        for(const q of pp) zs += q[2];
+        handPalms.push({pts: pp.map(q => [q[0], q[1]]), z: zs/pp.length, st});
+      }
+      for(const [a,b] of handBones){
+        const pa = proj(HJ[a]), pb = proj(HJ[b]);
+        if(!pa || !pb) continue;
+        handSegs.push({pa, pb, z:(pa[2]+pb[2])/2, st, w: (HAND_W[b] || 1.0)});
+      }
+      for(let pi=0; pi<HJ.length; pi++){
+        const pp = proj(HJ[pi]);
+        if(pp) handPts.push({p:pp, z:pp[2], st, tip: !!HAND_TIP[pi]});
+      }
+    }
+  }
+  // MANO 手掌网格（主视图 + 开关开 + 指形冻结才有意义）：模板网格按
+  // 「模板关节→当前关节」完整三轴刚体对齐驱动，与身体同一套深度排序。
+  // 2026-11-10 用户「手像木板」：旧版只对齐一根中指骨向量，绕掌纵轴的滚转
+  // （旋前/旋后）与掌心朝向全丢，改用 handFrame/frameRotation 传完整旋转。
+  if(meshOn && cv.id==='c3d' && handJ && handBones){
+    const itM = D.items[idx];
+    /* 任务-043：h43 模式换数据源——每段每手一份「姿态空间中位手形」模板，
+       仍是 frameRotation 驱动，每帧不传 778 顶点（网格绝不逐帧塞进页面）。 */
+    const use43 = h43On(itM);
+    const d43 = use43 ? h43Of(itM) : null;
+    const faces = use43 ? (D.h43_faces || [])
+                        : ((itM.hand && itM.hand.mesh) ? itM.hand.mesh.f : null);
+    if(faces && faces.length){
+      for(let hk=0; hk<2; hk++){
+        const HJ = handJ[hk];
+        if(!HJ || !HJ[0]) continue;
+        /* 任务-045：握拍手的模板换成 grip_theta 让位后的手形（racket45 按握法算好的），
+           这样手指是绕着拍柄摆的，不会穿进拍柄/拍面。非握拍手仍用 hand43 的中位手形。 */
+        const RKm = (use43 && itM.rack) ? itM.rack : null;
+        const isGrip = !!(RKm && hk === RKm.hand);
+        /* ⚠ 单位：页面渲染一律用「米」。racket 模板（rack.T/rack.V）存的是毫米，
+           必须 ×0.001，否则握拍手会被放大 1000 倍（11-13 的 bug）。 */
+        const MM = 0.001;
+        const Tk = isGrip ? RKm.T.map(v => [v[0]*MM, v[1]*MM, v[2]*MM])
+                          : (use43 ? d43._T[hk] : itM.hand.mesh['T'+(hk?'R':'L')]);
+        const Vk = isGrip ? RKm.V.map(v => [v[0]*MM, v[1]*MM, v[2]*MM])
+                          : (use43 ? d43._V[hk] : itM.hand.mesh['v'+(hk?'R':'L')]);
+        if(!Tk || !Vk || !Tk[9] || !HJ[9] || !HJ[5] || !HJ[17]) continue;
+        const Rm = frameRotation(handFrame(Tk), handFrame(HJ));
+        const st = hState(hk);
+        const wr = HJ[0];
+        const vp = Vk.map(v => {
+          const w2 = matVec(Rm, v);
+          return proj([w2[0]+wr[0], w2[1]+wr[1], w2[2]+wr[2]]);
+        });
+        const HA3 = [1.0, 0.92, 0.78];
+        for(const f of faces){
+          /* 左手顶点在 hand43_track 里已 _mirror 回真实手性，绝不再对 x 取反；
+             镜像只会让面片绕序反过来（法向朝里），所以只反序三个顶点。 */
+          const tri = (use43 && hk === 0) ? [f[0], f[2], f[1]] : f;
+          const p1 = vp[tri[0]], p2 = vp[tri[1]], p3 = vp[tri[2]];
+          if(!p1 || !p2 || !p3) continue;
+          // 面法线朝向光的明暗（光=视线方向）
+          const e1 = [p2[0]-p1[0], p2[1]-p1[1]], e2 = [p3[0]-p1[0], p3[1]-p1[1]];
+          const cr = e1[0]*e2[1] - e1[1]*e2[0];
+          const shade = 0.62 + 0.38*Math.min(1, Math.abs(cr)/ (Math.abs(cr)+1200));
+          segs.push({tri:[p1,p2,p3], z:(p1[2]+p2[2]+p3[2])/3,
+                     fill:'rgba(255,105,175,' + (0.92*HA3[st]*(0.84+0.16*shade)).toFixed(3) + ')'});
+        }
+      }
+    }
+  }
+  /* 任务-045：拍子。几何（拍面 36 点轮廓 + 拍柄 8 角）只在**手模板坐标系**里存一份，
+     和握拍手的网格用同一个 frameRotation 一起转——绝不逐帧塞点。
+     拍子的位置和朝向全部由「手的朝向 + 握法」推出来，不是在画面里看到的拍子。 */
+  if(cv.id === 'c3d' && handJ){
+    const itR = D.items[idx];
+    const RK = itR && itR.rack;
+    if(RK && racketOn){
+      const HJ = handJ[RK.hand];
+      if(HJ && HJ[0] && HJ[9] && HJ[5] && HJ[17]){
+        const Rm = frameRotation(handFrame(RK.T), handFrame(HJ));
+        const wr = HJ[0];
+        /* 拍子几何同样是毫米，渲染前 ×0.001 转米（与手同一套单位） */
+        const P = p => {
+          const q = matVec(Rm, [p[0]*0.001, p[1]*0.001, p[2]*0.001]);
+          return proj([q[0]+wr[0], q[1]+wr[1], q[2]+wr[2]]);
+        };
+        const n = RK.blade.length, cen = [0,0,0];
+        for(const p of RK.blade){ cen[0]+=p[0]/n; cen[1]+=p[1]/n; cen[2]+=p[2]/n; }
+        const bc = P(cen), bv = RK.blade.map(P);
+        /* 拍面：扇形三角。按屏幕绕序分正手面（暖色）/反手面（冷色），半透明不挡手。 */
+        for(let i=0; i<n; i++){
+          const p1 = bv[i], p2 = bv[(i+1)%n], p3 = bc;
+          if(!p1 || !p2 || !p3) continue;
+          const cr = (p2[0]-p1[0])*(p3[1]-p1[1]) - (p2[1]-p1[1])*(p3[0]-p1[0]);
+          segs.push({tri:[p1,p2,p3], z:(p1[2]+p2[2]+p3[2])/3,
+                     fill: (cr > 0) ? 'rgba(239,71,111,0.36)' : 'rgba(56,189,248,0.28)',
+                     line: 'rgba(255,255,255,0.30)'});
+        }
+        /* 拍柄：8 角方条 → 12 个三角，实心一点 */
+        const hv = RK.handle8.map(P);
+        const HF = [[0,1,3],[0,3,2],[4,6,7],[4,7,5],[0,4,5],[0,5,1],
+                    [2,3,7],[2,7,6],[0,2,6],[0,6,4],[1,5,7],[1,7,3]];
+        for(const t3 of HF){
+          const p1=hv[t3[0]], p2=hv[t3[1]], p3=hv[t3[2]];
+          if(!p1 || !p2 || !p3) continue;
+          segs.push({tri:[p1,p2,p3], z:(p1[2]+p2[2]+p3[2])/3,
+                     fill:'rgba(196,158,110,0.95)', line:'rgba(50,32,16,0.55)'});
+        }
+      }
+    }
+  }
+  segs.sort((m,n)=> n.z - m.z);
+  const zmin = Math.min(...segs.map(s=>s.z)), zmax = Math.max(...segs.map(s=>s.z));
+
+  for(const s of segs){
+    if(s.tri){
+      ctx.fillStyle = s.fill;
+      ctx.beginPath(); ctx.moveTo(s.tri[0][0],s.tri[0][1]);
+      ctx.lineTo(s.tri[1][0],s.tri[1][1]); ctx.lineTo(s.tri[2][0],s.tri[2][1]);
+      ctx.closePath(); ctx.fill();
+      if(s.line){ ctx.strokeStyle = s.line; ctx.lineWidth = 0.7; ctx.stroke(); }
+      continue;
+    }
+    const k = zmax>zmin ? (s.z-zmin)/(zmax-zmin) : 1;   // 0 远 1 近
+    const torso = s.a>=5 && s.b<=16;
+    ctx.strokeStyle = torso
+      ? 'rgba(56,189,248,' + (0.45+0.55*k).toFixed(3) + ')'
+      : 'rgba(125,211,252,' + (0.40+0.50*k).toFixed(3) + ')';
+    ctx.lineWidth = 1.6 + 2.0*k;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(s.pa[0],s.pa[1]); ctx.lineTo(s.pb[0],s.pb[1]); ctx.stroke();
+  }
+  // 手：手掌面（半透明多边形，低多边形「有肉」的关键）+ 指骨（亮粉，按段加粗）
+  // 2026-11-10 用户反馈「颜色很淡看不清」：整体提高不透明度并加深色描边，
+  // 远帧/推测帧仍保留区分（稍淡 + 虚线），但不许淡到看不见。
+  const HA2 = [1.0, 0.92, 0.78];
+  if(handPalms){
+    for(const pm of handPalms){
+      const st = pm.st != null ? pm.st : 0;
+      ctx.fillStyle = 'rgba(255,105,175,' + (0.72*HA2[st]).toFixed(3) + ')';
+      ctx.beginPath(); ctx.moveTo(pm.pts[0][0], pm.pts[0][1]);
+      for(let n=1; n<pm.pts.length; n++) ctx.lineTo(pm.pts[n][0], pm.pts[n][1]);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  if(handSegs){
+    for(const s2 of handSegs){
+      const k = zmax>zmin ? Math.min(1, Math.max(0, (s2.z-zmin)/(zmax-zmin))) : 1;
+      const st = s2.st != null ? s2.st : 0;
+      if(st === 2) ctx.setLineDash([3,3]); else ctx.setLineDash([]);
+      const lw = (1.35 + 1.65*k) * s2.w * (st === 2 ? 0.9 : 1);
+      // 深色底描边：把亮粉骨线从亮网格面上「抠」出来，深底上也更立体
+      ctx.strokeStyle = 'rgba(10,16,32,.92)'; ctx.lineWidth = lw + 2.4;
+      ctx.beginPath(); ctx.moveTo(s2.pa[0],s2.pa[1]); ctx.lineTo(s2.pb[0],s2.pb[1]); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,110,180,' +
+        (HA2[st]*(HAND_ALPHA_MIN+(1-HAND_ALPHA_MIN)*k)).toFixed(3) + ')';
+      ctx.lineWidth = lw;
+      ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(s2.pa[0],s2.pa[1]); ctx.lineTo(s2.pb[0],s2.pb[1]); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+  // 手部关节点只画 5 个指尖：原来每手 21 个白点（双手 42 个）把手指结构糊住了。
+  if(handPts){
+    const PA2 = [1.0, 0.92, 0.8];
+    for(const q2 of handPts){
+      if(!q2.tip) continue;
+      const k = zmax>zmin ? Math.min(1, Math.max(0, (q2.z-zmin)/(zmax-zmin))) : 1;
+      const st = q2.st != null ? q2.st : 0;
+      ctx.fillStyle = 'rgba(255,215,238,' + (PA2[st]*(0.72+0.28*k)).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(q2.p[0],q2.p[1], 2.8, 0, 7); ctx.fill();
+    }
+  }
+  // 关节
+  for(let i=0;i<j.length;i++){
+    const p = proj(j[i]);
+    if(!p) continue;
+    const k = zmax>zmin ? Math.min(1, Math.max(0, (p[2]-zmin)/(zmax-zmin))) : 1;
+    const big = (i===0||i===5||i===6||i===11||i===12);
+    ctx.fillStyle = 'rgba(248,250,252,' + (0.6+0.4*k).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(p[0], p[1], (big?4.2:3.0) * (0.8+0.4*k), 0, 7); ctx.fill();
+  }
+
+  dist = d;   // 记住这次实际用的距离，下次不用重复找
+  ctx.fillStyle='#4b6078'; ctx.font='11px -apple-system,"Microsoft YaHei",sans-serif';
+  ctx.fillText('水平角 ' + (yaw*180/Math.PI).toFixed(0) + '°，俯仰角 ' +
+               (pitch*180/Math.PI).toFixed(0) + '°', 10, H-10);
+}
+
+/* 取景：找「刚好不出界的最小距离」，让人尽量填满画面。
+   两个坑都踩过：① 只用包围球（正交近似）会让透视下靠近相机的关节顶出画面，
+   实测底部溢出 85 px；② 从包围球初值只增大不缩小，人只占 69%，看着太远。
+   所以这里用真实投影做二分：以半径为尺度搜一个最小可行距离，再留 3% 边。 */
+function fitFor(it){
+  target = it.center ? it.center.slice() : [0,0,0];
+  const cv = q('c3d'), W = cv.width, H = cv.height;
+  const FOC = 0.9 * Math.min(W, H);
+  const halfFov = Math.atan(Math.min(W, H)/2/FOC);
+  const base = (it.radius || 1.0) / Math.tan(halfFov);
+
+  const n = it.frames || 1;
+  // 探针要铺满整段：只用 5 帧会漏掉人走到边缘的中间帧（实测 7 个片段会出界）
+  const probes = [];
+  const step = Math.max(1, Math.floor(n / 48));
+  for(let f = 0; f < n; f += step) if(it.j[f]) probes.push(f);
+  if(it.j[n-1]) probes.push(n-1);
+
+  // 该距离下，探针帧是否都装得下（留 3% 边）
+  const fits = (d) => {
+    dist = d;
+    const cam = camPos(), basis = makeBasis(cam);
+    const margin = 0.97;
+    for(const fi of probes){
+      for(const P of it.j[fi]){
+        const rx=P[0]-cam[0], ry=P[1]-cam[1], rz=P[2]-cam[2];
+        const xc = rx*basis.r[0]+ry*basis.r[1]+rz*basis.r[2];
+        const yc = rx*basis.u[0]+ry*basis.u[1]+rz*basis.u[2];
+        const zc = rx*basis.f[0]+ry*basis.f[1]+rz*basis.f[2];
+        if(zc < 0.02) return false;
+        if(Math.abs(FOC*xc/zc) > (W/2)*margin) return false;
+        if(Math.abs(FOC*yc/zc) > (H/2)*margin) return false;
+      }
+    }
+    return true;
+  };
+
+  let lo = base * 0.35, hi = base * 3.0;
+  // 先保证 hi 一定可行（探针很多且人可能贴得很近）
+  let guard = 0;
+  while(!fits(hi) && guard++ < 12) { hi *= 1.6; }
+  if(!fits(hi)) { dist = hi; return; }
+  for(let k=0; k<18; k++){
+    const mid = (lo + hi) / 2;
+    if(fits(mid)) hi = mid; else lo = mid;
+  }
+  dist = hi;
+}
+
+/* 只有拿不到视频的片段才用静态帧兜底 */
+const IMG = {};
+D.items.forEach(it=>{
+  if(!it.img) return;
+  const im = new Image();
+  im.onload = ()=>{ if(D.items[idx] === it) render(); };
+  im.src = 'data:image/jpeg;base64,' + it.img;
+  IMG[it.name] = im;
+});
+
+/* ---------------- 视频：底图 + 与骨架逐帧同步 ---------------- */
+/* 视频以 base64 内嵌在 D.videos（按 video_id_start_end 去重，M2/M3 共用一份）。
+   不用 data: URL 直接播——某些浏览器 seek 不稳；这里解成 Blob 再取 objectURL。 */
+const VURL = {};
+let vidReady = false, playing = false, raf = 0, curVKey = '';
+function clipKeyOf(it){ return it.video_id + '_' + it.start + '_' + it.end; }
+function videoURL(key){
+  if(VURL[key]) return VURL[key];
+  const b64 = (D.videos || {})[key];
+  if(!b64) return '';
+  const bin = atob(b64), u8 = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  VURL[key] = URL.createObjectURL(new Blob([u8], {type: 'video/mp4'}));
+  return VURL[key];
+}
+function setClipVideo(){
+  const it = D.items[idx], key = clipKeyOf(it);
+  if(key === curVKey) return;
+  curVKey = key; vidReady = false;
+  const v = q('v2d'), url = videoURL(key);
+  if(!url){ v.removeAttribute('src'); v.load(); return; }
+  v.onloadedmetadata = ()=>{ vidReady = true; seekVideo(t); render(); };
+  v.onended = ()=>{ if(playing) stopPlay(); };
+  v.src = url;
+  v.load();
+}
+function seekVideo(f){
+  const v = q('v2d');
+  if(!vidReady) return;
+  const fps = D.items[idx].fps || 30;
+  const want = Math.min(f / fps, Math.max(0, (v.duration || 0) - 0.02));
+  // 只差一点点就不 seek，免得每帧都打断解码
+  if(Math.abs((v.currentTime || 0) - want) > 0.5 / fps) v.currentTime = want;
+}
+function stopPlay(){
+  playing = false; q('play').textContent = '播放';
+  const v = q('v2d'); if(v && v.pause) v.pause();
+  if(raf){ cancelAnimationFrame(raf); raf = 0; }
+  if(timer){ clearInterval(timer); timer = null; }
+}
+
+function badge(el, txt, cls){ el.className='tag '+(cls||''); el.textContent=txt; }
+
+/* ---- 腕角与发力曲线（H 档，图像面内真观测）---- */
+function drawCurve(cv, W, t){
+  const ctx = cv.getContext('2d');
+  const Wd = cv.width, Hd = cv.height;
+  ctx.clearRect(0,0,Wd,Hd);
+  ctx.fillStyle='#0a1020'; ctx.fillRect(0,0,Wd,Hd);
+  ctx.font='12px -apple-system,"Microsoft YaHei",sans-serif';
+  if(!W || !W.bend2d || !W.bend2d.length){
+    ctx.fillStyle='#4b6078';
+    ctx.fillText('本档没有腕角数据（只有 H 档带手部数据才有）', 16, Hd/2);
+    return;
+  }
+  const N = W.bend2d.length;
+  const padL=44, padR=52, padT=14, padB=26;
+  const plotW = Wd-padL-padR, plotH = Hd-padT-padB;
+  const X = i => padL + plotW * (N>1 ? i/(N-1) : 0);
+  const omMax = Math.max(60, W.omega2d_peak*1.1);
+  const Yb = v => padT + plotH * (1 - Math.min(180,Math.max(0,v))/180);
+  const Yo = v => padT + plotH * (1 - Math.min(omMax,Math.max(0,v))/omMax);
+  // 网格
+  ctx.strokeStyle='rgba(148,163,184,.15)'; ctx.lineWidth=1;
+  for(const g of [0,45,90,135,180]){
+    ctx.beginPath(); ctx.moveTo(padL,Yb(g)); ctx.lineTo(Wd-padR,Yb(g)); ctx.stroke();
+    ctx.fillStyle='#4b6078'; ctx.fillText(g+'°', 6, Yb(g)+4);
+  }
+  // ω 曲线（蓝，右轴）
+  ctx.strokeStyle='rgba(96,165,250,.9)'; ctx.lineWidth=1.5; ctx.beginPath();
+  for(let i=0;i<N;i++){ const v=W.omega2d[i]||0; i?ctx.lineTo(X(i),Yo(v)):ctx.moveTo(X(i),Yo(v)); }
+  ctx.stroke();
+  // θ 曲线（粉，左轴）
+  ctx.strokeStyle='rgba(244,114,182,.95)'; ctx.lineWidth=2; ctx.beginPath();
+  let started=false;
+  for(let i=0;i<N;i++){
+    const v=W.bend2d[i]; if(v==null){ continue; }
+    started?ctx.lineTo(X(i),Yb(v)):ctx.moveTo(X(i),Yb(v)); started=true;
+  }
+  ctx.stroke();
+  // 当前帧竖线
+  ctx.strokeStyle='rgba(250,204,21,.9)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(X(t),padT); ctx.lineTo(X(t),Hd-padB); ctx.stroke();
+  // 图例与峰值标记
+  ctx.fillStyle='rgba(244,114,182,.95)';
+  ctx.fillText('θ 峰 '+W.bend2d_peak+'°（中位 '+W.bend2d_med+'°）', padL+6, padT+14);
+  ctx.fillStyle='rgba(96,165,250,.95)';
+  ctx.fillText('ω 峰 '+W.omega2d_peak+'°/s @ '+W.omega2d_t+'s', padL+190, padT+14);
+  ctx.fillStyle='#94a3b8';
+  let lx = padL+370;
+  for(const n of ['躯干','上臂','前臂','手']){
+    const c = W.chain && W.chain[n];
+    if(c){ ctx.fillText(n+'峰 '+c.t+'s', lx, padT+14); lx += 88; }
+  }
+  ctx.fillText('右轴 ω 最大 '+Math.round(omMax)+'°/s', Wd-padR-110, padT+14);
+  ctx.fillStyle='#4b6078';
+  ctx.fillText('0s', padL, Hd-8);
+  ctx.fillText((N/W.fps).toFixed(1)+'s', Wd-padR-24, Hd-8);
+  ctx.fillText('主导臂 '+W.dom_arm, Wd-padR-110, Hd-8);
+}
+
+/* ---- C 档关节力矩曲线（OpenSim ID；无实测外力口径，只画上肢+躯干）----
+   数据来自 npz settings["T"]["series"]，12 列逐帧 Nm，比骨架帧数少 1；
+   主导臂由 settings["W"]["dom_arm"] 选 _r/_l。腰 L5/S1 量级比上肢大一个数量级，
+   单独按自身峰值缩放成灰虚线，避免把肩/肘/腕压平。下肢/骨盆力矩作废，不画。 */
+const TQ_LINES = [
+  { key:'arm_flex_S_moment',   name:'肩',       color:'rgba(248,113,113,.95)' },
+  { key:'elbow_flex_S_moment', name:'肘',       color:'rgba(250,204,21,.95)' },
+  { key:'pro_sup_S_moment',    name:'前臂旋前', color:'rgba(56,189,248,.9)' },
+  { key:'wrist_flex_S_moment', name:'腕',       color:'rgba(52,211,153,.95)' }
+];
+function drawTorque(cv, T, t){
+  const ctx = cv.getContext('2d');
+  const Wd = cv.width, Hd = cv.height;
+  ctx.clearRect(0,0,Wd,Hd);
+  ctx.fillStyle='#0a1020'; ctx.fillRect(0,0,Wd,Hd);
+  ctx.font='12px -apple-system,"Microsoft YaHei",sans-serif';
+  if(!T || !T.series || !T.series.L5_S1_Flex_Ext_moment){
+    ctx.fillStyle='#4b6078';
+    ctx.fillText('本档没有力矩数据（C 档 OpenSim 只跑 H 档 13 段）', 16, Hd/2);
+    return;
+  }
+  const side = T.dom_arm === '左' ? 'l' : 'r';
+  const lines = TQ_LINES.map(function(o){
+    const key = o.key.replace('_S_', '_'+side+'_');
+    return { name:o.name, color:o.color, arr:T.series[key] || [] };
+  });
+  const waist = T.series.L5_S1_Flex_Ext_moment || [];
+  let N = waist.length;
+  for(const o of lines) N = Math.max(N, o.arr.length);
+  if(!N) N = 1;
+  const padL=48, padR=16, padT=32, padB=28;
+  const plotW=Wd-padL-padR, plotH=Hd-padT-padB, midY=padT+plotH/2;
+  const X = i => padL + plotW*(N>1 ? i/(N-1) : 0);
+  function absmax(a){ let m=1; for(const v of a) if(typeof v==='number' && isFinite(v)) m=Math.max(m,Math.abs(v)); return m; }
+  const uMax = Math.ceil(absmax([].concat.apply([], lines.map(o=>o.arr))) * 1.1);
+  const wMax = absmax(waist);
+  const Yu = v => midY - (plotH/2) * (Math.max(-uMax,Math.min(uMax,v))/uMax);
+  const Yw = v => midY - (plotH/2)*0.7 * (Math.max(-wMax,Math.min(wMax,v))/wMax);
+  // 网格与左轴刻度（Nm）
+  ctx.lineWidth=1; ctx.strokeStyle='rgba(148,163,184,.15)';
+  for(const g of [-1,-0.5,0,0.5,1]){
+    const y=Yu(g*uMax);
+    ctx.beginPath(); ctx.moveTo(padL,y); ctx.lineTo(Wd-padR,y); ctx.stroke();
+    ctx.fillStyle='#4b6078'; ctx.fillText(String(Math.round(g*uMax)), 6, y+4);
+  }
+  ctx.strokeStyle='rgba(148,163,184,.35)'; ctx.beginPath();
+  ctx.moveTo(padL,midY); ctx.lineTo(Wd-padR,midY); ctx.stroke();
+  // 腰 L5/S1：灰虚线、单独缩放
+  ctx.setLineDash([5,4]); ctx.strokeStyle='rgba(148,163,184,.6)'; ctx.lineWidth=1.2;
+  ctx.beginPath();
+  for(let i=0;i<waist.length;i++){ const v=waist[i]||0; i?ctx.lineTo(X(i),Yw(v)):ctx.moveTo(X(i),Yw(v)); }
+  ctx.stroke(); ctx.setLineDash([]);
+  // 主导臂发力链：肩 → 肘 → 前臂 → 腕
+  for(const o of lines){
+    ctx.strokeStyle=o.color; ctx.lineWidth=1.8; ctx.beginPath();
+    let started=false;
+    for(let i=0;i<o.arr.length;i++){
+      const v=o.arr[i]; if(v==null) continue;
+      started?ctx.lineTo(X(i),Yu(v)):ctx.moveTo(X(i),Yu(v)); started=true;
+    }
+    ctx.stroke();
+  }
+  // 当前帧竖线
+  const k=Math.min(Math.max(0,t),N-1);
+  ctx.strokeStyle='rgba(250,204,21,.9)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(X(k),padT); ctx.lineTo(X(k),Hd-padB); ctx.stroke();
+  // 顶部图例：名称 + 峰值
+  ctx.fillStyle='#4b6078'; ctx.fillText('Nm', 8, padT-12);
+  let lx=padL;
+  for(const o of lines){
+    ctx.fillStyle=o.color;
+    ctx.fillText(o.name+' 峰 '+absmax(o.arr).toFixed(1), lx, padT-12);
+    lx+=110;
+  }
+  ctx.fillStyle='#94a3b8';
+  ctx.fillText('腰 L5/S1 峰 '+wMax.toFixed(0)+' Nm（虚线单独缩放）', lx, padT-12);
+  // 底部：当前帧读数 + 时间轴
+  ctx.fillStyle='#4b6078';
+  ctx.fillText('0s', padL, Hd-8);
+  ctx.fillText((N/(T.fps||30)).toFixed(1)+'s', Wd-padR-28, Hd-8);
+  let now=[];
+  for(const o of lines) now.push(o.name+' '+(typeof o.arr[k]==='number'?o.arr[k].toFixed(1):'–'));
+  now.push('腰 '+(typeof waist[k]==='number'?waist[k].toFixed(0):'–')+' Nm');
+  ctx.fillStyle='#cbd5e1';
+  ctx.fillText('当前帧 '+now.join('  '), padL+30, Hd-8);
+}
+
+function render(){
+  const it = D.items[idx];
+  if(it._fitted !== true){ fitFor(it); it._fitted = true; }
+  const j = it.j[t] || it.j[0];
+  const kp = it.kp ? it.kp[t] : null;
+  const bb = it.bbx ? it.bbx[t] : null;
+
+  const hasVid = !!((D.videos || {})[clipKeyOf(it)]);
+  draw2d(q('c2d'), kp, bb, it.width||1280, it.height||720, hasVid ? null : IMG[it.name]);
+  // ensure=false：自动取景只在 fitFor / 双击复位时做，滚轮放大后拖动不许把用户缩放拉回去
+  draw3D(q('c3d'), j, false, handJAt(it, t), handBonesAt(it), handStatesAt(it, t));
+  drawCurve(q('c_curve'), it.wrist, t);
+  drawTorque(q('c_torque'), it.torque, t);
+
+  q('pos').textContent = '第 ' + (t+1) + ' / ' + it.frames + ' 帧（源帧 ' +
+      (it.first_frame + t) + '）';
+  q('rng').max = it.frames - 1;
+  q('rng').value = t;
+  if(!playing) seekVideo(t);      // 播放时让视频带着骨架走，不能反过来 seek
+
+  const m = it.metrics || {};
+  const cells = [
+    ['重投影中位', fmt(m.reproj_px_median,1)+' px'],
+    ['折 1920 宽', fmt(m.reproj_1920_median,1)+' px'],
+    ['投影 IoU', fmt(m.iou_median,3)],
+    ['身高(鼻→踝)', fmt(m.height_m)+' m'],
+    ['骨长 CV', fmt(m.bone_cv,4)],
+    ['着地离散', fmt(m.ground_dev_m,4)+' m'],
+    ['深度', fmt(m.depth_mean_m)+'±'+fmt(m.depth_std_m)+' m'],
+    ['焦距', fmt(it.focal,0)],
+  ];
+  q('meta').innerHTML = cells.map(([k,v])=>
+    '<div class="kv"><b>'+k+'</b><span>'+v+'</span></div>').join('');
+
+  const fs = it.focal_source;
+  if(fs==='pnp') badge(q('badge'), '球台标定焦距', 't-ok');
+  else if(fs==='estimate') badge(q('badge'), '无标定·尺度不可信', 't-bad');
+  else if(fs==='manual') badge(q('badge'), '手动指定焦距', 't-warn');
+  else badge(q('badge'), fs||'未知', 't-warn');
+
+  updateNoteCtx();
+  const F = it.F;
+  const fNote = (F && tagOf(it.method)==='F')
+    ? '<div style="border-left:3px solid #22d3ee;padding:6px 8px;margin:4px 0 6px;background:rgba(34,211,238,.08)">'+
+      '<b>脚是按人体比例估的</b>（这段下肢没入镜，踝点不可用）：'+
+      '小腿 = '+ (F.r_used||F.r||1.07).toFixed(3) +' × 大腿（大腿 '+ (F.L1||'—') +' cm → 小腿 '+ (F.L2||'—') +' cm；'+
+      (F.r_src==='clip' ? '这个比例是<b>本段自己量</b>的，'+F.r_frames+' 帧踝在画面里'
+       : F.r_src==='video' ? '本段踝 0 帧可见，用<b>同视频同一人</b>实测的 '+F.r_used.toFixed(3)+'（'+F.r_frames+' 帧）'
+       : '本段和同视频都没有踝可见帧，用<b>全局实测</b> 1.070（来自 v21 四段 367 帧）')+'）；'+
+      '踝关节离地 '+ (F.ah||'—') +' cm = 0.16 × 大腿（物理比例，不是量出来的）。'+
+      '脚钉在 z = 地面 + 踝高 上（地面 '+(F.ground==null?'—':F.ground.toFixed(3))+' m，'+
+      (F.ground_source==='pnp'?'球台标定':'平面拟合·绝对高度不可信')+'）。'+
+      '<br>整体下沉 '+ (F.drop==null?'—':F.drop.toFixed(1)) +' cm；'+
+      '膝被重解、位移中位 '+ (F.knee_shift? Math.max(F.knee_shift[0],F.knee_shift[1]).toFixed(1):'—') +' cm；'+
+      '抬脚占 '+ (F.lift? Math.round(Math.max(F.lift[0],F.lift[1])*100):0) +'% 帧；'+
+      '踝高偏差 '+ (F.z_err==null?'—':F.z_err.toFixed(3)) +' cm（构造保证 =0）、骨长误差 '+ (F.bone_err==null?'—':F.bone_err.toFixed(3)) +' mm；'+
+      '最低点离地 0.000 cm。'+
+      (F.lifted? '<br>有 <b>'+F.lifted+'</b> 帧腿够不到目标（脚吊空，不是没钉住，是几何上到不了）。' : '')+
+      (F.knee_vis!=null && F.knee_vis<0.5 ? '<br><span style="color:#f59e0b">⚠ 这段连膝盖都只有 '+Math.round(F.knee_vis*100)+'% 的帧可见 —— 整条腿都是估的，只能看大概。</span>' : '')+
+      '</div>'
+    : '';
+  const G = it.G;
+  const gNote = (G && tagOf(it.method)==='G')
+    ? '<div style="border-left:3px solid #a3e635;padding:6px 8px;margin:4px 0 6px;background:rgba(163,230,53,.08)">'+
+      '<b>G 档 = 在 F 上「先定脚、再定胯、最后解膝」</b>（'+ (G.rounds||'—') +' 轮）：'+
+      '脚踝竖直方向精确（低于地面 '+ (G.below==null?'—':G.below.toFixed(4)) +' cm），'+
+      '腿的 4 根骨长误差 '+ (G.bone==null?'—':G.bone.toFixed(4)) +' mm（IK 用固定骨长，构造保证）。'+
+      '<br>踩地段：<b>钉住 '+((G.frozen||[0,0])[0]+(G.frozen||[0,0])[1])+' 个</b>（段内漂 &lt;12 cm，脚一点不动）、'+
+      '保留 '+((G.kept||[0,0])[0]+(G.kept||[0,0])[1])+' 个（漂得多，说明那段人真的走了，不改）。'+
+      '踩地帧上踝的最大逐帧位移 '+ (G.step?G.step[2].toFixed(2):'—') +' cm。'+
+      '<br>胯相对 F 最多挪 '+ (G.root_move?G.root_move[1].toFixed(1):'—') +' cm，'+
+      '卡在速度上限的帧占 '+ (G.at_vmax==null?'—':G.at_vmax.toFixed(1)) +'%；'+
+      '腿够不到目标 '+ (G.unreach||0) +' 帧。'+
+      (G.dirty? '<br>脏数据（锁错人）剔除 '+G.dirty+' 帧，删成 '+G.segs+' 段。' : '')+
+      (G.deflicker? '<br>去闪烁填掉 '+G.deflicker+' 帧（原来「抬起 1 帧又落地」）。' : '')+
+      (G.after? '<br>踝帧间位移 中位/p95/max：'+
+        (G.before?G.before.foot.map(v=>v.toFixed(1)).join(' / '):'—')+' → <b>'+
+        G.after.foot.map(v=>v.toFixed(1)).join(' / ')+'</b> cm。' : '')+
+      '</div>'
+    : '';
+  const H = it.H;
+  const hNote = (H && tagOf(it.method)==='H')
+    ? '<div style="border-left:3px solid #f472b6;padding:6px 8px;margin:4px 0 6px;background:rgba(244,114,182,.08)">'+
+      '<b>H 档 = 置信度加权 + 生物力学约束的整段拟合</b>（'+ (H.rounds||'—') +' 轮）——'+
+      '<b>脚：着地帧是等式约束（必须贴地），抬脚帧才是单边（不许穿地）</b>；'+
+      '<br>守住的：反关节 <b>'+ (H.bend==null?'—':H.bend) +'</b> 帧、'+
+      '限位越界 <b>'+ (H.limit==null?'—':H.limit) +'</b> 帧、'+
+      '脚底穿地 <b>'+ (H.below==null?'—':H.below) +'</b> 帧、'+
+      '腿/臂骨长误差 '+(H.bone==null?'—':H.bone.toFixed(3))+' mm（躯干那几根 '+(H.bone_all==null?'—':H.bone_all.toFixed(1))+' mm 是 F 自带的不一致，非本档造成）。'+
+      '<br>代价：这是<b>从头再拟合</b>，不是微调——相对 F 的改动中位 '+
+      (H.move_p50==null?'—':H.move_p50.toFixed(1)) +' cm、最大 '+
+      (H.move_max==null?'—':H.move_max.toFixed(1)) +' cm（低置信帧允许大改，正是你要的）。'+
+      '膝角 '+ (H.knee_min==null?'—':H.knee_min.toFixed(0))+'–'+(H.knee_p50==null?'—':H.knee_p50.toFixed(0))+'°、'+
+      '重投影中位 '+(H.reproj==null?'—':H.reproj.toFixed(1))+' px。'+
+      (H.p95b!=null && H.p95a!=null? '<br><b>跳变（排除锁错人的脏帧后）</b>：'+
+        '全体关节 p95 <b>'+H.p95b.toFixed(2)+' → '+H.p95a.toFixed(2)+' cm/帧</b>；'+
+        '踝最大 <b>'+(H.amaxb==null?'—':H.amaxb.toFixed(1))+' → '+(H.amaxa==null?'—':H.amaxa.toFixed(1))+'</b> cm/帧。' : '')+
+      (H.angb && H.anga? '<br><b>关节角速度</b>（膝/肘的夹角，度/帧）：中位/p95/max '+
+        H.angb.map(v=>v.toFixed(1)).join(' / ')+' → <b>'+H.anga.map(v=>v.toFixed(1)).join(' / ')+'</b>' : '')+
+      (H.sw? '<br><b>膝盖朝向</b>（swivel，绕「髋-踝」轴的方位角）：整段转过 '+
+        Math.max(H.sw.swivel_smooth_range[0],H.sw.swivel_smooth_range[1]).toFixed(0)+'°'+
+        '（原始 '+Math.max(H.sw.swivel_raw_range[0],H.sw.swivel_raw_range[1]).toFixed(0)+'°），'+
+        '帧间最多 '+H.sw.swivel_step_max.toFixed(1)+'°/帧；膝盖位置因此被规范 '+
+        H.sw.knee_moved_max_cm.toFixed(1)+' cm（中位 '+H.sw.knee_moved_p50_cm.toFixed(1)+' cm）。'+
+        '<br><span style="color:#94a3b8">这一步只改「膝盖朝哪边凸」：髋、踝一个字节不动，'+
+        '膝角只由髋-踝距离决定所以不变，骨长按构造精确。腿太直（膝盖离轴 &lt;'+
+        '7 cm）的帧角度不可信，用前后帧插值；±75° 以内原样保留，超出部分软压到 ±90°——'+
+        '膝盖是朝前弯的关节，绕到腿后面是解剖上不可能的。</span>' : '')+
+      (H.dirty? '<br><span style="color:#94a3b8">脏帧（锁错人）'+H.dirty+' 帧已排除在统计外，原样保留未改。</span>' : '')+
+      '</div>'
+    : '';
+  /* 手部图例（用户 2026-11-10：想看到每一帧都有手，可以是推测的）。
+     推测补全 = GLAMR（CVPR 2022）遮挡补全思想的轻量版：位置永远来自骨架腕，只补手形。 */
+  const hHand = (() => {
+    /* 任务-043：h43 模式的图例必须把「看到的」和「推出来的」分开写。 */
+    if(h43On(it)){
+      const d = it.h43;
+      const rk = it.rack;
+      /* 11-13：握法两栏——最终采用（来源可能是用户确认或程序判断）+ 动作判据（前臂旋后中位） */
+      const nmG = g => (g === 'shake' ? '横板' : (g === 'pen' ? '直板' : (g === 'unsure' ? '不确定' : '—')));
+      const sgn = x => (x >= 0 ? '+' : '') + Number(x).toFixed(1) + '°';
+      /* 11-13 负责人改：动作判据有两条——前臂旋后中位、桡尺偏中位（+ = 往拇指侧）；拍柄说明按握法分开写 */
+      const rkNote = rk ? ('<br><b>拍子 = 推出来的</b>：持拍手=' + (rk.hand ? '右手' : '左手') +
+        '、握法 <b>' + nmG(rk.grip) + '</b>（' + (rk.grip_source || '程序判断') + '）' +
+        (rk.grip_auto ? ('；动作判据 <b>' + nmG(rk.grip_auto) + '</b>' +
+          (rk.twist !== null && rk.twist !== undefined ? '，前臂旋后中位 ' + sgn(rk.twist) : '') +
+          (rk.dev !== null && rk.dev !== undefined ? '、桡尺偏中位 ' + sgn(rk.dev) + '（+ 往拇指侧）' : '')) : '') +
+        '。<b>拍子的位置和朝向全部由「手的朝向 + 握法」推出来，不是在画面里看到的拍子</b>；' +
+        (rk.grip === 'pen' ? '直板：拍柄穿过虎口抵住，拍面背面贴中指/无名指/小指' :
+          '横板：拍柄夹在中指/无名指/小指与掌心之间，虎口顶住另一侧，食指贴反手面') +
+        '，整段固定、不相对手乱跳。' +
+        (rk.warn ? '<br><b>⚠ ' + rk.warn + '</b>' : '')) : '';
+      let n2 = 0, n1 = 0;
+      for(const row of d.src) for(const s of row){ if(s === 2) n2++; else if(s === 1) n1++; }
+      const tot = d.src.length * 2;
+      return '<div style="border-left:3px solid #a78bfa;padding:6px 8px;margin:4px 0 6px;background:rgba(167,139,250,.08)">'+
+        '<b>hand43 = 姿态空间跟踪的手</b>（与「现在的手」同一帧切换，<b>页面默认就是这个</b>）。'+
+        '整手朝向由前臂解剖坐标系里的三个角（旋前/旋后、腕屈/伸、桡/尺偏）跟踪，'+
+        '翻面用 Viterbi 在 5 个假设里选，手形在 MANO 姿态参数空间里做统计，所以<b>手掌长度正常、骨长恒定</b>。'+
+        '<br><b>看到的</b>：<b>位置永远是真数据</b>（腕逐帧来自 H 骨架）、清楚帧的手掌朝向与手性。'+
+        '<b>推出来的</b>：<b>手指是低维模型 + 中位手形，不是逐指观测</b>；'+
+        '握拍手的<b>改判帧</b>＝画面上分不出的两种解释（比如手心/手背、朝镜头/背镜头）里，按乒乓球常识选的那一种；'+
+        '<b>推测帧</b>＝检测信不过时，按乒乓球常识加这个人平时的握拍姿态推出来的'+
+        '（握法决定用哪一面击球、击球面不朝后、前挥时击球面迎着运动方向并朝向对面、直板习惯性旋后）；'+
+        '肘几乎伸直时旋前/旋后分不开、不做判定。'+
+        '<br><span style="color:#94a3b8">粉<b>实线</b>=观测帧、略淡=改判帧、<b>虚线</b>=推测帧（半透明，src=2，本段 '+
+        n2+'/'+tot+' 帧；改判 '+n1+'/'+tot+' 帧）。网格是每段一份中位手形模板随朝向转动，'+
+        '<b>不是逐帧重建的肉</b>；别拿它量手指或做逐指测量。</span>' + rkNote + '</div>';
+    }
+    if(!it.hand) return '';
+    let hi = null;
+    try { hi = JSON.parse(it.hand.info || '{}'); } catch(e) {}
+    return '<div style="border-left:3px solid #f472b6;padding:6px 8px;margin:4px 0 6px;background:rgba(244,114,182,.06)">'+
+      '<b>手部 21 点（每帧都有）</b>：粉<b>实线</b>=实测帧、粉<b>虚线</b>=推测补全、淡一点=插值。'+
+      '<b>指形已冻结</b>为每段中位「握姿模板」（MANO 回归的段中位：握拍手=握姿、非握拍手=放松姿）——'+
+      '<b>生物力学惯例：腕发力分析把「手+拍」当一个刚体，量的是手掌相对前臂的角度，逐指不参与</b>'+
+      '（JSSM 2020 乒乓论文在球拍上贴 3 个标记测腕角）。'+
+      '<b>朝向=服务器自监督时序模型</b>（从 HaMeR 原始观测学连续 6D 旋转，腕的下压/上抬、掌心翻转都跟着走；2D 重投影 + 时序平滑 + 前臂/滚转几何约束，不再用前臂先验顶替深度）。'+
+      '<b>位置永远是真数据</b>（腕逐帧来自骨架）。'+
+      (hi && hi.filled_frames ? '本段：检出 '+hi.attached_frames.join(' / ')+'、插值 '+
+       hi.interpolated_frames.join(' / ')+'、推测 '+hi.filled_frames.join(' / ')+' 帧（左 / 右）。' : '')+
+      '<br><span style="color:#94a3b8">推测帧的手「不动/慢慢变形」是正常的——那是先验不是观测，'+
+      '别拿它做任何测量。</span></div>';
+  })();
+  const legWarn = (it.leg_ok === false && !F)
+    ? '<div style="color:#f59e0b;margin:4px 0 2px">⚠ 本段下肢未入镜（膝在画面 ' +
+      Math.round((it.leg_knee_v||0)*100) + '% 高度、踝在 ' +
+      Math.round((it.leg_ankle_v||0)*100) + '%）：踝点是模型沿腿外推的，' +
+      '脚离地/穿地、以及 M3 的整体平移都不可信；B 档不在这种段上做。</div>'
+    : '';
+  q('noteDesc').innerHTML = fNote + gNote + hNote + hHand + legWarn +
+    '方法 <code>'+(it.method||'—')+'</code><br>' +
+    '片段 <code>v'+it.video_id+' '+it.start+'–'+it.end+'</code>，'+
+    'track <code>'+it.track_id+'</code>（'+ (it.person_confidence||'?') +'，票型 '+
+    JSON.stringify(it.votes||{}) +'）<br>' +
+    'session <code>'+ (it.session_key||'—') +'</code>，焦距 '+ fmt(it.focal,2) +
+    '（'+ (it.focal_source||'?') +'）' + (it.focal_note? '：'+it.focal_note : '') + '<br>' +
+    '3D 视图按这个人的包围球自动取景，拖动可转、滚轮可远近；' +
+    '没有 3D 真值，只能看自洽性与合理量级，不能当精度结论。';
+}
+
+
+/* ---------------- 批注：只存本机文件（任务-040 第 1 步） ---------------- */
+/* 和标注平台彻底分家：这页里没有任何发往标注平台（端口 / 域名 / 接口）的代码。
+   localStorage 里存成「一条批注一个键」的对象——只有这样 review35_autosave.js
+   才能把它当「已判行」合并，也才能用「变少不覆盖」的规矩护住已经写下的批注。
+   真正的落盘由本机小程序（127.0.0.1:8765）做，见 analysis/review35_server.py。 */
+const NKEY = 'pp040_notes';
+let memNotes = {};
+let lsOK = true;
+
+function loadNotes(){
+  try {
+    const raw = localStorage.getItem(NKEY);
+    const o = raw ? JSON.parse(raw) : {};
+    return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+  } catch(_) { lsOK = false; return Object.assign({}, memNotes); }
+}
+let noteStore = loadNotes();
+
+function persistNotes(){
+  try { localStorage.setItem(NKEY, JSON.stringify(noteStore)); }
+  catch(_) { lsOK = false; memNotes = Object.assign({}, noteStore); }
+}
+/* 2026-11-18 修：以前只返回值、不带键，删除按钮里 delete noteStore[n.id] 拿到的是
+   undefined（从判断文件合并进来的条目本身没有 id 字段），点了 × 什么也不删。键就是 id。 */
+function notesList(){ return Object.keys(noteStore).map(k => Object.assign({ id: k }, noteStore[k])); }
+
+function escHtml(s){
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+function tagOf(method){
+  const mm = method || '';
+  if(mm.indexOf('M3_')===0) return 'M3';
+  if(mm.indexOf('M0_')===0) return 'M0';
+  if(mm.indexOf('B_')===0) return 'B';
+  if(mm.indexOf('F_')===0) return 'F';
+  if(mm.indexOf('G_')===0) return 'G';
+  if(mm.indexOf('H_')===0) return 'H';
+  return 'M2';
+}
+function curCtx(){
+  const it = D.items[idx];
+  return {
+    method: it.method || '', video_id: it.video_id,
+    start: it.start, end: it.end,
+    frame: (it.first_frame || 0) + t,   // 源视频帧号
+    clip_frame: t,
+    it_idx: idx, name: it.name
+  };
+}
+/* 批注里存了片段定位（video_id/start/end/method），优先按定位找；
+   找不到才退回存下来的下标——换方案、重排都不会跳错。 */
+function itemIdxFor(n){
+  const i = D.items.findIndex(it => it.video_id === n.video_id &&
+    it.start === n.start && it.end === n.end &&
+    (!n.method || it.method === n.method));
+  if(i >= 0) return i;
+  return (typeof n.it_idx === 'number' && n.it_idx >= 0 && n.it_idx < D.items.length) ? n.it_idx : 0;
+}
+
+function renderNotes(){
+  const list = notesList();
+  q('noteCount').textContent = '批注 ' + list.length + ' 条';
+  const box = q('noteList');
+  if(!list.length){
+    box.innerHTML = '<div style="color:#4b6078;font-size:12px;padding:8px 4px">' +
+      '还没有批注。写完回车就存进本机文件（右上角出现绿字「已存」就是落盘了）。</div>';
+    return;
+  }
+  box.innerHTML = list.map((n, i) =>
+    '<div class="note-item" data-i="' + i + '" title="点击跳到这一帧">' +
+      '<span class="nmeta">' + tagOf(n.method) + ' v' + n.video_id + ' · 帧' + n.frame + '</span>' +
+      '<span class="txt">' + escHtml(n.text) + '</span>' +
+      '<button data-del="' + i + '" title="删除">×</button></div>').join('');
+  box.querySelectorAll('[data-del]').forEach(b => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const n = list[+b.dataset.del];
+      if(!n) return;
+      delete noteStore[n.id];
+      persistNotes(); renderNotes(); flash('已删除');
+    };
+  });
+  box.querySelectorAll('.note-item').forEach(row => {
+    row.onclick = () => {
+      const n = list[+row.dataset.i];
+      if(!n) return;
+      gotoItem(itemIdxFor(n));
+      t = Math.min(n.clip_frame || 0, (D.items[idx].frames || 1) - 1);
+      yaw = -1.55; pitch = 0.55; fitFor(D.items[idx]);
+      render();
+    };
+  });
+}
+function flash(msg){
+  const el = q('noteFlash');
+  el.textContent = msg || '已保存';
+  el.classList.add('on');
+  clearTimeout(el._t);
+  el._t = setTimeout(()=> el.classList.remove('on'), 1400);
+}
+/* txtOverride：点标签时直接把标签当正文存，不用打字 */
+function addNote(txtOverride){
+  const inp = q('noteInput');
+  const txt = String(txtOverride || inp.value).trim();
+  if(!txt) return;
+  const c = curCtx();
+  const id = 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  noteStore[id] = Object.assign({ id: id, ts: new Date().toISOString(), text: txt }, c);
+  persistNotes();          // 共用脚本会顺手把它写进本机文件
+  renderNotes();
+  if(!txtOverride) inp.value = '';
+  flash('已记：' + txt);
+  if(!txtOverride) inp.focus();
+}
+function exportNotes(){
+  const list = notesList();
+  if(!list.length){ flash('还没有批注'); return; }
+  const name = '任务040-批注-' + new Date().toISOString().slice(0,16).replace(/[:T]/g,'') + '.json';
+  const blob = new Blob([JSON.stringify(list, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name; a.click();
+  setTimeout(()=> URL.revokeObjectURL(a.href), 3000);
+  flash('已导出 ' + list.length + ' 条');
+}
+function updateNoteCtx(){
+  const c = curCtx();
+  q('noteCtx').textContent = '这条会记在：' + tagOf(c.method) + ' · v' + c.video_id + ' ' +
+    c.start + '–' + c.end + ' · 源帧 ' + c.frame + '（片段内第 ' + (c.clip_frame + 1) + ' 帧）' +
+    (lsOK ? '' : ' · 浏览器禁用了本地存储，请及时导出');
+}
+q('noteInput').addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); addNote(); }
+});
+q('btnExport').onclick = exportNotes;
+q('btnMesh').onclick = () => {
+  meshOn = !meshOn;
+  q('btnMesh').textContent = '手掌网格: ' + (meshOn ? '开' : '关');
+  render();
+};
+q('btnRacket').onclick = () => {
+  racketOn = !racketOn;
+  q('btnRacket').textContent = '拍子: ' + (racketOn ? '显示' : '隐藏');
+  render();
+};
+q('btnLeftFree').onclick = () => {
+  leftFree = !leftFree;
+  q('btnLeftFree').textContent = '左手: ' + (leftFree ? '原始(清洗)' : '精修');
+  render();
+};
+/* 任务-043：同一帧切两种手。只换数据源，不动 t / 视角 / 缩放；默认 hand43（第 5 步改）。
+   没有 h43 数据的段（非 H 档）切过去时给出提示、停在原来的手。 */
+q('btnHandMode').onclick = () => {
+  const it = D.items[idx];
+  /* 2026-11-18 修：这段没有 hand43 数据时，两个方向都不切。
+     以前只拦「切到 hand43」，切到「现在的手」是放行的——全局状态就停在那儿，
+     换到有 hand43 的段按钮显示「现在的手」，看着像默认值丢了（e2e 也踩到）。 */
+  if(!(it && it.h43)){
+    q('btnHandMode').textContent = '手: 本段无 hand43';
+    setTimeout(() => { q('btnHandMode').textContent = '手: ' + (handMode === 'h43' ? 'hand43' : '现在的手'); }, 1200);
+    return;
+  }
+  handMode = (handMode === 'now') ? 'h43' : 'now';
+  q('btnHandMode').textContent = '手: ' + (handMode === 'h43' ? 'hand43' : '现在的手');
+  render();
+};
+q('syncState').textContent = '批注只存本机文件';
+q('syncState').style.color = '#6b82a0';
+
+/* 一键标签 = 「这一段该看什么」的清单。点一下立刻存一条，正文就是标签本身，
+   后面按标签就能统计（哪类问题最多、哪些片段不可用）。 */
+const CHIPS = [
+  ['锁错人', ''],
+  ['左右翻面', ''],
+  ['反关节', ''],
+  ['脚穿地/离地', ''],
+  ['抖动/跳变', ''],
+  ['尺度离谱', ''],
+  ['手肘/手腕别扭', ''],
+  ['✓ 可用', 'ok'],
+  ['✗ 不可用', 'bad'],
+];
+q('chips').innerHTML = CHIPS.map(([t2, cls], i) =>
+  '<button data-i="' + i + '" class="' + cls + '">' + t2 + '</button>').join('');
+q('chips').querySelectorAll('button').forEach(b => {
+  b.onclick = () => addNote(CHIPS[+b.dataset.i][0]);
+});
+
+/* 片段分组：同一个 video+start+end 只在下拉里出现一次，
+   它跑过的方案（M2/M3/M0）变成上面那排按钮。原先 30 项里一半是同片段重复，
+   看着像列表出错，其实只是方法不同。 */
+const CLIPS = (function(){
+  const map = new Map(), out = [];
+  D.items.forEach((it, i) => {
+    const k = it.video_id + '_' + it.start + '_' + it.end;
+    if(!map.has(k)){
+      const g = {key: k, video_id: it.video_id, start: it.start, end: it.end,
+                 track: it.track_id, frames: it.frames, items: []};
+      map.set(k, g); out.push(g);
+    }
+    map.get(k).items.push({i: i, tag: tagOf(it.method)});
+  });
+  return out;
+})();
+let clipIdx = 0;
+
+function buildSel(){
+  const sel = q('sel');
+  sel.innerHTML = CLIPS.map((c, ci) =>
+    'v'+c.video_id+' '+c.start+'–'+c.end+'  trk'+c.track+'  ('+c.frames+'帧)' +
+    (c.items.length > 1 ? '  · '+c.items.map(x=>x.tag).join('/') : '')
+  ).map((s, ci) => '<option value="'+ci+'">'+s+'</option>').join('');
+  sel.onchange = () => {
+    stopPlay();
+    clipIdx = +sel.value;
+    idx = CLIPS[clipIdx].items[0].i;
+    t = 0;
+    yaw = -1.55; pitch = 0.55;      // 换片段回到默认视角
+    buildMethods();
+    setClipVideo();
+    fitFor(D.items[idx]);
+    render();
+  };
+}
+
+/* 方案按钮：切换时保留当前帧和视角，方便同一帧直接对比 */
+function buildMethods(){
+  const box = q('methods'), c = CLIPS[clipIdx];
+  if(!c || c.items.length < 2){ box.innerHTML = ''; return; }
+  box.innerHTML = c.items.map(x =>
+    '<button data-i="'+x.i+'" class="'+(x.i === idx ? 'on' : '')+'">'+x.tag+'</button>'
+  ).join('');
+  box.querySelectorAll('button').forEach(b => {
+    b.onclick = () => {
+      idx = +b.dataset.i;
+      t = Math.min(t, (D.items[idx].frames || 1) - 1);   // 两方案帧数可能差一点
+      buildMethods();
+      render();
+    };
+  });
+  updateHandBtn();
+}
+
+/* 非 H 档没有 hand43 数据时，按钮文案要说清楚（否则会以为切了却还是原来的手） */
+function updateHandBtn(){
+  const it = D.items[idx];
+  const has = !!(it && it.h43);
+  if(handMode === 'h43' && !has) q('btnHandMode').textContent = '手: 本段无 hand43';
+  else q('btnHandMode').textContent = '手: ' + (handMode === 'h43' ? 'hand43' : '现在的手');
+}
+
+/* 跳到某个 item（批注列表点条目、或外部调用用），顺带把下拉和方法按钮对齐 */
+function gotoItem(i){
+  const ci = CLIPS.findIndex(c => c.items.some(x => x.i === i));
+  clipIdx = ci >= 0 ? ci : 0;
+  idx = i;
+  q('sel').value = clipIdx;
+  buildMethods();
+}
+
+/* ---- 交互 ---- */
+q('rng').oninput = e => { if(playing) stopPlay(); t = +e.target.value; render(); };
+q('play').onclick = ()=>{
+  const it = D.items[idx], v = q('v2d');
+  if(playing){ stopPlay(); return; }
+  playing = true; q('play').textContent = '暂停';
+  if(vidReady){
+    const fps = it.fps || 30;
+    // 播到末尾就从头
+    if(t >= it.frames - 2) { t = 0; render(); }
+    v.currentTime = Math.min(t / fps, Math.max(0, (v.duration || 0) - 0.02));
+    const pr = v.play(); if(pr && pr.catch) pr.catch(()=>{ stopPlay(); });
+    const loop = ()=>{
+      if(!playing) return;
+      const f = Math.min(it.frames - 1, Math.floor(v.currentTime * fps + 0.001));
+      if(f !== t){ t = f; render(); }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+  } else {
+    // 没视频（极少）：退回定时器翻帧
+    timer = setInterval(()=>{ t = (t+1) % it.frames; render(); }, 1000 / (it.fps || 30));
+  }
+};
+q('btnFit').onclick = ()=>{
+  const it = D.items[idx];
+  yaw = -1.55; pitch = 0.55; fitFor(it); render();
+};
+
+const cv3 = q('c3d');
+cv3.addEventListener('pointerdown', e=>{
+  drag = {x:e.clientX, y:e.clientY};
+  cv3.classList.add('drag');
+  cv3.setPointerCapture(e.pointerId);
+});
+cv3.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY;
+  yaw -= dx * 0.008;
+  pitch = Math.max(-1.45, Math.min(1.45, pitch + dy * 0.008));
+  const itH = D.items[idx];
+  draw3D(cv3, itH.j[t] || itH.j[0], false, handJAt(itH, t), handBonesAt(itH), handStatesAt(itH, t));
+});
+cv3.addEventListener('pointerup', e=>{
+  drag = null; cv3.classList.remove('drag');
+  try{ cv3.releasePointerCapture(e.pointerId); }catch(_){}
+});
+cv3.addEventListener('dblclick', ()=>{ q('btnFit').onclick(); });
+cv3.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const k = Math.exp(-e.deltaY * 0.0012);
+  const cv = q('c3d');
+  const FOC = 0.9 * Math.min(cv.width, cv.height);
+  const halfFov = Math.atan(Math.min(cv.width, cv.height)/2/FOC);
+  const rad = D.items[idx].radius || 1.0;
+  const base = rad / Math.tan(halfFov);
+  dist = Math.max(base*0.35, Math.min(base*4.0, dist * k));
+  const itW = D.items[idx];
+  draw3D(cv3, itW.j[t] || itW.j[0], false, handJAt(itW, t), handBonesAt(itW), handStatesAt(itW, t));
+}, {passive:false});
+
+buildSel(); buildMethods(); setClipVideo(); renderNotes(); render();
+</script></body></html>

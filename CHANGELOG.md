@@ -6,6 +6,23 @@
 
 ---
 
+## 2026-12-21 — H 模型顶层入口 + 四角 PnP + 边缘页说明
+
+**新增**
+- `人体3D识别/code/h_model.py`：一条命令按顺序跑全链（`calib → motion → ground → body → hand → hand3d → racket → mesh → wrist → clip → page`），阶段只对外叫「H 模型」
+- `人体3D识别/code/table_pnp_solve.py`：球台四角 + 已知台面 2.74×1.525 m 解焦距/位姿（越靠下的边越近；不用区分近远边）
+- `人体3D识别/code/hum40_view_template.html`、`ks2_page_add_items.py`：页面模板（顶部 H 上页规矩黄条）与 p032 追加条目脚本
+
+**修改**
+- `hum40_hamer.py` / `hand43_track.py` / `racket45_grip.py` / `hum40_racket45_prep.py` / `hum40_hand43_prep.py` / `hum40_mesh_export.py` / `hum40_wrist_metrics.py`：加 `--only/--one` 单段通道，单段不覆盖全量 CSV/manifest/tar
+- 以上脚本与 `hum40_batch_f.py` / `hum40_view.py`：`DATA_ROOT` 拼接路径的反斜杠改成正斜杠（原来 `"/_wb_040\npz"` 会被转义成换行）
+- `标注平台/webapp/edge_ui.html`：去掉 065 结构补标脚本引用；页面写明拖线**不用区分近边/远边**（程序按图像位置自动认）
+
+**注意**
+- 单段跑用 `h_model.py --stages ...`；全量仍按原脚本默认参数跑
+
+---
+
 ## 2026-12-16 — 权重外置与公开仓库清理
 
 **删除**

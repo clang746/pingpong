@@ -64,6 +64,9 @@ class RepoTest(unittest.TestCase):
 
     def test_single_latest_model(self):
         d = os.path.join(ROOT, "球台识别", "models")
+        if not os.path.isdir(d):
+            # 权重 2026-12-16 起外置到 ks2（见 CHANGELOG），仓库里不带 models/，条目不适用
+            self.skipTest("球台权重已外置到 ks2，仓库不含 球台识别/models/")
         pts = [f for f in os.listdir(d) if f.endswith(".pt")]
         self.assertEqual(len(pts), 1, f"球台模型应只留最新一个，实际 {pts}")
 
