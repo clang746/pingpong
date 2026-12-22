@@ -140,6 +140,23 @@ def stage_calib(ctx):
               os.path.join(DATA, "_wb_011", "session_pnp.json")):
         if os.path.exists(p):
             pnp.update(json.load(open(p, encoding="utf-8")))
+    # 2026-12-22 批量跑新场次时发现：F 的 build_session_frames 会把 _wb_032/npz/ 里**所有** M2 轨迹的场次
+    # 一起归组，表里没有的场次走 plane_fit → 踝点不够就 ValueError「点太少」（v86 的场次曾因此报错，
+    # 因为当时表里只有旧 18 场次 + 本场次）。把先前 h_model 已解出的场次（各 <run>/pnp.json）并进来，
+    # 全量表就覆盖所有已知场次。
+    hm_root = os.path.join(DATA, "_wb_040", "_h_model")
+    if os.path.isdir(hm_root):
+        for nm in sorted(os.listdir(hm_root)):
+            q = os.path.join(hm_root, nm, "pnp.json")
+            if not os.path.exists(q):
+                continue
+            try:
+                d1 = json.load(open(q, encoding="utf-8"))
+            except Exception:
+                continue
+            for k2, v2 in d1.items():
+                if k2 not in pnp:
+                    pnp[k2] = v2
     if sk in pnp:
         ctx["pnp"] = pnp[sk]
         ctx["calib_source"] = "session_pnp_ext(已有)"
