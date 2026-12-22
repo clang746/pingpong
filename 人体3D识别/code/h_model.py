@@ -631,25 +631,128 @@ def stage_wrist(ctx):
     return "W" in st
 
 
+CLIP_FPS = 30.0   # 页面/骨架统一时间轴：片段第 k 帧 = 骨架第 k 帧（item.fps=30）
+
+
+def _clip_meta(path):
+    """ffprobe 片段：返回 (fps, nb_frames, duration) 或 None。"""
+    try:
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries",
+                            "stream=r_frame_rate,nb_frames,duration", "-of", "default=nw=1", path],
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+    except Exception:
+        return None
+    d = {}
+    for line in r.stdout.decode("utf-8", "replace").splitlines():
+        if "=" in line:
+            k, v = line.split("=", 1)
+            d[k.strip()] = v.strip()
+    try:
+        num, den = (d.get("r_frame_rate", "0/1").split("/") + ["1"])[:2]
+        fps = float(num) / float(den or 1)
+    except Exception:
+        fps = 0.0
+    try:
+        nb = int(d.get("nb_frames", "-1"))
+    except Exception:
+        nb = -1
+    try:
+        dur = float(d.get("duration", "0"))
+    except Exception:
+        dur = 0.0
+    return dict(fps=fps, nb=nb, dur=dur)
+
+
+def _clip_expect(seg, start, end):
+    """该段实际有骨架的帧区间 (first_frame, n_frames)：以 npz 的 frames 为准（截断段只切前 n 帧）。"""
+    import numpy as np
+    for p in (os.path.join(DATA, "_wb_040", "npz", "H_hum40_%s.npz" % seg),
+              os.path.join(DATA, "_wb_032", "npz", "v1_hum32_%s.npz" % seg)):
+        if os.path.exists(p):
+            try:
+                d = np.load(p, allow_pickle=True)
+                if "frames" in d.files:
+                    fr = np.asarray(d["frames"])
+                    if len(fr):
+                        return int(fr[0]), int(len(fr))
+            except Exception:
+                pass
+    return int(start), int(end) - int(start) + 1
+
+
+def _cut_clip_frames(src, f0, n, out, width=620):
+    """按源帧号逐帧切 f0 .. f0+n-1，固定按 30fps 编码（cv2 顺序 grab + rawvideo 管道喂 ffmpeg）。
+
+    不能用 ffmpeg -ss/-t 按时间切：输出会沿用源视频帧率（60/50/25/24…），
+    页面按 item.fps=30 找视频 → 60fps 源骨架只走一半视频就完了（像慢动作）、25fps 源骨架先跑完。
+    2026-12-23 用户报「v179 等 3D/2D 骨架像慢动作、不同步」就是这个问题。
+    """
+    import cv2
+    cap = cv2.VideoCapture(src)
+    if not cap.isOpened():
+        raise RuntimeError("打不开源视频 %s" % src)
+    W = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    H = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    h = int(round(H * width / float(W) / 2.0)) * 2
+    for _ in range(f0):
+        if not cap.grab():
+            break
+    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24",
+           "-s", "%dx%d" % (width, h), "-r", str(int(CLIP_FPS)), "-i", "-",
+           "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+           "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart", out]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    got = 0
+    for _ in range(n):
+        ok, im = cap.read()
+        if not ok:
+            break
+        if im.shape[1] != width or im.shape[0] != h:
+            im = cv2.resize(im, (width, h), interpolation=cv2.INTER_AREA)
+        p.stdin.write(im.tobytes())
+        got += 1
+    cap.release()
+    p.stdin.close()
+    err = p.stderr.read().decode("utf-8", "replace")
+    rc = p.wait()
+    return got, rc, err
+
+
 def stage_clip(ctx):
     vid, seg = ctx["video"], ctx["seg"]
     out = os.path.join(DATA, "_wb_032", "clips", "web", "%s.mp4" % seg)
+    f0, n_exp = _clip_expect(seg, ctx["start"], ctx["end"])
     if os.path.exists(out) and not ctx["force"]:
-        print("  片段视频：已有 %s，跳过" % os.path.basename(out))
-        return True
+        m = _clip_meta(out)
+        if m and abs(m["fps"] - CLIP_FPS) < 0.05 and m["nb"] == n_exp:
+            print("  片段视频：已有 %s（30fps，%d 帧，与骨架一致），跳过" % (os.path.basename(out), m["nb"]))
+            return True
+        print("  片段视频：已有 %s 与骨架不同步（%s），重切" % (
+            os.path.basename(out), "无 ffprobe" if not m else "fps=%.2f 帧=%d，应为 30fps/%d 帧" % (m["fps"], m["nb"], n_exp)))
     row = ctx["row"]
-    dur = (ctx["end"] - ctx["start"] + 1) / float(row.get("fps") or 30.0)
-    cmd = ["ffmpeg", "-y", "-loglevel", "error", "-ss", str(ctx["start"] / float(row.get("fps") or 30.0)),
-           "-t", str(dur), "-i", row["stored_path"], "-c:v", "libx264", "-preset", "veryfast",
-           "-crf", "20", "-pix_fmt", "yuv420p", "-an", "-movflags", "+faststart",
-           "-vf", "scale=620:-2", out]
-    rc, txt = run(cmd, timeout=600, cwd=ROOT)
-    print("  片段视频：rc=%d %s" % (rc, "" if rc == 0 else txt[-300:]))
-    if rc == 0 and os.path.exists(out):
-        return True
+    src = row["stored_path"]
+    if os.path.exists(src):
+        tmp_out = out + ".tmp.mp4"
+        try:
+            got, rc, err = _cut_clip_frames(src, f0, n_exp, tmp_out)
+        except Exception as e:
+            got, rc, err = 0, 1, str(e)
+        m = _clip_meta(tmp_out) if rc == 0 else None
+        ok = rc == 0 and m and m["nb"] == n_exp and abs(m["fps"] - CLIP_FPS) < 0.05
+        print("  片段视频：逐帧切 %d 帧 @30fps rc=%d got=%d %s" % (
+            n_exp, rc, got, "" if ok else (err or "")[-200:]))
+        if ok:
+            os.replace(tmp_out, out)
+            return True
+        try:
+            os.remove(tmp_out)
+        except OSError:
+            pass
+    else:
+        print("  片段视频：源视频不在本机（%s），做不了逐帧切" % src)
     # 本机没有源视频（数据在 ks2）→ 用 /edge 抽帧图里属于该段的帧做 1 秒静帧片段
     note = _still_clip(ctx, out)
-    print("  片段视频：ffmpeg 失败（rc=%d），%s" % (rc, note))
+    print("  片段视频：逐帧切失败，%s" % note)
     return os.path.exists(out)
 
 
