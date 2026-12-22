@@ -22,6 +22,16 @@
 输出与 session_pnp.json 同结构（video/size/focal/R/t/err_px/cam_z/handed/long01/corners），
 可直接喂给 hum40_batch_h.py --pnp。
 
+两条兜底重建（2026-12-22 并入，ADR-005 / docs/adr/0006）：
+  2. 四边齐全、有一个角落在画面外（"外推"）：4 条有效线按相邻边环序两两求交，允许交点出画；
+  3. 三线标注（"2 角 + 2 条延长边"）：视频只拍到半张台面时，标注员只拖了 3 条边——
+     两个完整角 A、B + 从 A、B 出发的两条平行延长边。用这两处边的方向（夹角）+ 已知台面
+     2.74×1.525 做透视运算重建缺的 C、D 两角（等价于"两角及以上单解，一角多解"）。
+     给定焦距 f 唯一；f 未知剩 1 个自由度，按焦距先验（已有解 log-f 中位 850@960宽、σ 0.39）
+     + "缺两角都在画面外" + 相机高 0.5–3 m / 离台心 0.8–12 m 筛几何自洽候选。
+  solve_video 每帧优先级：quad4（旧口径）> extrap4 > tri2corner；有任何一帧走旧口径出解就
+  只在 quad4 里挑，旧 131 段解逐字不变（180 段里 177 段可解，仍无解 v2/v35/v166）。
+
 用法：
   python analysis/table_pnp_solve.py --corners "[[x,y],...]" --size 1280 720
   python analysis/table_pnp_solve.py --edge-db D:/pingpong_data/_wb_048/edge_labels.db --video 21 --size 1280 720
@@ -221,11 +231,209 @@ def solve(corners, size=(1280, 720), focal_range=(200.0, 5000.0), n_grid=600,
     return out
 
 
+# --------------------------------------------------------------------------
+# 人工拖线的两条兜底重建（2026-12-22 并入，ADR-005 / docs/adr/0006）：
+#   (A) 四边齐全、有一个角落在画面外 → 按相邻边环序求交（允许角出画）
+#   (B) 三线 = 2 个完整角 + 2 条指向未拍半区的延长边 → 透视重建缺的两角
+# 只有现状「两两交点 → 画面内凸包 4 点 → solve()」失手时才走；已能解的帧结果不变。
+# --------------------------------------------------------------------------
+_TRI_FS = np.exp(np.linspace(np.log(250.0), np.log(4000.0), 500))   # 960 宽画幅的焦距网格
+_TRI_F_MED, _TRI_F_SIG = 850.0, 0.39    # 已有 98 条解的 log-f 先验（中位 850，乘性 1σ ×1.47）
+
+
+def _extrap_quads(segs, Wi, Hi):
+    """4 条有效线按相邻边环序求交，允许交点在画面外（ADR-005 D4）。
+
+    现状要求交点落在线段外推 ±30%（t∈[-0.3,1.3]）且画面内凸包恰好 4 顶点；出一个画角就凑不出。
+    这里对 4 条线试三种环序，只要求围成凸四边形（面积≥900 px²、顶点在 ±3 画幅内）。
+    """
+    if len(segs) != 4:
+        return []
+    out = []
+    for ring in ((0, 1, 2, 3), (0, 1, 3, 2), (0, 2, 1, 3)):
+        pts = []
+        ok = True
+        for k in range(4):
+            p = _line_inter(segs[ring[k]], segs[ring[(k + 1) % 4]])
+            if p is None:
+                ok = False
+                break
+            pts.append(p)
+        if not ok:
+            continue
+        P = np.array(pts, float)
+        crs = []
+        for k in range(4):
+            o, a, b = P[k], P[(k + 1) % 4], P[(k + 2) % 4]
+            crs.append((a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]))
+        if not (all(c > 1e-6 for c in crs) or all(c < -1e-6 for c in crs)):
+            continue
+        area = 0.5 * abs(sum(P[k][0] * P[(k + 1) % 4][1] - P[(k + 1) % 4][0] * P[k][1]
+                             for k in range(4)))
+        if area < 900.0:
+            continue
+        if (np.any(P[:, 0] < -3 * Wi) or np.any(P[:, 0] > 4 * Wi)
+                or np.any(P[:, 1] < -3 * Hi) or np.any(P[:, 1] > 4 * Hi)):
+            continue
+        out.append(P)
+    return out
+
+
+def _tri_build(segs):
+    """3 条有效线段 → (A, B, farA, farB) 或 None。
+
+    三线结构 = 两个共享端点的角 A、B（已标边 AB） + 两条从 A、B 出发、指向未拍半区的
+    延长边（farA、farB 是它们各自不接角的自由端）。
+    """
+    if len(segs) != 3:
+        return None
+    S = [(np.asarray(a, float), np.asarray(b, float)) for a, b in segs]
+    pts = []
+    for i, (a, b) in enumerate(S):
+        for e, p in enumerate((a, b)):
+            hit = None
+            for k, (q, l) in enumerate(pts):
+                if np.linalg.norm(p - q) < 6.0:
+                    hit = k
+                    break
+            if hit is None:
+                pts.append([np.array(p), [(i, e)]])
+            else:
+                pts[hit][1].append((i, e))
+    shared = [(p, l) for p, l in pts if len(l) == 2]
+    if len(shared) != 2:
+        return None
+    (pA, lA), (pB, lB) = shared
+    iA = set(i for i, _ in lA)
+    iB = set(i for i, _ in lB)
+    link = list(iA & iB)
+    if len(link) != 1:
+        return None
+    eA = list(iA - {link[0]})[0]
+    eB = list(iB - {link[0]})[0]
+
+    def far(si, c):
+        a, b = S[si]
+        return b if np.linalg.norm(a - c) < 6.0 else a
+
+    return pA, pB, far(eA, pA), far(eB, pB)
+
+
+def _tri_recon(A, B, farA, farB, f, L, Wd, Wi, Hi):
+    """给定焦距 f（像素）由 2 角 + 2 条平行延长边重建另两角 C、D（ADR-005 D1）。
+
+    A、B 相邻两角；AB 真实长 L；延长方向真实长 Wd；两条延长边所在直线的交点是该方向灭点。
+    返回 dict(C, D, h, d)（h 相机高、d 离台心，均在以 A 为原点的台面系）或 None。
+    """
+    cx, cy = Wi / 2.0, Hi / 2.0
+    la = np.cross([A[0], A[1], 1.0], [farA[0], farA[1], 1.0])
+    lb = np.cross([B[0], B[1], 1.0], [farB[0], farB[1], 1.0])
+    v = np.cross(la, lb)
+    Ki = np.array([[1.0 / f, 0, -cx / f], [0, 1.0 / f, -cy / f], [0, 0, 1.0]])
+    ra = Ki @ [A[0], A[1], 1.0]; ra /= np.linalg.norm(ra)
+    rb = Ki @ [B[0], B[1], 1.0]; rb /= np.linalg.norm(rb)
+    if abs(v[2]) > 1e-12:
+        Y = Ki @ np.array([v[0] / v[2], v[1] / v[2], 1.0])
+    else:
+        Y = Ki @ np.array([v[0], v[1], 0.0])
+    nY = np.linalg.norm(Y)
+    if nY < 1e-12:
+        return None
+    Y /= nY
+    if abs(v[2]) > 1e-12:
+        vimg = v[:2] / v[2]
+        if np.dot(vimg - A, farA - A) < 0:
+            Y = -Y
+    elif np.dot(Y[:2], farA - A) < 0:
+        Y = -Y
+    n = np.cross(ra, rb); nn = np.linalg.norm(n)
+    if nn < 1e-12:
+        return None
+    n /= nn
+    X0 = np.cross(n, Y); nx = np.linalg.norm(X0)
+    if nx < 1e-12:
+        return None
+    X0 /= nx
+    M = np.stack([rb, -ra], 1)              # alpha*rb - beta*ra = L * (±X0)
+    for sgn in (1, -1):
+        sol, *_ = np.linalg.lstsq(M, L * sgn * X0, rcond=None)
+        beta, alpha = sol
+        if alpha <= 0 or beta <= 0:
+            continue
+        A3 = alpha * ra; B3 = beta * rb
+        C3 = B3 + Wd * Y; D3 = A3 + Wd * Y
+        if min(A3[2], B3[2], C3[2], D3[2]) <= 0.02:
+            continue
+
+        def pix(P):
+            return np.array([f * P[0] / P[2] + cx, f * P[1] / P[2] + cy])
+
+        ex = (B3 - A3) / np.linalg.norm(B3 - A3)
+        ez = np.cross(ex, Y); ez /= np.linalg.norm(ez)
+        h = -float(ez @ A3)
+        if h < 0:
+            ez = -ez; h = -h
+        Mrot = np.stack([ex, Y, ez], 0)
+        Ct = -Mrot @ A3
+        Ct[2] = h
+        d = float(np.hypot(Ct[0] - L / 2.0, Ct[1] - Wd / 2.0))
+        return dict(C=pix(C3), D=pix(D3), h=h, d=d)
+    return None
+
+
+def _tri_candidates(segs, size):
+    """三线重建的全部几何自洽候选（按焦距先验罚从小到大）。
+
+    f 未知剩 1 个自由度（ADR-005 如实说明）：f 网格 × 两种语义假设 E/S，
+    约束：缺的两角都在画面外（±3 画幅内）、相机高 0.5–3 m、离台心 0.8–12 m；
+    先验罚 = (log(f/850)/0.39)^2。
+    """
+    st = _tri_build(segs)
+    if st is None:
+        return []
+    A, B, farA, farB = st
+    Wi, Hi = float(size[0]), float(size[1])
+    inside = lambda p: (0.0 <= p[0] <= Wi) and (0.0 <= p[1] <= Hi)
+    good = []
+    for name, L, Wd in (("E", TABLE_W, TABLE_L), ("S", TABLE_L, TABLE_W)):
+        for f in _TRI_FS:
+            r = _tri_recon(A, B, farA, farB, float(f), L, Wd, Wi, Hi)
+            if r is None:
+                continue
+            c, d2 = r["C"], r["D"]
+            if not (-3 * Wi <= c[0] <= 4 * Wi and -3 * Hi <= c[1] <= 4 * Hi):
+                continue
+            if not (-3 * Wi <= d2[0] <= 4 * Wi and -3 * Hi <= d2[1] <= 4 * Hi):
+                continue
+            if inside(c) or inside(d2):
+                continue
+            if not (0.5 <= r["h"] <= 3.0 and 0.8 <= r["d"] <= 12.0):
+                continue
+            pen = (math.log(float(f) / _TRI_F_MED) / _TRI_F_SIG) ** 2
+            good.append(dict(f=float(f), hyp=name, C=c, D=d2, h=r["h"], d=r["d"], pen=pen,
+                             quad=np.array([A, B, c, d2], float)))
+    good.sort(key=lambda g: g["pen"])
+    return good
+
+
+def _solve_key(sol):
+    """solve() 结果的比较键：第一档按 err 最小，第二档按 score 最小。"""
+    tier = sol.get("tier", 1)
+    if tier == 1:
+        return (0, float(sol["err_px"]))
+    return (1, float(sol.get("score", sol["err_px"])))
+
+
 def solve_video(db_path, video_id, size=None, frame_ids=None, top=5, dim_by_frame=None):
     """一段视频的多帧四角联合求解：逐帧求四角 + solve，第一档解里取 err 最小（无则取第二档）。
 
     为什么逐帧：corners_from_edge_db 只返回"第一个能凑出 4 角的帧"，那一帧可能画得差/太扁
     （v199 f49 解不出但 f362 能解；v49 11 帧 10 帧能解；v36 27 帧里 f2126 能解）。
+
+    每帧三条路（前一条出解就不走后一条）：
+      1. quad4    两两交点（外推 ±30%）→ 画面内凸包 4 点 → solve()（旧口径，结果不变）
+      2. extrap4  4 条有效线按相邻边环序求交、允许角出画 → solve()（ADR-005 D4）
+      3. tri2corner 3 条有效线 = 2 角 + 2 条延长边 → 透视重建缺角 → solve()（ADR-005 D1–D3）
     返回 dict：{best: 帧结果 or None, n_quads, n_frames, n_tier1, n_tier2, tried}
     """
     con = sqlite3.connect("file:%s?mode=ro" % db_path.replace("\\", "/"), uri=True)
@@ -251,6 +459,11 @@ def solve_video(db_path, video_id, size=None, frame_ids=None, top=5, dim_by_fram
         segs = by.get(fid, [])
         if not segs:
             continue
+        sz = size
+        if sz is None:
+            sz = (dim_by_frame or {}).get(fid, (960, 540))
+        sol = None
+        method = None
         pts = []
         for i in range(len(segs)):
             for j in range(i + 1, len(segs)):
@@ -272,24 +485,72 @@ def solve_video(db_path, video_id, size=None, frame_ids=None, top=5, dim_by_fram
             if not any(np.linalg.norm(pp - u) < 3.0 for u in uniq):
                 uniq.append(pp)
         hull = _convex_hull4(uniq) if len(uniq) >= 4 else None
-        if hull is None:
-            tried.append(dict(frame=fid, ok=False, why="凑不出 4 角（%d 顶点）" % len(uniq)))
-            continue
-        sz = size
-        if sz is None:
-            sz = (dim_by_frame or {}).get(fid, (960, 540))
-        sol = solve(hull, sz)
+        if hull is not None:
+            s0 = solve(hull, sz)
+            if s0 is not None:
+                sol = dict(s0)
+                sol["method"] = "quad4"
+                method = "quad4"
+        # (2) 四边齐全、角出画：环序求交外推
+        if sol is None and len(segs) == 4:
+            for P in _extrap_quads(segs, float(sz[0]), float(sz[1])):
+                s2 = solve(P, sz)
+                if s2 is not None and (sol is None or _solve_key(s2) < _solve_key(sol)):
+                    sol = dict(s2)
+                    sol["method"] = "extrap4"
+                    sol["corners"] = np.asarray(sol["corners"], float).tolist()
+                    method = "extrap4"
+        # (3) 三线 = 2 角 + 2 条延长边：透视重建缺角
+        if sol is None and len(segs) == 3:
+            cands = _tri_candidates(segs, sz)
+            if cands:
+                fs = sorted(g["f"] for g in cands)
+                # f 有 1 个自由度：取可行区间的 最小/四分位/中位/上四分位/最大 + 先验中位 850 附近的代表点
+                # （个别 f 下重建四角会让 solve() 的「近边按 y」排序失效，换相邻 f 即正常，如 v154/v171）
+                tgts = [fs[0], fs[len(fs) // 4], fs[len(fs) // 2], fs[(3 * len(fs)) // 4], fs[-1], _TRI_F_MED]
+                pick = []
+                for t in tgts:
+                    g = min(cands, key=lambda g2: abs(math.log(g2["f"]) - math.log(max(t, 1.0))))
+                    if all(abs(g["f"] - q["f"]) > 1e-9 for q in pick):
+                        pick.append(g)
+                pick.sort(key=lambda g: g["pen"])   # 先验罚从小到大：优先焦距贴近中位 850 的候选
+                for g in pick:
+                    s2 = solve(g["quad"], sz)
+                    if s2 is None:
+                        continue
+                    s2 = dict(s2)
+                    s2["method"] = "tri2corner"
+                    s2["tri"] = dict(hyp=g["hyp"], f=round(g["f"], 1), h=round(float(g["h"]), 3),
+                                     d=round(float(g["d"]), 3), f_lo=round(fs[0], 1),
+                                     f_hi=round(fs[-1], 1), pen=round(g["pen"], 3))
+                    # 重建四角的重投影误差≈0 是构造出来的，不能拿 err 比；按「先验最近」取第一个能解的。
+                    sol = s2
+                    method = "tri2corner"
+                    break
         if sol is None:
-            tried.append(dict(frame=fid, ok=False, why="4 角但 solve 不过（err>6 或先验离太远）"))
+            tried.append(dict(frame=fid, ok=False,
+                              why="解不出（%d 条有效线：两两求交/环序外推/三线重建均无解）" % len(segs)))
             continue
         tried.append(dict(frame=fid, ok=True, sol=sol, err=sol["err_px"], score=sol.get("score"),
                           tier=sol.get("tier", 1), focal=sol["focal"], dist=sol["dist_m"],
-                          cam_z=sol["cam_z"], chosen=sol["chosen"]))
+                          cam_z=sol["cam_z"], chosen=sol["chosen"], method=method,
+                          pen=(sol.get("tri") or {}).get("pen", 0.0)))
     ok = [t for t in tried if t["ok"]]
+    # 优先级：quad4 > extrap4 > tri2corner。只要有任何一帧走旧口径 quad4 出了解，就只在 quad4 里挑
+    # （与改动前逐字一致，不用重建解去顶掉旧解——重建四角的 err≈0 是构造出来的，不能跨方法比 err）。
+    for m in ("quad4", "extrap4", "tri2corner"):
+        sub = [t for t in ok if t.get("method") == m]
+        if sub:
+            ok = sub
+            break
     t1 = [t for t in ok if t.get("tier", 1) == 1]
     t2 = [t for t in ok if t.get("tier", 1) == 2]
     t1.sort(key=lambda t: t["err"])
     t2.sort(key=lambda t: t["score"])
+    if ok and ok[0].get("method") == "tri2corner":
+        # 三线重建：err 是构造的，按先验罚（焦距离中位 850 多近）取，其次才看 err。
+        t1.sort(key=lambda t: (t.get("pen", 0.0), t["err"]))
+        t2.sort(key=lambda t: (t.get("pen", 0.0), t["score"] or t["err"]))
     best = t1[0] if t1 else (t2[0] if t2 else None)
     return dict(best=best, n_quads=len(ok), n_frames=len(by), n_tier1=len(t1), n_tier2=len(t2),
                 tried=tried[:top] if len(tried) > top else tried)
