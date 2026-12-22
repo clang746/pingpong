@@ -167,25 +167,39 @@ def stage_calib(ctx):
             corners, src = np.asarray(c, float), "table_calib 四角"
     except Exception:
         pass
-    # 2) /edge 拖的四条边
+    # 2) /edge 拖的四条边（逐帧扫描所有有拖线的帧，按 score 取最好的一帧；
+    #    只取首帧会把 v199/v49/v36 这种"首帧太扁解不出、后面帧能解"的段判死）
     if corners is None:
         db48 = os.path.join(DATA, "_wb_048", "edge_labels.db")
         if os.path.exists(db48):
-            c, fid = T.corners_from_edge_db(db48, ctx["video"])
-            if c is not None:
+            mpath = os.path.join(DATA, "_wb_048", "frames_manifest.json")
+            dims = {}
+            if os.path.exists(mpath):
+                mm = json.load(open(mpath, encoding="utf-8"))
+                for f in mm.get("frames", []):
+                    dims[f.get("frame_id")] = (f.get("W") or 960, f.get("H") or 540)
+            rv = T.solve_video(db48, ctx["video"], None, dim_by_frame=dims)
+            b = rv.get("best")
+            if b is not None:
                 # 拖线坐标是抽帧图（960 宽）的像素，换算到视频原始尺寸
-                mpath = os.path.join(DATA, "_wb_048", "frames_manifest.json")
-                fw, fh = 960, 540
-                if os.path.exists(mpath):
-                    mm = json.load(open(mpath, encoding="utf-8"))
-                    for f in mm.get("frames", []):
-                        if f.get("frame_id") == fid:
-                            fw, fh = f.get("W") or 960, f.get("H") or 540
-                corners = c * np.array([W / float(fw), H / float(fh)])
-                src = "/edge 拖线四角(%s)" % fid
+                fw, fh = dims.get(b["frame"], (960, 540))
+                sol = b["sol"]
+                corners = np.asarray(sol["corners"], float) * np.array([W / float(fw), H / float(fh)])
+                # 把解里的 R/t/焦距/候选按 原视频画幅 重新缩放（solve 用 960 画幅出的值）
+                k = W / float(fw)
+                sol = dict(sol)
+                sol["focal"] = round(sol["focal"] * k, 3)
+                sol["size"] = [int(W), int(H)]
+                sol["corners"] = corners.tolist()
+                if sol.get("candidates"):
+                    sol["candidates"] = [dict(c2, focal=round(c2["focal"] * k, 3)) for c2 in sol["candidates"]]
+                src = "/edge 拖线四角(%s, 逐帧扫描 %d/%d 帧可解)" % (b["frame"], rv["n_quads"], rv["n_frames"])
     if corners is None:
         raise SystemExit("标定失败：场次 %s 既不在标定表，也没有 table_calib 四角或 /edge 拖线" % sk)
-    sol = T.solve(corners, (W, H))
+    if src.startswith("/edge"):
+        pass  # sol 已在上面拿到
+    else:
+        sol = T.solve(corners, (W, H))
     if sol is None:
         raise SystemExit("标定失败：四角解不出（%s）" % src)
     entry = dict(sol)

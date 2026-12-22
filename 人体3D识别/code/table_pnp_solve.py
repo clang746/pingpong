@@ -73,31 +73,79 @@ def _solve_at(f, obj, q, Wi, Hi):
     return dict(err=err, f=float(f), R=R, t=t, cam=C)
 
 
-def _hyp(nums, size, focal_range, n_grid, require_err, name, e_horiz, e_depth, q):
-    """一个语义假设下的最优解。name: S=近边是长边(正侧机位) / E=近边是短边(端线机位)。"""
+def _hyp(size, focal_range, n_grid, require_err, name, e_horiz, e_depth, q,
+         dist_max=12.0, hard=True):
+    """一个语义假设下的最优解。name: S=近边是长边(正侧机位) / E=近边是短边(端线机位)。
+
+    hard=True（第一档，默认）：只收 err≤require_err 且相机离台 0.8–dist_max 的点——与旧口径逐字一致，
+        保证已经能解的 62 段解不变。
+    hard=False（第二档，兜底）：不硬拒，网格内取「err + 先验罚项」最小，用于扁四角这种
+        焦距-距离强耦合、好解落在硬窗外的帧（v199 f49：err=0.63px @f=3130、离台 24 m）。
+    """
     Wi, Hi = float(size[0]), float(size[1])
     obj = np.array([[0, 0, 0], [e_horiz, 0, 0], [e_horiz, e_depth, 0], [0, e_depth, 0]], float)
     fs = np.exp(np.linspace(np.log(focal_range[0]), np.log(focal_range[1]), n_grid))
+
+    def _pen(r, d):
+        pen = 0.0
+        f = float(r["f"])
+        if f > 2200.0:
+            pen += 2.5 * math.log(f / 2200.0) ** 2 * 5.0
+        elif f < 300.0:
+            pen += 2.5 * math.log(300.0 / f) ** 2 * 5.0
+        z = float(r["cam"][2])
+        if z > 3.0:
+            pen += 2.0 * math.log(z / 3.0) ** 2 * 5.0
+        elif z < 0.5:
+            pen += 2.0 * math.log(0.5 / max(z, 1e-3)) ** 2 * 5.0
+        if d > 12.0:
+            pen += 2.0 * math.log(d / 12.0) ** 2 * 5.0
+        elif d < 0.8:
+            pen += 2.0 * math.log(0.8 / max(d, 1e-3)) ** 2 * 5.0
+        return pen
+
     best = None
     for f in fs:
         r = _solve_at(float(f), obj, q, Wi, Hi)
-        if r is None or r["err"] > require_err:
+        if r is None:
             continue
         cx, cy = e_horiz / 2.0, e_depth / 2.0
         d = math.hypot(r["cam"][0] - cx, r["cam"][1] - cy)
-        if not (0.8 <= d <= 12.0):
-            continue
-        r.update(name=name, long01=(name == "S"), dist=float(d))
-        if best is None or r["err"] < best["err"]:
-            best = r
+        if hard:
+            if r["err"] > require_err or not (0.8 <= d <= dist_max):
+                continue
+            r.update(name=name, long01=(name == "S"), dist=float(d), pen=0.0, score=float(r["err"]))
+            if best is None or r["err"] < best["err"]:
+                best = r
+        else:
+            if not (0.5 <= d <= 60.0):
+                continue
+            r.update(name=name, long01=(name == "S"), dist=float(d), pen=_pen(r, d))
+            r["score"] = float(r["err"] + r["pen"])
+            if best is None or r["score"] < best["score"]:
+                best = r
     if best is None:
         return None
     lo, hi = best["f"] * 0.9, best["f"] * 1.1        # 焦距细化
     for f in np.linspace(lo, hi, 80):
         r = _solve_at(float(f), obj, q, Wi, Hi)
-        if r is not None and r["err"] < best["err"]:
-            r.update(name=name, long01=(name == "S"), dist=best["dist"])
-            best = r
+        if r is None:
+            continue
+        cx, cy = e_horiz / 2.0, e_depth / 2.0
+        d = math.hypot(r["cam"][0] - cx, r["cam"][1] - cy)
+        if hard:
+            if r["err"] > require_err or not (0.8 <= d <= dist_max):
+                continue
+            r.update(name=name, long01=(name == "S"), dist=float(d), pen=0.0, score=float(r["err"]))
+            if r["err"] < best["err"]:
+                best = r
+        else:
+            if not (0.5 <= d <= 60.0):
+                continue
+            r.update(name=name, long01=(name == "S"), dist=float(d), pen=_pen(r, d))
+            r["score"] = float(r["err"] + r["pen"])
+            if r["score"] < best["score"]:
+                best = r
     return best
 
 
@@ -117,39 +165,134 @@ def _candidate_dict(b, q, size):
 
 
 def solve(corners, size=(1280, 720), focal_range=(200.0, 5000.0), n_grid=600,
-          require_err=5.0):
+          require_err=5.0, allow_wide=True):
     """四角 + 已知尺寸 → 位姿。
 
-    注意：两种语义假设（横边是长边 / 竖边是长边）**都可能**以 <1 px 的重投影误差拟合四角
-    （四角只有 8 个约束，两种解释各有一套“合理的”相机位姿）。几何本身不定哪条边是 2.74 m，
-    需要先验来消歧。这里按「普通相机」先验自动挑一个：
-      f 在 300–2200 px（1280 宽画面 → HFOV 约 32°–130°，手机/摄像头常见），且相机高 0.5–3 m；
-    两个都满足则取重投影误差小的；都不满足则取误差小的（仍返回）。
-    返回的 dict 含 candidates（两假设的完整候选）和 chosen（推荐的 name）。
-    **真正拍板建议用人物身高/常识复核**：拿骨架（persons.npz）投影算一下站姿人高是不是 1.3–1.9 m。
+    两档：
+      第一档（与旧口径一致）：err ≤ 5 px、相机离台 0.8–12 m；两种语义假设各出一个候选，
+        先验（f 300–2200、相机高 0.5–3）满足的优先，其次取 err 最小。62 段已解视频解不变。
+      第二档（仅第一档无解时兜底，allow_wide=True）：不硬拒距离窗，在 f ∈ [200, 5000] 网格上
+        取「err + 先验罚项」最小（f 可到 5000）；接受条件 err ≤ 6 且 score ≤ 12。
+        扁四角的焦距-距离强耦合时，好解常落在 12 m 窗外（v199 f49 全局最优 err 0.63 px @f3130、
+        离台 24 m），第一档会把它判死——这是旧口径的缺陷，第二档用来接这类几何自洽的精确四角。
+    返回的 dict 含 chosen、candidates、tier（1=硬窗解, 2=兜底解）。
     """
     q = order_corners(corners)
     cands = []
     for name, e_horiz, e_depth in (("S", TABLE_L, TABLE_W), ("E", TABLE_W, TABLE_L)):
-        b = _hyp(None, size, focal_range, n_grid, require_err, name, e_horiz, e_depth, q)
+        b = _hyp(size, focal_range, n_grid, require_err, name, e_horiz, e_depth, q,
+                 dist_max=12.0, hard=True)
         if b is not None:
             cands.append(b)
+    tier = 1
+    if not cands and allow_wide:
+        for name, e_horiz, e_depth in (("S", TABLE_L, TABLE_W), ("E", TABLE_W, TABLE_L)):
+            b = _hyp(size, focal_range, n_grid, require_err, name, e_horiz, e_depth, q,
+                     dist_max=60.0, hard=False)
+            if b is not None:
+                cands.append(b)
+        tier = 2
     if not cands:
         return None
 
     def prior_ok(b):
         return (300.0 <= b["f"] <= 2200.0) and (0.5 <= b["cam"][2] <= 3.0)
 
-    pool = [b for b in cands if prior_ok(b)] or cands
-    best = min(pool, key=lambda x: x["err"])
+    if tier == 1:
+        pool = [b for b in cands if prior_ok(b)] or cands
+        best = min(pool, key=lambda x: x["err"])
+        if best["err"] > require_err:
+            return None
+    else:
+        best = min(cands, key=lambda x: x["score"])
+        if best["err"] > 6.0 or best["score"] > 12.0:
+            return None
     out = _candidate_dict(best, q, size)
     out["chosen"] = best["name"]
+    out["tier"] = tier
+    out["score"] = round(float(best.get("score", best["err"])), 3)
+    out["prior_pen"] = round(float(best.get("pen", 0.0)), 3)
     out["candidates"] = [
         dict(name=b["name"], focal=round(float(b["f"]), 3), err_px=round(float(b["err"]), 3),
              cam_z=round(float(b["cam"][2]), 3), dist_m=round(float(b["dist"]), 3),
-             prior_ok=bool(prior_ok(b)))
+             prior_ok=bool(prior_ok(b)), score=round(float(b.get("score", b["err"])), 3),
+             prior_pen=round(float(b.get("pen", 0.0)), 3))
         for b in cands]
     return out
+
+
+def solve_video(db_path, video_id, size=None, frame_ids=None, top=5, dim_by_frame=None):
+    """一段视频的多帧四角联合求解：逐帧求四角 + solve，第一档解里取 err 最小（无则取第二档）。
+
+    为什么逐帧：corners_from_edge_db 只返回"第一个能凑出 4 角的帧"，那一帧可能画得差/太扁
+    （v199 f49 解不出但 f362 能解；v49 11 帧 10 帧能解；v36 27 帧里 f2126 能解）。
+    返回 dict：{best: 帧结果 or None, n_quads, n_frames, n_tier1, n_tier2, tried}
+    """
+    con = sqlite3.connect("file:%s?mode=ro" % db_path.replace("\\", "/"), uri=True)
+    con.row_factory = sqlite3.Row
+    rows = con.execute(
+        "select frame_id, lines from edge_line where video_id=? and deleted_at is null order by id",
+        (int(video_id),)).fetchall()
+    con.close()
+    by = {}
+    for r in rows:
+        for s_ in json.loads(r["lines"]):
+            a, b = np.asarray(s_[0], float), np.asarray(s_[1], float)
+            if np.linalg.norm(a - b) < 2.0:
+                continue
+            segs = by.setdefault(r["frame_id"], [])
+            if any(min(np.linalg.norm(a - u[0]) + np.linalg.norm(b - u[1]),
+                       np.linalg.norm(a - u[1]) + np.linalg.norm(b - u[0])) < 6.0 for u in segs):
+                continue
+            segs.append((a, b))
+    fids = [frame_ids] if isinstance(frame_ids, str) else (list(frame_ids) if frame_ids else sorted(by.keys()))
+    tried = []
+    for fid in fids:
+        segs = by.get(fid, [])
+        if not segs:
+            continue
+        pts = []
+        for i in range(len(segs)):
+            for j in range(i + 1, len(segs)):
+                pp = _line_inter(segs[i], segs[j])
+                if pp is None:
+                    continue
+                ok = True
+                for sg in (segs[i], segs[j]):
+                    d = sg[1] - sg[0]
+                    L2 = float(d @ d)
+                    t = float((pp - sg[0]) @ d) / max(L2, 1e-9)
+                    if not (-0.3 <= t <= 1.3):
+                        ok = False
+                        break
+                if ok:
+                    pts.append(pp)
+        uniq = []
+        for pp in pts:
+            if not any(np.linalg.norm(pp - u) < 3.0 for u in uniq):
+                uniq.append(pp)
+        hull = _convex_hull4(uniq) if len(uniq) >= 4 else None
+        if hull is None:
+            tried.append(dict(frame=fid, ok=False, why="凑不出 4 角（%d 顶点）" % len(uniq)))
+            continue
+        sz = size
+        if sz is None:
+            sz = (dim_by_frame or {}).get(fid, (960, 540))
+        sol = solve(hull, sz)
+        if sol is None:
+            tried.append(dict(frame=fid, ok=False, why="4 角但 solve 不过（err>6 或先验离太远）"))
+            continue
+        tried.append(dict(frame=fid, ok=True, sol=sol, err=sol["err_px"], score=sol.get("score"),
+                          tier=sol.get("tier", 1), focal=sol["focal"], dist=sol["dist_m"],
+                          cam_z=sol["cam_z"], chosen=sol["chosen"]))
+    ok = [t for t in tried if t["ok"]]
+    t1 = [t for t in ok if t.get("tier", 1) == 1]
+    t2 = [t for t in ok if t.get("tier", 1) == 2]
+    t1.sort(key=lambda t: t["err"])
+    t2.sort(key=lambda t: t["score"])
+    best = t1[0] if t1 else (t2[0] if t2 else None)
+    return dict(best=best, n_quads=len(ok), n_frames=len(by), n_tier1=len(t1), n_tier2=len(t2),
+                tried=tried[:top] if len(tried) > top else tried)
 
 
 def _line_inter(s1, s2):
@@ -181,9 +324,14 @@ def corners_from_edge_db(db_path, video_id, frame_id=None):
     for r in rows:
         for s in json.loads(r["lines"]):
             a, b = np.asarray(s[0], float), np.asarray(s[1], float)
-            if np.linalg.norm(a) < 1e-6 and np.linalg.norm(b) < 1e-6:
+            # 过滤零长线（首尾同点）与近似重复线（两次拖到同一条边）
+            if np.linalg.norm(a - b) < 2.0:
                 continue
-            by.setdefault(r["frame_id"], []).append((a, b))
+            segs = by.setdefault(r["frame_id"], [])
+            if any(min(np.linalg.norm(a - u[0]) + np.linalg.norm(b - u[1]),
+                       np.linalg.norm(a - u[1]) + np.linalg.norm(b - u[0])) < 6.0 for u in segs):
+                continue
+            segs.append((a, b))
     cands = [frame_id] if frame_id else sorted(by.keys())
     for fid in cands:
         segs = by.get(fid, [])
@@ -249,14 +397,17 @@ def main():
     a = ap.parse_args()
     if a.corners:
         c = json.loads(a.corners)
+        r = solve(c, a.size)
     elif a.edge_db and a.video:
-        c, fid = corners_from_edge_db(a.edge_db, a.video, a.frame or None)
-        if c is None:
-            raise SystemExit("从 %s 的 v%d 拖线里凑不出 4 个角" % (a.edge_db, a.video))
-        print("角点来自 %s 的 %s" % (a.edge_db, fid))
+        rv = solve_video(a.edge_db, a.video, tuple(a.size), [a.frame] if a.frame else None)
+        b = rv.get("best")
+        if b is None:
+            raise SystemExit("从 %s 的 v%d 拖线里没有可解的帧（有 4 角帧 %d / %d 帧）"
+                             % (a.edge_db, a.video, rv.get("n_quads", 0), rv.get("n_frames", 0)))
+        print("最佳帧 %s（%d/%d 帧可解）" % (b["frame"], rv["n_quads"], rv["n_frames"]))
+        r = b["sol"]
     else:
         raise SystemExit("给 --corners 或 --edge-db --video")
-    r = solve(c, a.size)
     if r is None:
         raise SystemExit("解不出（重投影>3px 或相机在台下）")
     print(json.dumps(r, ensure_ascii=False, indent=1))
