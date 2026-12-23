@@ -7,7 +7,7 @@ import sys
 import numpy as np
 from paths import DATA_ROOT
 
-D = "D:/pingpong_data/_wb_050"
+D = DATA_ROOT + "/_wb_050"
 CMP = os.path.join(D, "d_compare2.json")
 EH = os.path.join(D, "eval_H.json")
 GTF = os.path.join(D, "stab", "gt_quad.json")

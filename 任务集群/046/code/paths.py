@@ -13,15 +13,14 @@
 ## 怎么配
 
     PINGPONG_DATA=/srv/pingpong/data        # Linux 服务器
-    PINGPONG_DATA=E:\\pingpong_data          # 开发机(也是不设时的默认)
+    PINGPONG_DATA=D:/pingpong_data          # 仅本机备份/核对时显式指定
 """
 
 import os
 
-# 不设环境变量时:Windows 上沿用原来的 E:\pingpong_data(开发机不用改任何东西),
-# 其他系统退到 /srv/pingpong/data。
-_DEFAULT = (r"E:\pingpong_data" if os.name == "nt"
-            else "/srv/pingpong/data")
+# 2026-12-23: 协作正本在 ks2 共享目录 /srv/pingpong/data，数据/权重不留本机。
+# 默认不再回落本机 E: 盘；本机要指本机备份就显式设 PINGPONG_DATA。
+_DEFAULT = "/srv/pingpong/data"
 
 DATA_ROOT = os.environ.get("PINGPONG_DATA", _DEFAULT)
 

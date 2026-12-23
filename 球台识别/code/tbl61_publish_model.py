@@ -14,7 +14,7 @@ import subprocess
 import sys
 from paths import DATA_ROOT
 
-BASE = "D:/pingpong_data/_wb_044/最终标注/050视频"
+BASE = DATA_ROOT + "/_wb_044/最终标注/050视频"
 HTML = os.path.join(BASE, "050终版视频.html")
 REMOTE = "/gemini/data-1/tbl50_human/task061"
 

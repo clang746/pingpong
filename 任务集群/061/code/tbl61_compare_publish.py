@@ -15,7 +15,7 @@ import cv2
 from paths import DATA_ROOT
 
 
-DATA = Path("D:/pingpong_data")
+DATA = Path(DATA_ROOT)
 PAGE = DATA / "_wb_044/最终标注/050视频/050终版视频.html"
 BASE = "060_20261122"
 VERSIONS = PAGE.parent / "模型版本"

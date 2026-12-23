@@ -11,7 +11,7 @@ import cv2
 import numpy as np
 from paths import DATA_ROOT
 
-D = "D:/pingpong_data/_wb_050"
+D = DATA_ROOT + "/_wb_050"
 C = json.load(open(os.path.join(D, "d_compare2.json"), encoding="utf-8"))
 ORDER = ["1", "39", "45", "16", "17", "18", "22", "53", "55"]
 

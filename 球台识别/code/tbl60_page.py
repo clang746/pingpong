@@ -8,8 +8,8 @@ import os
 import re
 from paths import DATA_ROOT
 
-HTML = "D:/pingpong_data/_wb_044/最终标注/050视频/050终版视频.html"
-ACC = "D:/pingpong_data/_wb_050/final_accept3.json"
+HTML = DATA_ROOT + "/_wb_044/最终标注/050视频/050终版视频.html"
+ACC = DATA_ROOT + "/_wb_050/final_accept3.json"
 
 acc = json.load(open(ACC, encoding="utf-8"))["rows"]
 by_vid = {}
