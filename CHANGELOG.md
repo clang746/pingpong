@@ -2,7 +2,26 @@
 
 只记**对组员有影响的版本级变化**（结构、跑法、模型换代）。日常脚本修改不记在这里，看 git log。
 
-格式：日期 — 改了什么 / 删了什么 / 组员要注意什么。
+格式：日期 — 改了什么 / 删了什么 / 组员注意事项什么。
+
+---
+
+## 2026-12-23 — H 模型批量封装 + 片段视频逐帧同步（30fps 时间轴统一）+ 三条线重建并入求解器
+
+**新增**
+- `人体3D识别/code/h_model_select.py`：自动选段选人（ks2 上跑，pose 在 ks2）。平台口径 人高≥0.25 / 腕动≥0.30 / 跨度≥200 帧 + 校验 肩宽≥8px / 采样密度≥0.80 / 骨架覆盖≥0.80 / 帧数≥30；严格档无候选才放宽到 0.15 / 0.10
+- `h_model.py` 批量模式：`--batch <json|txt>`、`--all-missing`、`--select`；阶段优先批跑（选段→标定→一次 ks2 GVHMR→F 合集→H 逐段→手部批量 tar→下游逐段→上页）；断点续跑；ssh/run/mesh/upload 自动重试；台账 `_wb_040/_h_model/_ledger.json`
+- `table_pnp_solve.py` 两条拖线兜底：四线环序外推（extrap4，四边齐全一角出画）+ 三线两角透视重建（tri2corner，只拍到台面一半）；每帧优先级 quad4 → extrap4 → tri2corner；输出带 `method` 与 `tri` 诊断
+- `h_model.py stage_clip` 改**逐帧切、固定 30fps**（cv2 取源帧 f0..f0+n-1 → rawvideo 管道喂 ffmpeg，620 宽 libx264）；`_clip_meta`/`_clip_expect` 先验 30fps+帧数，不匹配就重切；截断段只切有骨架的帧
+
+**修改**
+- `h_model.py stage_calib`：把各 run 目录的 pnp.json 并入 pnp_full（F 会归组 `_wb_032/npz` 全部 M2 轨迹场次，缺场次会走 plane_fit 报「点太少」）
+- `h_model.py stage_page`：`--force` 时先在页面里查该段，不在页上就按追加提交（原位替换贴不到也不新增）；成功判定改「守规自检通过 + 新增/原位/已存在」
+
+**组员注意事项**
+- 片段视频（`_wb_032/clips/web/v*.mp4`）必须是 **30fps、帧数 = 骨架帧数**；不能用 `ffmpeg -ss/-t` 按时间切（会沿用源视频 60/50/25/24fps，核对台按 `item.fps=30` 找视频帧，60fps 源骨架会看起来像慢动作）。2026-12-23 修了 57 段历史片段并重写了 `stage_clip`
+- 批量跑用 `python h_model.py --batch list.txt` 或 `--all-missing`，不要再手工拼分步命令
+- 球台拖线三条边是**合法标注**（2 角 + 2 条延长边），不必让标注员补第 4 条边；程序会自动重建缺角
 
 ---
 

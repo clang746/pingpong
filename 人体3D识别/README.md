@@ -155,6 +155,12 @@ python h_model.py --video 86 --start 628 --end 848 --track 1
 - **mesh `hum40_mesh_export.py --pick/--server/--align --only <段>`**：单段写 `_mesh_manifest_pending.json`，不覆盖全量 manifest。
 - 单段补算写旁边 CSV（`hand43_指标_one.csv` / `racket45_判定_only.csv`），不覆盖全量表。
 - `ks2_page_add_items.py`：把新 H 条目并入服务器核对台 p032（只追加 items/videos，不整页重建）。
+- **批量 `--batch <清单>`**：清单可以是 json（`{"items":{"151":{"track":0,"start":512,"end":704}}}`）或文本（每行 `video` 或 `video,track,start,end`，缺的自动选）；`--all-missing` 跑 `_H补齐清单_163.csv` 里还没做 H 的段。
+  批量是**阶段优先**：选段（一次 ks2 `h_model_select.py`）→ 标定逐段 → 动作轨迹一次 ks2 启动（已有 npz 跳过）→ F 合集一次 → H 逐段 → 手部 prepare 全量打一个 tar / 一次 upload+run+tar pull+attach → 下游逐段 → 上页；断点续跑（已有产物自动跳过），失败段不阻塞其它段。
+  台账 `$PINGPONG_DATA/_wb_040/_h_model/_ledger.json`；每段状态 `_h_model/<vNN_start_end>/state.json`。
+- **自动选段选人 `h_model_select.py`**（ks2 上跑，pose 数据在 ks2）：平台口径 人高≥0.25、腕动≥0.30、跨度≥200 帧，另加校验 肩宽≥8px / 采样密度≥0.80 / 骨架覆盖≥0.80 / 帧数≥30（防止选到远处小人的碎片轨迹）；严格档没有候选才放宽到 人高 0.15 / 腕动 0.10。单段用 `h_model.py --select`。
+- **片段视频必须与骨架逐帧同步（固定 30fps）**：`stage_clip` 按帧号逐帧切（第 k 帧 = 源帧 `start+k` = 骨架第 k 帧），620 宽、libx264；**不要用 `ffmpeg -ss/-t` 按时间切**（输出会沿用源视频帧率 60/50/25/24…，页面按 30fps 找视频帧，60fps 源会让骨架看起来像慢动作）。已有片段会先用 ffprobe 验证 30fps + 帧数=骨架帧数，不匹配自动重切；截断段只切有骨架的帧。
+- `table_pnp_solve.py` 的两条拖线兜底（2026-12-22）：四边齐全但有一角出画 → 四线环序外推求交（extrap4）；只拍到台面一半、三条线（2 角 + 2 条延长边）→ 用夹角透视重建缺角（tri2corner，两角以上单解、一角多解；f 未知靠先验与「缺角出画」筛）。每帧优先级 quad4 → extrap4 → tri2corner。
 
 ## 已知边界
 
