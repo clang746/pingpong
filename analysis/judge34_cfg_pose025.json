@@ -1,0 +1,177 @@
+{
+  "status": "校准前写死（2026-11-06，看结果之前）",
+  "task": "任务-034 让模型替用户判图",
+  "page": "pose025（任务-025 的 83 张难画面 / 对比页 82 行）",
+  "inputs": {
+    "frames_csv": "E:/pingpong_data/_wb_025/挑中的画面.csv",
+    "anchor_npz": "E:/pingpong_data/_wb_025/anchor.npz",
+    "candidates": {
+      "balanced": "E:/pingpong_data/_wb_025/res_platform/balanced.npz",
+      "performance": "E:/pingpong_data/_wb_025/res_local/performance.npz",
+      "wholebody": "E:/pingpong_data/_wb_025/res_local/wholebody.npz"
+    },
+    "user_csv": [
+      "E:/pingpong_data/骨架判断.csv",
+      "E:/pingpong_data/_wb_034/骨架判断_补.csv"
+    ],
+    "videos_root": "/gemini/data-1/videos"
+  },
+  "options": {
+    "labels": [
+      "balanced",
+      "performance",
+      "wholebody",
+      "tie",
+      "bad"
+    ],
+    "abstain": "abstain",
+    "note": "tie=都差不多，bad=都不准，abstain=模型弃权（不进一致率分母，只进覆盖率）"
+  },
+  "rules_preregistered": {
+    "match": "模型的答案和用户 choice 完全一样才算对上；弃权不算对也不算错",
+    "coverage": "模型给出答案的帧 / 用户判过的帧",
+    "agreement": "对上的帧 / 模型给出答案的帧",
+    "wilson_z": 1.96,
+    "kappa": "只在模型给出答案的帧上算；某类用户只有一种答案时写「不适用」",
+    "bootstrap": {
+      "n": 2000,
+      "seed": 34,
+      "note": "按帧有放回重抽，取 2.5/97.5 百分位；只剩一种答案的重抽跳过并计数"
+    },
+    "route_credible": {
+      "agreement_min": 0.85,
+      "wilson_lower_min": 0.7,
+      "kappa_min": 0.6,
+      "coverage_min": 0.6,
+      "note": "四条同时满足"
+    },
+    "class_credible": {
+      "need_route_credible": true,
+      "answered_min": 4,
+      "wrong_max": 1,
+      "note": "每类只有约 5 张，统计上证明不了单类可信；这只是「整体靠得住 + 这一类没明显翻车」"
+    },
+    "naive_baselines": {
+      "majority": "永远选用户在全体里最常选的那个（含 tie/bad）",
+      "mean_confidence": "选平均置信度最高的那个候选（代理指标，只报告）"
+    },
+    "must_beat_naive": "全体口径下一致率点估计要高于两个笨办法；区间重叠就写「样本少，分不出谁更好」",
+    "user_wins": "模型和用户都判过的帧，永远以用户为准"
+  },
+  "vlm": {
+    "model_order": [
+      "Qwen/Qwen3-VL-8B-Instruct",
+      "Qwen/Qwen2.5-VL-7B-Instruct",
+      "OpenGVLab/InternVL3-8B-hf"
+    ],
+    "pairs": [
+      [
+        "balanced",
+        "performance"
+      ],
+      [
+        "balanced",
+        "wholebody"
+      ],
+      [
+        "performance",
+        "wholebody"
+      ]
+    ],
+    "both_orders": true,
+    "decode": "greedy（do_sample=false）",
+    "images_per_query": 6,
+    "image_side": 448,
+    "answers": [
+      "甲",
+      "乙",
+      "差不多",
+      "都不对",
+      "看不出"
+    ],
+    "json_only": true,
+    "freeze": "提示词在公开画面（/gemini/data-2 OpenTTGames）上调好以后冻结，原文存本文件 prompts.v1；冻结后不再按我们帧的结果改",
+    "pair_result": "正反两次答案一致才算这一对的结果，否则记「看不出」",
+    "aggregate_order": [
+      "1) 至少两对是「都不对」→ bad",
+      "2) 三对都是「差不多」→ tie",
+      "3) 某个候选赢了它参加的两对 → 选它",
+      "4) 其余 → 弃权"
+    ],
+    "confidence": "6 次里前后一致的比例",
+    "wrong_answer_exam": {
+      "levels": [
+        0.25,
+        0.1
+      ],
+      "unit": "躯干长",
+      "pass_threshold": {
+        "level_0.25_two_times_correct_min": 0.8,
+        "note": "不到 80% 路线 V 走不通，不再跑真题"
+      }
+    },
+    "prompts": {
+      "v1": "我在比较同一个人的两张骨架图。按顺序给你 6 张图：1) 原始画面（裁剪）；2) 骨架甲；3) 骨架乙；4) 原图的手臂放大；5) 甲的手臂放大；6) 乙的手臂放大。两张骨架都只画了 17 个身体点（鼻、双眼、双耳、双肩、双肘、双腕、双髋、双膝、双踝），画法完全一样。请对照原图，判断甲和乙哪一张的关节点更贴合真人，重点看肩、肘、腕。只回答一行 JSON，不要别的文字：{\"choice\": \"甲\"|\"乙\"|\"差不多\"|\"都不对\"|\"看不出\", \"reason\": \"用中文一句话\"}。判定口径：两张都贴得很准，或难分高下 → 差不多；两张都明显错位（关节没落在人身上） → 都不对；人太小、太糊、被挡住，看不出来 → 看不出。",
+      "v1_note": "2026-11-06 第一轮用。太笼统，只让模型看'更贴合真人'，没给可核对的检查条目；2B/4B/8B 四个配置全部被位置偏置压死（100% 选第一个），0.25 档 0.000–0.100。",
+      "v2": "我在检查两个自动骨架模型在同一个画面上的准确度。按顺序给你 6 张图：1) 原始画面（裁剪）；2) 骨架甲（画在原图上）；3) 骨架乙（画在原图上）；4) 原图的手臂放大；5) 甲的手臂放大；6) 乙的手臂放大。两张骨架都只画了 17 个身体点，颜色和粗细完全一样，唯一的差别是点的位置。请逐条核对三件事，不要凭整体印象一眼定输赢：第一条，点是不是落在真正的关节上（落在人体轮廓内部不算对）：肩点在肩峰不是胸口，肘点在肘弯不是上臂中间，腕点在手腕转动处不是小臂中间也不是手掌尖，髋在髋关节、膝在膝盖骨、踝在脚踝骨。第二条，被挡住的地方哪一张猜得更合理：被球台挡住的腿、被身体挡住的另一侧手臂、糊成一团的部位；有没有把点丢到画面外、丢到球台上、或者丢到旁边另一个人身上；宁可画得保守，也不要乱跳到不合解剖的位置。第三条，手臂这一段（最容易出错，重点看放大图）：肘点和腕点有没有并成一个点（两点几乎重合）——前臂朝镜头时最容易这样；肘腕顺序有没有颠倒；肩肘腕三点是不是都缩在躯干上没伸出去。注意：甲乙的左右顺序是随机的，不要因为哪一张排在前面、或者紧挨着原图就选它。只回答一行 JSON：{\"choice\": \"甲\"|\"乙\"|\"差不多\"|\"都不对\"|\"看不出\", \"reason\": \"一句话，说清是上面哪一条判出来的、具体是哪个关节\"}。判定口径：两张都贴得很准或难分高下 → 差不多；两张都明显错位 → 都不对；人太小太糊被挡住 → 看不出。",
+      "v2_note": "2026-11-06 用户当面指出「提示词有问题」，按他说的三条改：点是否落在真正的关节、被挡住的地方猜得怎样、手臂段肘腕有没有并成一个点；另加一句位置偏置警告。v2 的错题考试读数见结果文件「提示词 v1 → v2」。",
+      "freeze_rule": "v2 之后不再按我们的 82 帧结果改；要改只能再发一版 v3，并且新旧两版都报。"
+    }
+  },
+  "teacher": {
+    "preferred": [
+      "Sapiens2-1B（029 的 csv，若已就绪）",
+      "ViTPose-H（usyd-community/vitpose-plus-huge，transformers 自带）"
+    ],
+    "fallback": "rtmlib Wholebody performance（与 candidate wholebody 同门，结果里每处标「老师偏袒 wholebody」）",
+    "anchoring": "老师与平台骨架的躯干中心距离 < 0.5 躯干长，否则该帧老师作废（弃权）；同时报中位距离",
+    "distance": "12 关节（肩肘腕髋膝踝）到老师的距离，按老师躯干长归一，取中位 d；有效点 <6 记弃权；手臂 6 点单独 d_arm 只报告",
+    "decide": [
+      "最小 d > 0.35 → bad（低置信）",
+      "max(d)-min(d) < 0.05 → tie",
+      "第一名与第二名差 < 0.03 → 弃权",
+      "否则选 d 最小的"
+    ],
+    "low_conf": "选中候选的跳动 > 该类跳动中位数的 2 倍 → 标低置信"
+  },
+  "outputs": {
+    "dir": "E:/pingpong_data/_wb_034",
+    "files": [
+      "judge_V_<model>.csv",
+      "judge_T.csv",
+      "一致率.csv",
+      "一致率.md",
+      "骨架判断_合并.csv",
+      "待复核.html"
+    ]
+  },
+  "run": {
+    "note": "judge34_run.py 用这段当默认参数，省得每次手打；{out} 换成 outputs.dir",
+    "agree": {
+      "args": [
+        "--model",
+        "老师ViTPose+={out}/judge_T.csv",
+        "--out",
+        "{out}/一致率"
+      ]
+    },
+    "teacher": {
+      "args": [
+        "--work025",
+        "{work}",
+        "--out",
+        "{out}/judge_T.csv"
+      ]
+    },
+    "fill": {
+      "args": [
+        "--out",
+        "{out}",
+        "--agree",
+        "{out}/一致率.csv",
+        "--t",
+        "{out}/judge_T.csv"
+      ]
+    }
+  }
+}

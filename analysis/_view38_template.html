@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <link rel="icon" href="data:,">
+<meta charset="utf-8">
+<title>3D 火柴人 · 合成版（任务-038）</title>
+<script charset="utf-8" src="review35_autosave.js"></script>
+<style>
+  html,body{margin:0;height:100%;background:#0f1115;color:#dfe3ea;
+    font:14px/1.5 system-ui,'Microsoft YaHei';overflow:hidden;user-select:none}
+  #cv{display:block;width:100vw;height:100vh;cursor:grab}
+  #cv:active{cursor:grabbing}
+  #hud{position:fixed;left:40px;top:12px;background:#171b22ee;border:1px solid #2a3038;
+    border-radius:8px;padding:10px 12px;max-width:360px;z-index:5;transition:transform .18s ease}
+  #hud.hide{transform:translateX(calc(-100vw))}
+  #hudtab{position:fixed;left:0;top:12px;z-index:6;background:#232a33cc;border:1px solid #333c48;
+    border-left:none;border-radius:0 6px 6px 0;padding:12px 1px;width:24px;box-sizing:border-box;
+    color:#dfe3ea;font-size:12px;cursor:pointer;writing-mode:vertical-rl;letter-spacing:3px;
+    text-align:center;user-select:none}
+  #hudtab:hover{background:#2c3540;color:#fff}
+  #hud h1{font-size:14px;margin:0 0 8px;color:#fff;font-weight:600}
+  #hud .k{color:#8b95a5;font-size:12px}
+  #hud .v{color:#ffd166}
+  select,button{background:#232a33;color:#dfe3ea;border:1px solid #333c48;border-radius:5px;
+    padding:3px 6px;font-size:13px;margin:2px 0}
+  button:hover{background:#2c3540;cursor:pointer}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  #note{background:#10141a;border:1px dashed #3a4554;border-radius:6px;padding:6px 8px;
+    font-size:12px;color:#b8c2cf;margin-top:6px;line-height:1.6}
+  #bookmarks{margin-top:4px}
+  #bookmarks button{padding:2px 8px}
+  #judge{margin-top:6px;border-top:1px solid #2a3038;padding-top:6px}
+  #judge button{padding:3px 10px}
+  #judge button.on{background:#2b5797;border-color:#2b5797;color:#fff}
+  #judge input{width:100%;box-sizing:border-box;background:#10141a;border:1px solid #333c48;
+    border-radius:5px;color:#dfe3ea;padding:4px 6px;font-size:12px;margin-top:4px}
+  #saved{font-size:11px;color:#7ddc7d;margin-left:6px}
+  #thumb{position:fixed;right:14px;top:12px;width:300px;border:1px solid #2a3038;border-radius:8px;
+    overflow:hidden;background:#171b22;cursor:zoom-in;z-index:5}
+  #thumb img{display:block;width:100%;height:auto}
+  #thumb .cap{padding:4px 8px;font-size:11px;color:#8b95a5}
+  #big{position:fixed;inset:0;background:#000000e8;display:none;align-items:center;justify-content:center;
+    cursor:zoom-out;z-index:20}
+  #big img{max-width:96vw;max-height:94vh;border-radius:6px}
+  #legend{position:fixed;left:14px;bottom:12px;background:#171b22ee;border:1px solid #2a3038;
+    border-radius:8px;padding:8px 12px;font-size:12px;color:#9aa4b2;z-index:5}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="hudtab" title="收起 / 展开控制面板">‹</div>
+<div id="hud">
+  <h1>3D 火柴人 · 合成版（能切场次、能播放）</h1>
+  <div style="margin:6px 0">
+    <select id="ses"></select>
+    <button id="btnPlay">▶ 播放</button>
+    <select id="spd">
+      <option value="0.25">0.25×</option>
+      <option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option>
+    </select>
+    <span class="k" id="fno">-</span>
+  </div>
+  <div style="margin:4px 0">
+    <button id="btnPrev">◀ 单帧</button>
+    <button id="btnNext">单帧 ▶</button>
+    <input id="scrub" type="range" min="0" max="1" value="0" style="width:100%">
+  </div>
+  <div id="bookmarks"></div>
+  <div style="margin:4px 0">
+    <button id="btnTop">俯视</button>
+    <button id="btnSide">平视</button>
+    <button id="btnFit">复位取景</button>
+  </div>
+  <div class="k">球台 2.74 × 1.525 m，<b>台面 z=0</b>，地面 <span class="v">z=−0.76</span></div>
+  <div class="k">3D 肘角 <span class="v" id="e3">-</span>　平台 2D 肘角 <span class="v" id="e2">-</span>　<span class="k" id="kread"></span></div>
+  <div class="k" id="objstat"></div>
+  <div id="note"></div>
+  <div id="judge">
+    <span class="k">这一场看得准吗：</span>
+    <button id="j_ok">看着对</button>
+    <button id="j_no">不对</button>
+    <span id="saved"></span>
+    <input id="j_note" placeholder="备注（自动保存，关掉再开还在）">
+  </div>
+  <div class="k" style="margin-top:6px">左键拖动＝转　滚轮＝远近　右键/Shift 拖动＝平移　空格＝播放</div>
+</div>
+
+<div id="thumb" title="点一下看原图">
+  <img id="thumbImg" alt="">
+  <div class="cap" id="thumbCap"></div>
+</div>
+<div id="big"><img id="bigImg" alt=""></div>
+
+<div id="legend">
+  <span class="dot" style="background:#ff6b6b"></span><b>红</b>＝当前跟踪的球员　
+  <span class="dot" style="background:#ffa94d"></span><b>橙</b>＝另一位球员　
+  <span class="dot" style="background:#4a90d9"></span><b>蓝</b>＝球台　<span style="color:#8b95a5">虚线＝画面里看不见、是模型猜的</span>
+</div>
+
+<script>
+const DATA = __DATA__;
+const BONES = [[0,1],[1,2],[1,5],[2,3],[3,4],[5,6],[6,7],[1,8],[8,9],[9,10],[10,11],[8,12],[12,13],[13,14],[11,24],[14,21],[11,21],[14,24]];
+const TH = 0.0, FLOOR = -0.76, TL = 2.74, TW = 1.525;
+const ORDER = __ORDER__;
+
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const DPR = Math.min(devicePixelRatio || 1, 2);
+let W = 0, H = 0, FOC = 1;
+let si = 0, fi = 0;
+let yaw = -1.55, pitch = 1.12, dist = 6, target = [TL/2, TW/2, 0.9];
+
+function S() { return DATA[ORDER[si]]; }
+function FR() { return S().frames; }
+
+function resize() {
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  FOC = 0.85 * Math.min(W, H);
+  draw();
+}
+addEventListener('resize', resize);
+
+function camPos() {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return [target[0] + dist * cp * Math.cos(yaw),
+          target[1] + dist * cp * Math.sin(yaw),
+          target[2] + dist * sp];
+}
+function project(P, cam, basis) {
+  const rx = P[0]-cam[0], ry = P[1]-cam[1], rz = P[2]-cam[2];
+  const xc = rx*basis.r[0] + ry*basis.r[1] + rz*basis.r[2];
+  const yc = rx*basis.u[0] + ry*basis.u[1] + rz*basis.u[2];
+  const zc = rx*basis.f[0] + ry*basis.f[1] + rz*basis.f[2];
+  if (zc < 0.05) return null;
+  return [W/2 + FOC*xc/zc, H/2 - FOC*yc/zc, zc];
+}
+function makeBasis(cam) {
+  let f = [target[0]-cam[0], target[1]-cam[1], target[2]-cam[2]];
+  let n = Math.hypot(...f); f = f.map(v => v/n);
+  let up = [0,0,1];
+  if (Math.abs(f[2]) > 0.995) up = [0,1,0];
+  let r = [f[1]*up[2]-f[2]*up[1], f[2]*up[0]-f[0]*up[2], f[0]*up[1]-f[1]*up[0]];
+  n = Math.hypot(...r); r = r.map(v => v/n);
+  const u = [r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
+  return {f, r, u};
+}
+
+function fitView() {
+  const fr = FR()[fi] || FR()[0];
+  if (!fr) return;
+  // 地面按这一场的地面（z=-0.76）；台面 z=0
+  const pts = [[0,0,TH],[TL,0,TH],[TL,TW,TH],[0,TW,TH],[0,0,FLOOR],[TL,0,FLOOR],[TL,TW,FLOOR],[0,TW,FLOOR],
+               [TL/2,0,TH+0.15],[TL/2,TW,TH+0.15]];
+  for (const key of ['p','p2']) if (fr[key]) for (let i = 0; i < Math.min(15, fr[key].length); i++)
+    if (fr[key][i].every(v => Math.abs(v) < 50)) pts.push(fr[key][i]);
+  const lo = [1e9,1e9,1e9], hi = [-1e9,-1e9,-1e9];
+  for (const p of pts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+  target = [(lo[0]+hi[0])/2, (lo[1]+hi[1])/2, (lo[2]+hi[2])/2];
+  let rad = 0;
+  for (const p of pts) rad = Math.max(rad, Math.hypot(p[0]-target[0], p[1]-target[1], p[2]-target[2]));
+  const halfFov = Math.atan(Math.min(W, H) / 2 / FOC);
+  dist = rad / Math.tan(halfFov) * 1.08;
+}
+
+const scene = [];
+function seg(a, b, color, w, dash, alpha) { scene.push({ a, b, color, w, dash: !!dash, alpha }); }
+function visible(m, j) { return !!(m & (1 << j)); }
+function buildScene(fr, camWorld) {
+  scene.length = 0;
+  // 地面网格（z=-0.76）
+  for (let x = -1.5; x <= TL + 1.5 + 1e-6; x += 0.5) seg([x,-1.2,FLOOR], [x,TW+1.2,FLOOR], '#20262f', 1);
+  for (let y = -1.2; y <= TW + 1.2 + 1e-6; y += 0.5) seg([-1.5,y,FLOOR], [TL+1.5,y,FLOOR], '#20262f', 1);
+  // 球台：台面 z=0，四条腿到地面 z=-0.76
+  const top = [[0,0,TH],[TL,0,TH],[TL,TW,TH],[0,TW,TH]];
+  for (let i = 0; i < 4; i++) seg(top[i], top[(i+1)%4], '#4a90d9', 3);
+  for (const [x, y] of [[0.12,0.12],[TL-0.12,0.12],[TL-0.12,TW-0.12],[0.12,TW-0.12]])
+    seg([x,y,TH], [x,y,FLOOR], '#2f5c86', 2.5);
+  seg([TL/2,0,TH], [TL/2,TW,TH], '#33506e', 1.5);
+  seg([TL/2,0,TH], [TL/2,0,TH+0.1525], '#6c7a8c', 2);
+  seg([TL/2,TW,TH], [TL/2,TW,TH+0.1525], '#6c7a8c', 2);
+  seg([TL/2,0,TH+0.1525], [TL/2,TW,TH+0.1525], '#6c7a8c', 2);
+  // 相机位置（世界系）
+  const C = camWorld;
+  seg([C[0]-0.1,C[1],C[2]], [C[0]+0.1,C[1],C[2]], '#8b95a5', 2);
+  seg([C[0],C[1]-0.1,C[2]], [C[0],C[1]+0.1,C[2]], '#8b95a5', 2);
+  seg([C[0],C[1],C[2]], [C[0],C[1],FLOOR], '#4a5060', 1);
+  // 身高尺：从地面 −0.76 到 1.24（共 2 m），半米一格
+  if (fr.p && fr.p[11] && fr.p[14]) {
+    const fb = [(fr.p[11][0]+fr.p[14][0])/2, (fr.p[11][1]+fr.p[14][1])/2];
+    seg([fb[0],fb[1],FLOOR], [fb[0],fb[1],FLOOR+2.0], '#2b3340', 1.5);
+    for (let z = FLOOR; z <= FLOOR + 2.001; z += 0.5) seg([fb[0]-0.1,fb[1],z], [fb[0]+0.1,fb[1],z], '#3a4554', 1.5);
+  }
+  const sk = (PP, m, c1, c2) => {
+    if (!PP) return;
+    for (const [a, b] of BONES) {
+      if (!PP[a] || !PP[b]) continue;
+      if (PP[a].some(v => Math.abs(v) > 50) || PP[b].some(v => Math.abs(v) > 50)) continue;
+      const dash = !visible(m, a) || !visible(m, b);
+      scene.push({ a: PP[a], b: PP[b], color: a < 8 ? c1 : c2,
+                   w: a < 8 ? 4 : 3.2, dash });
+    }
+  };
+  sk(fr.p, fr.m, '#ff6b6b', '#e05252');
+  sk(fr.p2, fr.m2, '#ffa94d', '#e08a3c');
+
+  // ---- 球尾迹（可选字段：没有就什么都不画）----
+  if (fr.ball && fr.ball.every(v => Math.abs(v) < 50)) {
+    // 最近 0.3 秒的淡色尾迹（30fps → 最多 9 帧）
+    const seq = FR();
+    for (let d = 1; d <= 9; d++) {
+      const pf = seq[fi - d];
+      if (!pf || !pf.ball || !pf.ball.every(v => Math.abs(v) < 50)) break;
+      seg(pf.ball, d === 1 ? fr.ball : seq[fi - d + 1].ball, '#ff9f43', 1.6, false, 0.45 - d * 0.045);
+    }
+  }
+
+  // ---- 球拍（可选字段：racket = {p_head, normal, p_grip, conf}，没有就什么都不画）----
+  const rk = fr.racket;
+  if (rk && rk.p_head && rk.normal && rk.p_head.every(v => Math.abs(v) < 50) && rk.normal.some(v => Math.abs(v) > 1e-6)) {
+    const dim = rk.conf !== undefined && rk.conf < 0.3;
+    const A = dim ? 0.35 : 0.9, C3 = dim ? '#b39264' : '#f5c542';
+    // 拍面：直径 15 cm 的圆片，用 12 段折线近似
+    const n = rk.normal, nl = Math.hypot(n[0], n[1], n[2]) || 1;
+    const nn = [n[0] / nl, n[1] / nl, n[2] / nl];
+    let u = Math.abs(nn[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    let v1 = [nn[1] * u[2] - nn[2] * u[1], nn[2] * u[0] - nn[0] * u[2], nn[0] * u[1] - nn[1] * u[0]];
+    const vl = Math.hypot(v1[0], v1[1], v1[2]) || 1;
+    v1 = [v1[0] / vl, v1[1] / vl, v1[2] / vl];
+    const v2 = [nn[1] * v1[2] - nn[2] * v1[1], nn[2] * v1[0] - nn[0] * v1[2], nn[0] * v1[1] - nn[1] * v1[0]];
+    const R = 0.075, NPTS = 12, circ = [];
+    for (let i = 0; i < NPTS; i++) {
+      const a = i / NPTS * Math.PI * 2, ca = Math.cos(a) * R, sa = Math.sin(a) * R;
+      circ.push([rk.p_head[0] + ca * v1[0] + sa * v2[0],
+                 rk.p_head[1] + ca * v1[1] + sa * v2[1],
+                 rk.p_head[2] + ca * v1[2] + sa * v2[2]]);
+    }
+    for (let i = 0; i < NPTS; i++) seg(circ[i], circ[(i + 1) % NPTS], C3, 2, false, A);
+    // 沿 normal 的 10 cm 短线（拍面朝向）
+    seg(rk.p_head, [rk.p_head[0] + nn[0] * 0.10, rk.p_head[1] + nn[1] * 0.10, rk.p_head[2] + nn[2] * 0.10],
+        C3, 1.6, true, A);
+    // 拍柄小十字
+    if (rk.p_grip && rk.p_grip.every(v => Math.abs(v) < 50)) {
+      const g = rk.p_grip, h = 0.02;
+      seg([g[0] - h, g[1], g[2]], [g[0] + h, g[1], g[2]], C3, 1.6, false, A);
+      seg([g[0], g[1] - h, g[2]], [g[0], g[1] + h, g[2]], C3, 1.6, false, A);
+    }
+  }
+}
+
+function draw() {
+  ctx.fillStyle = '#0f1115'; ctx.fillRect(0, 0, W, H);
+  const fr = FR()[fi];
+  if (!fr) return;
+  const C = S().cam;
+  const cam = camPos(), basis = makeBasis(cam);
+  buildScene(fr, C);
+
+  const list = [];
+  for (const s of scene) {
+    const pa = project(s.a, cam, basis), pb = project(s.b, cam, basis);
+    if (!pa || !pb) continue;
+    list.push({ pa, pb, c: s.color, w: s.w, d: (pa[2] + pb[2]) / 2, dash: !!s.dash, alpha: s.alpha });
+  }
+  list.sort((x, y) => y.d - x.d);
+  for (const s of list) {
+    ctx.strokeStyle = s.c;
+    ctx.lineWidth = Math.max(1, s.w * Math.min(1.7, 5.5 / s.d));
+    ctx.setLineDash(s.dash ? [5, 4] : []);
+    ctx.globalAlpha = s.alpha !== undefined ? s.alpha : (s.dash ? 0.55 : 1);
+    ctx.beginPath(); ctx.moveTo(s.pa[0], s.pa[1]); ctx.lineTo(s.pb[0], s.pb[1]); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  const dots = (PP, warm) => {
+    if (!PP) return;
+    for (let i = 0; i < Math.min(15, PP.length); i++) {
+      if (PP[i].some(v => Math.abs(v) > 50)) continue;
+      const s = project(PP[i], cam, basis); if (!s) continue;
+      const r = Math.max(1.6, 4 * Math.min(1.6, 5.5 / s[2]));
+      ctx.fillStyle = (i === 4 || i === 7) ? (warm ? '#ffd166' : '#ffc98a') : (warm ? '#ffb3b3' : '#ffd6b0');
+      ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, 7); ctx.fill();
+    }
+  };
+  dots(fr.p, true); dots(fr.p2, false);
+  // 球本体（可选字段：没有就不画）
+  if (fr.ball && fr.ball.every(v => Math.abs(v) < 50)) {
+    const sb = project(fr.ball, cam, basis);
+    if (sb) {
+      const rb = Math.max(2.5, 7 * Math.min(1.6, 5.5 / sb[2]));
+      ctx.fillStyle = '#ff8c1a'; ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(sb[0], sb[1], rb, 0, 7); ctx.fill(); ctx.stroke();
+    }
+  }
+
+  document.getElementById('e3').textContent = fr.e3 === null ? '—' : fr.e3 + '°';
+  document.getElementById('e2').textContent = fr.e2 === null ? '—' : fr.e2 + '°';
+  const ti = document.getElementById('thumbImg');
+  ti.src = fr.img ? 'frames/' + S().dir + '/' + fr.img : '';
+  ti.style.display = fr.img ? 'block' : 'none';
+  const kk = S().k;
+  document.getElementById('kread').textContent =
+    kk === null ? '尺度未校准（腿是模型猜的）' : '尺度 k=' + kk.toFixed(3) + (S().k_trusted ? '（可信）' : '（不可信）');
+  // 球/拍数据状态（页面文字给自测用）
+  {
+    const seq = FR();
+    const hasBall = seq.some(f => f.ball && f.ball.every(v => Math.abs(v) < 50));
+    const hasRk = seq.some(f => f.racket && f.racket.p_head);
+    document.getElementById('objstat').textContent =
+      '球/拍数据：' + (hasBall ? '球 ✓（画橙球+0.3s尾迹）' : '无球数据') +
+      (hasRk ? ' · 拍 ✓（圆片+朝向线+柄点，conf<0.3 画淡）' : ' · 无拍数据');
+  }
+  document.getElementById('thumbCap').textContent =
+    S().name + ' · 视频#' + S().video + ' · 帧 ' + fr.f + ' · t=' + fr.t.toFixed(2) + 's（点开放大）';
+  document.getElementById('bigImg').src = ti.src;
+}
+
+// 交互
+let drag = null;
+cv.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY, b: e.button, sh: e.shiftKey }; e.preventDefault(); });
+addEventListener('mouseup', () => drag = null);
+addEventListener('mousemove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.b === 2 || drag.sh) {
+    const k = dist / FOC;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    target[0] -= (dx * cy - dy * sy) * k;
+    target[1] -= (dx * sy + dy * cy) * k;
+  } else {
+    yaw -= dx * 0.007;
+    pitch = Math.max(-1.45, Math.min(1.45, pitch + dy * 0.007));
+  }
+  draw();
+});
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('wheel', e => {
+  dist = Math.max(1.2, Math.min(30, dist * (1 + Math.sign(e.deltaY) * 0.09)));
+  e.preventDefault(); draw();
+}, { passive: false });
+
+document.getElementById('thumb').onclick = () => { document.getElementById('big').style.display = 'flex'; };
+document.getElementById('big').onclick = () => { document.getElementById('big').style.display = 'none'; };
+
+const selS = document.getElementById('ses');
+function fillSessions() {
+  selS.innerHTML = '';
+  ORDER.forEach((k, i) => {
+    const o = document.createElement('option');
+    o.value = i;
+    o.textContent = DATA[k].name;
+    selS.appendChild(o);
+  });
+  selS.value = 0;
+}
+function fillBookmarks() {
+  const bx = document.getElementById('bookmarks');
+  bx.innerHTML = '';
+  const mk = S().bookmarks || [];
+  mk.forEach((f, i) => {
+    const b = document.createElement('button');
+    b.textContent = '书签 ' + (i + 1);
+    const idx = FR().findIndex(x => x.f === f);
+    if (idx < 0) { b.disabled = true; b.title = '这一帧不在可用段里'; }
+    else b.onclick = () => { playing = false; playBtn(); setFrame(idx, true); };
+    bx.appendChild(b);
+  });
+}
+function fillNote() {
+  document.getElementById('note').innerHTML = S().note;
+  const dis = FR().length < 2 || S().mode === 'bookmarks_only';
+  document.getElementById('btnPlay').disabled = dis;
+  document.getElementById('btnNext').disabled = dis;
+  document.getElementById('btnPrev').disabled = dis;
+  document.getElementById('scrub').disabled = dis;
+  if (dis) document.getElementById('btnPlay').title = '这一场镜头一直在动，只能看单帧';
+  else document.getElementById('btnPlay').title = '';
+}
+
+let playing = false, acc = 0, last = 0;
+function playBtn() { document.getElementById('btnPlay').textContent = playing ? '⏸ 暂停' : '▶ 播放'; }
+function setFrame(i, fit) {
+  if (!FR().length) return;
+  fi = Math.max(0, Math.min(FR().length - 1, i));
+  document.getElementById('fno').textContent = '帧 ' + FR()[fi].f + ' / 共 ' + FR().length;
+  document.getElementById('scrub').value = fi;
+  if (fit) fitView();
+  draw();
+}
+function tick(t) {
+  if (!playing) return;
+  if (!last) last = t;
+  const dt = (t - last) / 1000; last = t;
+  acc += dt * parseFloat(document.getElementById('spd').value) * S().fps;
+  if (acc >= 1) {
+    const step = Math.floor(acc); acc -= step;
+    let n = fi + step;
+    if (n > FR().length - 1) { n = FR().length - 1; playing = false; playBtn(); }
+    setFrame(n, false);
+  }
+  requestAnimationFrame(tick);
+}
+document.getElementById('btnPlay').onclick = () => {
+  playing = !playing; playBtn();
+  if (playing) { last = 0; acc = 0; requestAnimationFrame(tick); }
+};
+document.getElementById('btnPrev').onclick = () => { playing = false; playBtn(); setFrame(fi - 1, false); };
+document.getElementById('btnNext').onclick = () => { playing = false; playBtn(); setFrame(fi + 1, false); };
+document.getElementById('scrub').oninput = e => { playing = false; playBtn(); setFrame(+e.target.value, false); };
+selS.onchange = () => {
+  si = +selS.value; fi = 0;
+  document.getElementById('scrub').max = String(Math.max(0, FR().length - 1));
+  fillBookmarks(); fillNote(); fillJudge();
+  if (FR().length) { fitView(); setFrame(0, false); }
+  draw();
+};
+document.getElementById('btnTop').onclick = () => { pitch = 1.44; draw(); };
+document.getElementById('btnSide').onclick = () => { pitch = 0.12; draw(); };
+document.getElementById('btnFit').onclick = () => { yaw = -1.55; pitch = 1.12; fitView(); draw(); };
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') setFrame(fi + 1, false);
+  if (e.key === 'ArrowLeft') setFrame(fi - 1, false);
+  if (e.key === ' ') { e.preventDefault(); document.getElementById('btnPlay').click(); }
+  if (e.key === 'Escape') document.getElementById('big').style.display = 'none';
+});
+
+// 判断按钮（存 localStorage，键 pp038_3d；review35_autosave.js 会同步存进文件）
+const LSK = 'pp038_3d';
+function lload() { try { return JSON.parse(localStorage.getItem(LSK) || '{}'); } catch (e) { return {}; } }
+function lsave(d) { try { localStorage.setItem(LSK, JSON.stringify(d)); jSaved('已存 ✓'); } catch (e) { jSaved('没存上：' + e); } }
+function jSaved(t) { document.getElementById('saved').textContent = t; }
+function fillJudge() {
+  const d = lload(), id = ORDER[si], v = d[id] || {};
+  document.getElementById('j_ok').classList.toggle('on', (v.tags || []).indexOf('看着对') >= 0);
+  document.getElementById('j_no').classList.toggle('on', (v.tags || []).indexOf('不对') >= 0);
+  if (document.activeElement !== document.getElementById('j_note'))
+    document.getElementById('j_note').value = v.note || '';
+  jSaved('');
+}
+function jtag(tag) {
+  const d = lload(), id = ORDER[si], v = d[id] || { tags: [], note: document.getElementById('j_note').value };
+  v.tags = v.tags || [];
+  const i = v.tags.indexOf(tag);
+  if (i >= 0) v.tags.splice(i, 1); else { v.tags = [tag]; }
+  d[id] = v; lsave(d); fillJudge();
+}
+document.getElementById('j_ok').onclick = () => jtag('看着对');
+document.getElementById('j_no').onclick = () => jtag('不对');
+document.getElementById('j_note').oninput = () => {
+  const d = lload(), id = ORDER[si], v = d[id] || { tags: [] };
+  v.note = document.getElementById('j_note').value;
+  d[id] = v; lsave(d);
+};
+
+// 面板收起/展开（左侧小拉手；记住状态，下次打开保持）
+const hudEl = document.getElementById('hud'), hudTab = document.getElementById('hudtab');
+function setHud(hide) {
+  hudEl.classList.toggle('hide', hide);
+  hudTab.textContent = hide ? '面→板' : '‹';
+  hudTab.title = hide ? '展开控制面板' : '收起控制面板';
+  try { localStorage.setItem('pp038_3d_hud', hide ? '1' : '0'); } catch (e) {}
+}
+hudTab.onclick = () => setHud(!hudEl.classList.contains('hide'));
+try { if (localStorage.getItem('pp038_3d_hud') === '1') setHud(true); } catch (e) {}
+
+fillSessions();
+selS.onchange();
+resize();
+setFrame(0, true);
+</script>
+</body>
+</html>

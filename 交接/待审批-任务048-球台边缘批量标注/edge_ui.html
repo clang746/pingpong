@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>球台边缘批量标注</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/tokens.css">
+<style>
+ body{margin:0;font:15px/1.7 system-ui,"Microsoft YaHei",sans-serif;
+      background:var(--bg,#f2ead6);color:var(--text,#2a2419)}
+ .wrap{max-width:1320px;margin:0 auto;padding:28px 20px 60px}
+ h1{font-size:22px;margin:0 0 4px;font-weight:600}
+ .sub{color:var(--text-3,#4f4535);margin-bottom:14px;font-size:14px}
+ .card{background:var(--surface-4,#f9f4e7);border:1px solid var(--border,#e0d5bb);
+       border-radius:var(--radius-l,6px);padding:12px 14px;margin-bottom:12px}
+ .cols{display:flex;gap:16px;align-items:flex-start}
+ .left{flex:0 0 288px;max-height:76vh;overflow:auto}
+ .right{flex:1 1 auto;min-width:0}
+ button,select{font:inherit;background:var(--surface-2,#fffcf3);color:var(--text,#2a2419);
+   border:1px solid var(--border-strong,#c8b994);border-radius:4px;padding:5px 9px;cursor:pointer}
+ button:hover{background:var(--hover,#eeebe2)}
+ button:disabled{opacity:.5;cursor:default}
+ button.on{background:var(--accent,#2b5797);border-color:var(--accent,#2b5797);color:#fff}
+ button.danger{background:var(--danger-bg,#f6e5e2);border-color:var(--danger,#a5221c);color:var(--danger,#a5221c)}
+ .v{padding:7px 9px;border:1px solid var(--border-3,#d4c7a7);border-radius:5px;
+    margin-bottom:6px;cursor:pointer;background:var(--surface-2,#fffcf3);font-size:13px}
+ .v:hover{background:var(--hover,#eeebe2)}
+ .v.cur{border:2px solid var(--accent,#2b5797);background:var(--accent-bg,#e6edf8)}
+ .v .bar{height:4px;background:var(--border,#e0d5bb);border-radius:2px;margin-top:5px}
+ .v .bar i{display:block;height:100%;background:var(--ok,#2a6637);border-radius:2px}
+ .v .done{color:var(--ok,#2a6637);font-weight:600}
+ .fr{margin:3px 0;padding:5px 7px;border:1px solid var(--border-3,#d4c7a7);
+     border-radius:4px;cursor:pointer;background:var(--surface-2,#fffcf3);font-size:12px}
+ .fr.cur{border:2px solid var(--accent,#2b5797);font-weight:600}
+ .fr.st{background:var(--ok-bg,#e2e8d9);color:var(--ok,#2a6637)}
+ .fr.ws{background:#eee;color:#888;text-decoration:line-through}
+ #stage{position:relative;display:inline-block;max-width:100%;line-height:0}
+ #stage img{max-width:100%;height:auto;border:1px solid var(--border,#e0d5bb);border-radius:4px}
+ #ovl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+ .seg{position:absolute;height:0;transform-origin:0 0;border-top:3px solid #e8590c;pointer-events:none}
+ .dot{position:absolute;width:14px;height:14px;border-radius:50%;margin:-7px 0 0 -7px;
+      background:#fff;border:2px solid #e8590c;pointer-events:none}
+ .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+ .stat{font-size:13px;color:var(--text-3,#4f4535)}
+ .big{font-size:15px;font-weight:600}
+ .grip{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+ .grip b{min-width:44px}
+ .pill{padding:3px 10px;border-radius:12px;font-size:12px;border:1px solid var(--border-strong,#c8b994);cursor:pointer}
+ .pill.on{background:var(--accent,#2b5797);color:#fff;border-color:var(--accent,#2b5797)}
+ .warn{color:var(--danger,#a5221c);font-weight:600}
+ #msg{font-size:13px;min-height:20px;color:var(--ok,#2a6637)}
+ #prog{height:8px;background:var(--border,#e0d5bb);border-radius:4px;overflow:hidden;margin:6px 0}
+ #prog i{display:block;height:100%;background:var(--ok,#2a6637);width:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>球台边缘批量标注</h1>
+<div class="sub">
+  沿<b>看得见的台面边</b>拖一条线（点起点、再点终点），拖几条存几条 —— 不必标满，被挡住的边不用管；
+  整台四角由程序按线推算。看不清/没有球台就点「废帧」。<b>自动保存</b>，不用导出。
+</div>
+
+<div class="card">
+  <div class="row">
+    <span class="big">总进度</span>
+    <span class="stat" id="psum">载入中…</span>
+  </div>
+  <div id="prog"><i></i></div>
+  <div class="stat">完成标准：该视频<b>所有帧</b>都有拖边或已标废帧，且 <b>1号/2号握法</b> 都填好 → 点「标完了」记一次完成。</div>
+</div>
+
+<div class="cols">
+  <div class="left">
+    <div class="card">
+      <div class="big">视频列表 <span class="stat" id="vcnt"></span></div>
+      <input id="search" placeholder="搜场次名 / 视频号" style="width:100%;padding:5px;margin:6px 0;box-sizing:border-box">
+      <div id="vlist"></div>
+    </div>
+  </div>
+
+  <div class="right">
+    <div class="card">
+      <div class="row">
+        <b id="vname">—</b>
+        <span class="stat" id="fname"></span>
+        <span class="stat" id="finfo"></span>
+        <button id="prev">← 上一帧</button><button id="next">下一帧 →</button>
+      </div>
+      <div id="stage" style="display:none">
+        <img id="img" alt="帧">
+        <canvas id="ovl" style="display:none"></canvas>
+        <div id="marks"></div>
+      </div>
+      <div id="msg"></div>
+      <div class="row">
+        <button id="undo">撤销上一条线</button>
+        <button id="clear">清空本帧拖线</button>
+        <button id="saveLine">保存拖线（自动）</button>
+        <button id="waste" class="danger">这一帧是废帧</button>
+        <span class="stat" id="lcount"></span>
+      </div>
+      <div class="stat">拖线说明：沿球台的边拖，两点只要落在那条直线上即可，不用对齐端点；边只露一半也能拖。<b>不用点球网</b>。</div>
+    </div>
+
+    <div class="card">
+      <div class="big">本视频握法（1号 / 2号）</div>
+      <div class="stat">人号 = 标注台 persons 列表里的顺序（1号、2号），和画面头顶的号一致；按 <b>1</b> / <b>2</b> 可快速切到对应的人。</div>
+      <div id="persons" class="stat" style="margin:6px 0">人员列表载入中…</div>
+      <div class="grip" data-no="1"><b>1号</b>
+        <span class="pill" data-g="横拍">横拍</span><span class="pill" data-g="直拍">直拍</span><span class="pill" data-g="看不清">看不清</span>
+        <span class="stat" id="p1"></span></div>
+      <div class="grip" data-no="2"><b>2号</b>
+        <span class="pill" data-g="横拍">横拍</span><span class="pill" data-g="直拍">直拍</span><span class="pill" data-g="看不清">看不清</span>
+        <span class="stat" id="p2"></span></div>
+      <div class="row">
+        <button id="done">标完了</button>
+        <span class="stat" id="donest"></span>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+// token 与平台标注页完全一致：localStorage.pp_token + X-Token 头
+function tok(){ try{ return localStorage.getItem('pp_token')||''; }catch(e){ return ''; } }
+async function api(path,opt){
+  opt=opt||{}; opt.headers=Object.assign({'X-Token':tok()},opt.headers||{});
+  var r=await fetch(path,opt);
+  if(r.status===403){ setMsg('没有标注权限，请到账号页申请成为工作人员','warn'); }
+  return r;
+}
+async function post(path,body){
+  var r=await api(path,{method:'POST',headers:{'Content-Type':'application/json'},
+                        body:JSON.stringify(body)});
+  if(!r.ok) return {ok:false};
+  return await r.json();
+}
+function setMsg(t,cls){ var m=document.getElementById('msg');
+  m.textContent=t||''; m.className=cls==='warn'?'warn':''; }
+
+var FRAMES=[], VIDEOS=[], STATE={lines:{},waste:{},grips:{},done:[]}, ME=null;
+var BYVID={}, ORDER=[], CURV=null, CURF=0;
+var lines=[], pend=null;
+
+function group(){
+  BYVID={}; ORDER=[];
+  // 视频全集（含一张帧都没抽到的段）——那些段仍能标握法、点标完
+  VIDEOS.forEach(function(v){
+    BYVID[v.video_id]={name:v.session_key||v.orig_name||('视频'+v.video_id),fr:[]};
+    ORDER.push(v.video_id);
+  });
+  FRAMES.forEach(function(f,idx){
+    if(!BYVID[f.video_id]){
+      BYVID[f.video_id]={name:f.session_key||('视频'+f.video_id),fr:[]};
+      ORDER.push(f.video_id);
+    }
+    BYVID[f.video_id].fr.push(idx);
+  });
+}
+function fstate(f){
+  var n=(STATE.lines[f.frame_id]||[]).length;
+  return {ok:n>0, waste:!!STATE.waste[f.frame_id], n:n};
+}
+function vprog(vid){
+  var g=BYVID[vid], tot=g.fr.length, ok=0, ws=0;
+  g.fr.forEach(function(i){ var s=fstate(FRAMES[i]);
+    if(s.waste) ws++; else if(s.ok) ok++; });
+  return {tot:tot,ok:ok,ws:ws,handled:ok+ws,
+          grip:!!STATE.grips[vid+'_1']&&!!STATE.grips[vid+'_2'],
+          done:STATE.done.indexOf(vid)>=0};
+}
+function renderVlist(){
+  var kw=(document.getElementById('search').value||'').toLowerCase();
+  var h='';
+  ORDER.forEach(function(vid){
+    var g=BYVID[vid], p=vprog(vid);
+    if(kw && (g.name+' '+vid).toLowerCase().indexOf(kw)<0) return;
+    var pct=Math.round(100*p.handled/Math.max(p.tot,1));
+    h+='<div class="v'+(CURV===vid?' cur':'')+'" data-v="'+vid+'">'
+      +'<div>'+esc(g.name)+' <span class="stat">#'+vid+' · '+p.tot+'帧</span>'
+      +(p.done?' <span class="done">✓已标完</span>':'')+'</div>'
+      +'<div class="bar"><i style="width:'+pct+'%"></i></div>'
+      +'<div class="stat">'+p.handled+'/'+p.tot+' 帧'+(p.ws?'（废'+p.ws+'）':'')
+      +(p.grip?' · 握法✓':' · 握法未填')+'</div></div>';
+  });
+  document.getElementById('vlist').innerHTML=h;
+  document.querySelectorAll('.v').forEach(function(d){
+    d.onclick=function(){ CURV=+d.dataset.v;
+      CURF=BYVID[CURV].fr.length?BYVID[CURV].fr[0]:-1;
+      renderAll(); loadPersons(); };
+  });
+  document.getElementById('vcnt').textContent='共 '+ORDER.length+' 段';
+}
+function esc(s){ return String(s).replace(/[&<>"]/g,function(c){
+  return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+
+function renderFrames(){
+  var g=BYVID[CURV], h='';
+  if(!g || !g.fr.length){
+    h='<div class="stat" style="margin:8px 0">本段没有通过筛选的帧（糊帧 / 无球台帧已被自动剔除），只需填握法并点「标完了」。</div>';
+  }else{
+    g.fr.forEach(function(i){
+    var f=FRAMES[i], s=fstate(f);
+    var cls='fr'+(i===CURF?' cur':'')+(s.waste?' ws':(s.ok?' st':''));
+    h+='<div class="'+cls+'" data-i="'+i+'">'+esc('f'+String(f.frame_no).padStart(7,'0'))
+      +' · '+f.t_sec+'s'+(s.waste?' · 废帧':(s.ok?' · '+s.n+'线':''))+'</div>';
+    });
+  }
+  var el=document.getElementById('flist');
+  if(!el){ el=document.createElement('div'); el.id='flist';
+    document.querySelector('.left .card').appendChild(el); }
+  el.innerHTML='<div class="big" style="margin-top:10px">本视频帧</div>'+h;
+  el.querySelectorAll('.fr').forEach(function(d){
+    d.onclick=function(){ CURF=+d.dataset.i; renderFrame(); renderFrames(); renderVlist(); };
+  });
+}
+function curFrame(){
+  var g=BYVID[CURV];
+  if(!g || !g.fr.length) return null;
+  var i=(g.fr.indexOf(CURF)>=0)?CURF:g.fr[0];
+  return FRAMES[i];
+}
+function renderFrame(){
+  var g=BYVID[CURV], f=curFrame();
+  document.getElementById('vname').textContent=g?g.name:'—';
+  document.getElementById('fname').textContent=g&&g.fr.length?
+    ('#'+CURV+' · 帧 '+f.frame_no+' · '+f.t_sec+'s'):('#'+CURV+' · 本段没有可标帧');
+  document.getElementById('finfo').textContent=f?
+    ('清晰度 '+f.sharp+' · 台面占比 '+(f.table_area*100).toFixed(1)+'%'):
+    '（糊帧 / 无球台帧已自动筛掉，本段只需填握法并点标完了）';
+  var img=document.getElementById('img'), st=document.getElementById('stage');
+  if(!f){ st.style.display='none'; lines=[]; pend=null;
+    document.getElementById('lcount').textContent=''; setMsg(''); return; }
+  st.style.display='inline-block';
+  img.src='/api/edge/frame/'+encodeURIComponent(f.frame_id)+'?t='+encodeURIComponent(tok());
+  lines=(STATE.lines[f.frame_id]||[]).map(function(s){ return [s[0].slice(),s[1].slice()]; });
+  pend=null; draw();
+  document.getElementById('lcount').textContent='本帧已存 '+lines.length+' 条线'
+    +(STATE.waste[f.frame_id]?' · 已标废帧':'');
+  document.getElementById('waste').textContent=STATE.waste[f.frame_id]?'取消废帧':'这一帧是废帧';
+  setMsg('');
+}
+function draw(){
+  var img=document.getElementById('img'), box=document.getElementById('marks');
+  box.innerHTML='';
+  var sx=img.clientWidth/img.naturalWidth||1, sy=img.clientHeight/img.naturalHeight||1;
+  if(!img.naturalWidth) return;
+  var cols=['#e8590c','#2b5797','#2a6637','#a5221c','#7040a0','#0d7d8c'];
+  lines.forEach(function(s,i){
+    var x1=s[0][0]*sx,y1=s[0][1]*sy,x2=s[1][0]*sx,y2=s[1][1]*sy;
+    var len=Math.hypot(x2-x1,y2-y1)||1, ang=Math.atan2(y2-y1,x2-x1);
+    var l=document.createElement('div'); l.className='seg';
+    l.style.cssText='left:'+x1+'px;top:'+y1+'px;width:'+len+'px;'+
+      'transform:rotate('+ang+'rad);border-top-color:'+cols[i%cols.length];
+    box.appendChild(l);
+  });
+  if(pend){ var d=document.createElement('div'); d.className='dot';
+    d.style.left=(pend[0]*sx)+'px'; d.style.top=(pend[1]*sy)+'px'; box.appendChild(d); }
+  document.getElementById('lcount').textContent='本帧 ' + lines.length + ' 条线'
+    +(pend?'（起点已选，点终点）':'');
+}
+document.getElementById('img').onclick=function(e){
+  var r=this.getBoundingClientRect(), sx=this.naturalWidth/r.width, sy=this.naturalHeight/r.height;
+  var p=[(e.clientX-r.left)*sx,(e.clientY-r.top)*sy];
+  if(!pend){ pend=p; draw(); return; }
+  lines.push([pend,p]); pend=null; draw();
+  autoSaveLines();
+};
+window.addEventListener('resize',draw);
+document.getElementById('img').addEventListener('load',draw);
+
+async function autoSaveLines(){
+  var f=curFrame(); if(!f||!lines.length) return;
+  // 只提交新增的最后一条；同帧多次保存在后端按 frame_id 累加（v3 语义）
+  var r=await post('/api/edge/line',{frame_id:f.frame_id,video_id:f.video_id,
+                                     lines:[lines[lines.length-1]]});
+  if(r.ok){ STATE.lines[f.frame_id]=(STATE.lines[f.frame_id]||[]).concat([lines[lines.length-1]]);
+    setMsg('已保存第 '+lines.length+' 条线'); renderVlist(); renderFrames(); }
+  else setMsg('保存失败，稍后自动重试','warn');
+}
+document.getElementById('saveLine').onclick=function(){ autoSaveLines(); };
+document.getElementById('undo').onclick=function(){
+  if(lines.length){ lines.pop(); pend=null; draw(); setMsg('撤销了最后一条（已存的记录保留，服务端按全部线段合并）'); }
+};
+document.getElementById('clear').onclick=function(){
+  lines=[]; pend=null; draw(); setMsg('本帧拖线已清空显示（已存记录仍保留）');
+};
+document.getElementById('waste').onclick=async function(){
+  var f=curFrame(); if(!f) return;
+  if(STATE.waste[f.frame_id]){
+    var r=await post('/api/edge/waste_clear',{frame_id:f.frame_id});
+    if(r.ok){ delete STATE.waste[f.frame_id]; renderAll(); }
+  }else{
+    var r2=await post('/api/edge/waste',{frame_id:f.frame_id,video_id:f.video_id,reason:''});
+    if(r2.ok){ STATE.waste[f.frame_id]=''; STATE.lines[f.frame_id]=[]; lines=[]; pend=null;
+      setMsg('已标废帧'); renderAll(); }
+  }
+};
+
+// ---- 握法：人号 = persons 下标+1，数字键 1/2 切换（与标注台 switchToNo 同义）----
+var CURNO=1;
+// ---- 人员列表：直接沿用标注台 /api/persons 的 persons 数组，
+//      人号 = 下标+1（与 label_ui.html 的 personNo / switchToNo 完全同义）----
+var PERSONS=null, PCOL=['#2b5797','#a5221c','#2a6637','#7040a0'];
+async function loadPersons(){
+  var box=document.getElementById('persons');
+  box.textContent='人员列表载入中…'; PERSONS=null;
+  try{
+    var r=await api('/api/persons/'+encodeURIComponent(CURV));
+    if(!r.ok){ box.textContent='这段视频没有多人骨架数据 —— 按画面里两人（1号/2号）判断即可'; return; }
+    var d=await r.json();
+    if(!d.has || !d.persons || !d.persons.length){
+      box.textContent='这段视频没有多人骨架数据 —— 按画面里两人（1号/2号）判断即可'; return;
+    }
+    PERSONS=d.persons;
+    var h='';
+    d.persons.forEach(function(p,i){
+      if(i>3) return;
+      h+='<span style="display:inline-block;margin-right:10px">'
+        +'<i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:'+PCOL[i%4]+'"></i> '
+        +(i+1)+'号 <span class="stat">(轨迹 '+p.track_id+')</span></span>';
+    });
+    box.innerHTML=h+'<br><span class="stat">画面头顶的号 = 这里的号；快捷键 1/2 切人号。</span>';
+  }catch(e){ box.textContent='人员列表不可用 —— 按画面里两人（1号/2号）判断即可'; }
+}
+function renderGrips(){
+  [1,2].forEach(function(no){
+    var g=STATE.grips[CURV+'_'+no]||'';
+    document.querySelectorAll('.grip[data-no="'+no+'"] .pill').forEach(function(p){
+      p.classList.toggle('on',p.dataset.g===g); });
+    document.getElementById('p'+no).textContent=g?('已存：'+g):'未填';
+    document.querySelector('.grip[data-no="'+no+'"] b').style.outline=(CURNO===no?'2px solid #2b5797':'none');
+  });
+  var p=vprog(CURV);
+  document.getElementById('donest').textContent=p.done?'✓ 已记「标完了」':
+    (p.handled===p.tot&&p.grip?'全部帧已处理且握法齐 → 可点「标完了」':'完成条件还没齐');
+  document.getElementById('done').disabled=!(p.handled===p.tot&&p.grip);
+}
+document.querySelectorAll('.grip .pill').forEach(function(p){
+  p.onclick=async function(){
+    var no=+p.parentElement.dataset.no, g=p.dataset.g;
+    var r=await post('/api/edge/grip',{video_id:CURV,person_no:no,grip:g});
+    if(r.ok){ STATE.grips[CURV+'_'+no]=g; renderGrips(); renderVlist(); setMsg(no+'号 → '+g+' 已保存'); }
+  };
+});
+document.addEventListener('keydown',function(e){
+  if(/input|textarea/i.test((e.target.tagName||''))) return;
+  if(e.key==='1'||e.key==='2'){ CURNO=+e.key; renderGrips(); setMsg('已切到 '+CURNO+' 号；点上方握法按钮，或按 H 横拍 / S 直拍 / U 看不清'); }
+  else if(e.key==='h'||e.key==='H'||e.key==='s'||e.key==='S'||e.key==='u'||e.key==='U'){
+    var g=({'h':'横拍','s':'直拍','u':'看不清'})[e.key.toLowerCase()];
+    var pill=document.querySelector('.grip[data-no="'+CURNO+'"] .pill[data-g="'+g+'"]');
+    if(pill) pill.click();
+  }
+  else if(e.key==='ArrowLeft') document.getElementById('prev').click();
+  else if(e.key==='ArrowRight') document.getElementById('next').click();
+});
+document.getElementById('done').onclick=async function(){
+  var r=await post('/api/edge/done',{video_id:CURV});
+  if(r.ok){ STATE.done.push(CURV); renderGrips(); renderVlist(); setMsg('本视频已记「标完了」'); }
+};
+document.getElementById('prev').onclick=function(){ step(-1); };
+document.getElementById('next').onclick=function(){ step(1); };
+function step(d){
+  var vi=ORDER.indexOf(CURV)+d;
+  if(vi<0||vi>=ORDER.length) return;
+  CURV=ORDER[vi];
+  CURF=BYVID[CURV].fr.length?BYVID[CURV].fr[0]:-1;
+  renderAll(); loadPersons();
+}
+function renderAll(){ renderVlist(); renderFrames(); renderFrame(); renderGrips(); renderProgress(); }
+function renderProgress(){
+  var tot=FRAMES.length, hand=0, vd=0, vg=0;
+  FRAMES.forEach(function(f){ var s=fstate(f); if(s.ok||s.waste) hand++; });
+  ORDER.forEach(function(v){ var p=vprog(v); if(p.done) vd++; if(p.grip) vg++; });
+  document.getElementById('psum').textContent=hand+'/'+tot+' 帧已处理 · '
+    +vg+'/'+ORDER.length+' 段握法齐 · '+vd+' 段已标完';
+  document.querySelector('#prog i').style.width=(100*hand/Math.max(tot,1))+'%';
+}
+document.getElementById('search').oninput=renderVlist;
+
+(async function(){
+  var r=await api('/api/edge/manifest');
+  if(!r.ok){ setMsg('载入失败：'+(r.status===403?'无权限':'帧清单不可用'),'warn'); return; }
+  var d=await r.json();
+  FRAMES=d.frames||[]; VIDEOS=d.videos||[];
+  STATE=d.state||{lines:{},waste:{},grips:{},done:[]}; ME=d.me;
+  group();
+  if(ORDER.length){ CURV=ORDER[0]; CURF=BYVID[CURV].fr.length?BYVID[CURV].fr[0]:-1; }
+  renderAll(); loadPersons();
+})();
+</script>
+</body>
+</html>

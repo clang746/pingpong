@@ -1,8 +1,0 @@
-﻿dataset,label_raw,条数,原视频数,映射状态,我们的slug,我们的中文名
-T3Set,topspin,1856,90,待用户裁决,forehand_loop,正手弧圈
-T3Set,push,1725,89,待用户裁决,backhand_push_short,反手搓球
-T3Set,block,1147,41,待用户裁决,backhand_push_block,反手推挡
-T3Set,attack,1070,41,待用户裁决,forehand_drive,正手攻球
-T3Set,flick,1080,41,待用户裁决,backhand_flick,反手快拨
-T3Set,short,1006,42,我们没有,pub_only:short,
-T3Set,pendulum,889,43,待用户裁决,serve_side_topspin,侧上旋

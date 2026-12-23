@@ -1,2 +1,0 @@
-﻿file,video_id,start,end,frames,seconds,rounds,bone_leg_mm,bone_all_mm,limit_viol,bend_viol,below_floor,knee_min,knee_p50,reproj_px,move_p50,move_max,ankle_p95_before,ankle_p95_after,ankle_max_before,ankle_max_after,all_p95_before,all_p95_after,all_p95_clean_before,all_p95_clean_after,ankle_max_clean_before,ankle_max_clean_after,dirty_frames,angvel_max_before,angvel_max_after
-H_hum40_v18_1032_1236.npz,18,1032,1236,205,129.8,8,0.0,59.283307,0,0,0,94.7,142.1,33.73,28.27,68.51,15.83,6.96,53.13,19.36,20.39,15.07,8.92,8.8,13.39,10.03,8,53.19,14.91

@@ -1,0 +1,45 @@
+# 任务包根目录的 .gitignore —— 组员不要改这个文件。
+# 它已经挡了常见的视频、图片、数组、模型文件和所有 csv;但每个方向仍然必须在
+# directions/<自己的方向>/ 下自己写一份 .gitignore,内容照抄本文件下面的全部规则
+# (见《组员四个方向规范》第七节),以防将来这里的规则变了。
+# 自建真值 csv 一律放 outputs/truth/(outputs/ 整个不提交)。
+
+outputs/
+*.mp4
+*.mov
+*.MOV
+*.avi
+*.mkv
+*.webm
+*.jpg
+*.jpeg
+*.png
+*.npz
+*.npy
+*.pkl
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.db
+*.zip
+__pycache__/
+
+# 数据表:真值、检测结果 csv 都不提交(里面是我们视频的逐帧数据)
+*.csv
+# 环境、权重、缓存目录(训练出的权重只放服务器 /gemini/code/weights/)
+envs/
+weights/
+cache/
+# 方向四:SMPL 模型(许可禁止转发)、Blender/Unity 生成的文件
+*.fbx
+*.blend
+*.blend1
+smpl*/
+Assets/SMPL*/
+Library/
+Temp/
+Logs/
+obj/
+Build/
+UserSettings/

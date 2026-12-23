@@ -1,0 +1,67 @@
+{
+  "status": "未校准，未跑过",
+  "task": "任务-033（球拍）判图 —— 这是草稿，只用来证明工具能换配置，不许跑真数据",
+  "page": "rkt033（任务-033 的球拍朝向对比页）",
+  "note": "任务-033 还在做。033 的 球拍判断.csv 有两组选择（拍面朝向、拍柄指向各一组），所以这里 options 写两组，等 033 定了真列名再补。这次 pose025 的放行结论不能挪过来。",
+  "inputs": {
+    "frames_csv": "E:/pingpong_data/_wb_033/球拍判断.csv",
+    "anchor_npz": "E:/pingpong_data/_wb_033/anchor.npz",
+    "candidates": {
+      "cand_a": "E:/pingpong_data/_wb_033/res/cand_a.npz",
+      "cand_b": "E:/pingpong_data/_wb_033/res/cand_b.npz"
+    },
+    "user_csv": [
+      "E:/pingpong_data/球拍判断.csv"
+    ],
+    "videos_root": "/gemini/data-1/videos",
+    "model_path": "/gemini/code/zoo/judge34/weights/qwen3vl8b"
+  },
+  "options": {
+    "groups": [
+      {"name": "拍面朝向", "labels": ["正面", "反面", "侧着", "看不出"]},
+      {"name": "拍柄指向", "labels": ["上", "下", "左", "右", "看不出"]}
+    ],
+    "abstain": "abstain",
+    "note": "两组分别判、分别算一致率；只看其中一组的放行不能代表另一组"
+  },
+  "rules_preregistered": {
+    "match": "每一组单独比：模型的答案和用户同一组的选择完全一样才算对上",
+    "coverage": "模型给出答案的帧 / 用户判过的帧（按组分别算）",
+    "agreement": "对上的帧 / 模型给出答案的帧",
+    "wilson_z": 1.96,
+    "kappa": "按组算；某组用户只有一种答案时写「不适用」",
+    "bootstrap": {"n": 2000, "seed": 34},
+    "route_credible": {
+      "agreement_min": 0.85,
+      "wilson_lower_min": 0.70,
+      "kappa_min": 0.6,
+      "coverage_min": 0.60,
+      "note": "两组都要各自满足才算整条路线放行"
+    },
+    "class_credible": {"need_route_credible": true, "answered_min": 4, "wrong_max": 1},
+    "user_wins": "模型和用户都判过的帧，永远以用户为准"
+  },
+  "vlm": {
+    "model_order": ["Qwen/Qwen3-VL-8B-Instruct", "Qwen/Qwen3-VL-4B-Instruct"],
+    "pairs": [["cand_a", "cand_b"]],
+    "both_orders": true,
+    "decode": "greedy（do_sample=false）",
+    "images_per_query": 6,
+    "image_side": 448,
+    "answers": ["甲", "乙", "差不多", "都不对", "看不出"],
+    "groups_prompt": "每组单独问一次，不要一次问两组",
+    "prompts": {"v1": "（等 033 出页以后，在公开画面或造的假数据上调好再冻结）"}
+  },
+  "teacher": {
+    "preferred": ["（033 的球拍没有现成的「更大模型」可当老师，多半只能走 V 这一条）"],
+    "fallback": "没有老师就跑不动 T；结果里如实写「T 不适用」",
+    "anchoring": "同上",
+    "distance": "球拍关键点到老师的位置差，按球拍长度归一",
+    "decide": ["同 pose025 的四条"]
+  },
+  "outputs": {
+    "dir": "E:/pingpong_data/_wb_033/判图",
+    "files": ["judge_V_<模型>.csv", "一致率.csv", "一致率.md",
+              "球拍判断_合并.csv", "待复核.html"]
+  }
+}

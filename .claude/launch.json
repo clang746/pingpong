@@ -1,0 +1,10 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "平台",
+      "url": "http://127.0.0.1:8620",
+      "port": 8620
+    }
+  ]
+}

@@ -1,7 +1,0 @@
-﻿仓库,文件名,字节数,sha256,与HF的LFS是否一致,许可证
-facebook/sapiens2-pose-1b,sapiens2_1b_pose.safetensors,6079194752,2dab7014a17e99e460c18817325a71dd7a81ce48d87027f01c2ee7d7b3af969f,一致,Sapiens2 License
-facebook/detr-resnet-101-dc5,model.safetensors,242797616,707de69ca32dee6b518798a866219809eb3e76c190f70acda1c1f67c9f7de6c7,一致,Apache-2.0
-facebook/sapiens2-seg-1b,sapiens2_1b_seg.safetensors,5883353380,4b73c44963b377e93fcb4c4053f72a189836a22d05e12c30383046b9cd3c5bd4,一致,Sapiens2 License
-facebook/sapiens2-normal-1b,sapiens2_1b_normal.safetensors,6157412276,74283c838275d30022149e14b1512797c35c95b971f74a43fc010f1dd15ea012,一致,Sapiens2 License
-facebook/sapiens2-pointmap-1b,sapiens2_1b_pointmap.safetensors,6518452960,8080030066063231a47f02ce65b9ae27d7f7510d6320c4842f815620c832ec00,一致,Sapiens2 License
-facebook/sapiens-depth-1b-torchscript,sapiens_1b_render_people_epoch_88_torchscript.pt2,4625326609,4ff0c7a8fa48f1d30f97a49aee05abb905f64ee4fe6a35efa805821be5756a8c,一致,CC BY-NC 4.0（第一代）

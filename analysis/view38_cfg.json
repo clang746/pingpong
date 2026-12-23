@@ -1,0 +1,52 @@
+{
+  "task": "任务-038：两个 3D 火柴人页面合成一个",
+  "generated_by": "WorkBuddy-任务038",
+  "coords": {
+    "约定": "球台坐标系（米）：台面 z=0，z 轴朝上，地面 z=-0.76（球台高 0.76 m）。与 analysis/pnp_long_edge.py、任务-031（球）、032（人）、033（球拍）同一套。",
+    "x/y": "长边沿 x（0-2.74），短边沿 y（0-1.525），原点在球台角 0（pnp_long_edge 的 ring：图像里左上起顺时针的第 0 个角），与 011/012 页面归一化后的 x/y 相同。",
+    "与011/012的区别": "011/012 页面数据是『地面 z=0、台面 0.76』——z 全体加了 +0.76。本任务统一减回去（z -= 0.76），x/y 不动（已逐项核对：011 的归一化物体坐标 [[0,0],[e1,0],[e1,±e2],[0,±e2]] 与 pnp_long_edge.py 的 fit() 物体点一致）。",
+    "自检": "换算后，front_side（双脚可见）脚底高度应在 z≈-0.76 附近；数字见结果文件。",
+    "031的球": "任务-031 原点在台面中心、x 指向离镜头远的一端，自带互转函数；接球数据时用它的函数换，不要自己推。",
+    "出处": "任务-038 任务单 11-07 负责人补（提交 06c2f01）；pnp_long_edge.py L13-16、L56。"
+  },
+  "data_format": {
+    "文件": "每场次一个 seg_<场次>.npz，放 _wb_038\\data\\",
+    "frame_idx": "(T,) int32 原视频帧号",
+    "t_sec": "(T,) float32 = 帧号 ÷ fps",
+    "fps": "() float32",
+    "joints3d": "(P,T,44,3) float32 球台坐标系米；P=人数（0=平台跟踪的球员=红，1=另一人=橙，没有就只有 P=1）。44=HMR2 输出的全部关节：前 25 个按 OpenPose Body25 的顺序和名字（鼻、颈、双肩双肘双腕、双髋双膝双踝、双眼双耳、双趾双跟等），第 26–44 是 HMR2 额外的手部/细节点（页面不用）。页面画前 25 点的骨架连线+关节圆点",
+    "visible": "(P,T,J) bool 该点在画面里看不看得见（2D 置信度>=0.3 且离边缘>10px；看不见的画虚线）",
+    "k": "(P,) float32 实际套用的尺度（相机系乘 k）",
+    "k_trusted": "(P,) bool 只有 front_side 为 True（双脚可见 100%，scale_table_ruler 的脚踩地法可用）；False 时页面必须写『人的大小只是估的』",
+    "source": "字符串，如 '4D-Humans HMR2 / 任务-012 流程'",
+    "source_override": "null —— 以后换 032 的结果：把这里改成 '任务-032' 并把 npz 换成它的输出（joints_table 那套），页面不改",
+    "ball_xyz": "(T,3) 可选，任务-031 的球，缺就 NaN，页面跳过",
+    "ball_conf": "(T,) 可选",
+    "racket_p_grip / racket_p_head / racket_normal": "(P,T,3) 可选，任务-033（字段名以 任务-033-球拍3D探路.md『统一输出』表为准，加 racket_ 前缀），缺就 NaN，页面跳过",
+    "racket_conf": "(P,T) 可选",
+    "可选字段_球": "ball_xyz (T,3) float——球心每帧坐标，与 joints3d 同坐标系（台面 z=0）。页面画橙色实心球+最近 0.3 秒尾迹；NaN 帧不画；整个键缺失就什么都不画、不报错",
+    "可选字段_拍": "racket_p_head / racket_normal / racket_p_grip (2,T,3) 或 (T,3)，racket_conf (2,T) 或 (T)——与 joints3d 同坐标系。页面在 p_head 画直径 15cm 圆片+沿 normal 的 10cm 朝向虚线+p_grip 小十字；conf<0.3 画淡。键缺失就什么都不画、不报错。任务-039 只填数据、不改页面"
+  },
+  "selection_rules": {
+    "静止段口径": "20 px@1920（012 返工版 camera_segments2 的 ORB 逐帧偏移，内点>=50 才算可信帧）",
+    "取段": "每个场次取 20px 口径下最长那一段连续可信帧，最长截 30 秒（30*fps 帧），从段头截",
+    "单帧兜底": "最长段 <2 秒的场次不做连续段，只留 011 那 4 帧，页面写『镜头一直在动，只能看单帧』",
+    "附加小段": "011 的 4 帧不在主段里时，在各帧附近取 ±1 秒（合并重叠），作为附加小段；这些窗口里镜头可能在动，页面注明",
+    "k": "套用 011 的 scale_fix.json 的 k（脚踩地法，页面位置/关节角不变）；k_trusted 只有 front_side（scale_table_ruler：双脚可见 100%）",
+    "两个人": "P0=平台跟踪的球员（*_keypoints.npz）；P1=persons.npz 里与 P0 重叠最小、且在段内帧数最多的另一条轨迹；没有第二个人的场次 P=1 照实写"
+  },
+  "thumb": {
+    "width": 640,
+    "jpeg_quality": 70,
+    "budget_mb": 400,
+    "fallback_width": 480
+  },
+  "visibility": {
+    "conf_min": 0.3,
+    "edge_margin_px": 10
+  },
+  "page": {
+    "localStorage_key": "pp038_3d",
+    "autosave_js": "review35_autosave.js"
+  }
+}

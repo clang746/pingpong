@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>__TITLE__</title>
+<style>
+:root{--bg:#0b1220;--panel:#141d2e;--line:#25344c;--fg:#e6edf7;--dim:#8fa3bf;
+      --acc:#38bdf8;--warn:#f59e0b;--bad:#f87171;--ok:#34d399}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);
+     font:13px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+header{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;
+       align-items:center;flex-wrap:wrap;position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:15px;margin:0;font-weight:600}
+select,button{background:var(--panel);color:var(--fg);border:1px solid var(--line);
+       border-radius:6px;padding:5px 9px;font-size:13px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+select{max-width:400px}
+.wrap{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:12px;padding:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.card h2{margin:0 0 6px;font-size:12px;color:var(--dim);font-weight:600;letter-spacing:.04em}
+.card h2 span{color:#4b6078;font-weight:400;letter-spacing:0}
+canvas{display:block;max-width:100%;height:auto;border-radius:6px;background:#0a1020}
+#c3d{cursor:grab;width:100%;height:auto}
+#c3d.drag{cursor:grabbing}
+.card.left{display:flex;flex-direction:column}
+/* 2D 面板：视频在底、骨架画在透明画布上，两者同一比例，逐帧对齐 */
+.vidwrap{position:relative;width:100%;aspect-ratio:620/349;background:#0a1020;
+  border-radius:6px;overflow:hidden}
+.vidwrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#0a1020}
+#c2d{position:absolute;inset:0;width:100%;height:100%;background:transparent;
+  border-radius:0;max-width:none;pointer-events:none}
+.annot{margin-top:8px;display:flex;flex-direction:column;flex:1;min-height:0}
+.annot-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.annot-head .cnt{color:var(--dim);font-size:12px}
+.annot-head .flash{color:var(--ok);font-size:12px;transition:opacity .3s;opacity:0}
+.annot-head .flash.on{opacity:1}
+.annot-head button{padding:3px 8px;font-size:12px}
+/* 同一片段多个方案：用按钮切，不再在列表里重复出现 */
+.methods{display:inline-flex;gap:4px;margin-left:2px}
+.methods button{padding:3px 9px;font-size:12px;border-radius:6px;background:#16243a;
+  border:1px solid var(--line);color:#93a7bd;cursor:pointer}
+.methods button.on{background:#1d4ed8;border-color:#3b82f6;color:#fff}
+/* 一键标签：点一下就是一条批注，省得打字 */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+.chips button{padding:3px 9px;font-size:12px;border-radius:999px;background:#16243a;
+  border:1px solid var(--line);color:#a9bccf;cursor:pointer}
+.chips button:hover{border-color:#3b82f6;color:#fff}
+.chips button.ok{border-color:#2f6f4f;color:#7dd3a8}
+.chips button.bad{border-color:#7f3030;color:#f3a3a3}
+.annot input{width:100%;background:#0f1828;border:1px solid var(--line);border-radius:6px;
+  color:var(--fg);padding:8px 10px;font-size:13px;outline:none}
+.annot input:focus{border-color:var(--acc)}
+.note-ctx{color:#6b82a0;font-size:11px;margin:4px 0 0;font-variant-numeric:tabular-nums}
+.note-list{margin-top:8px;overflow:auto;flex:1;min-height:60px}
+.note-item{display:flex;gap:8px;padding:5px 4px;border-bottom:1px solid #1a2a3e;
+  align-items:flex-start;cursor:pointer}
+.note-item:hover{background:#0f1828}
+.note-item .nmeta{color:#6b82a0;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:11px;padding-top:1px}
+.note-item .txt{flex:1;color:var(--fg);word-break:break-word;font-size:12px}
+.note-item button{background:none;border:none;color:#6b82a0;cursor:pointer;padding:0 4px;font-size:14px;line-height:1}
+.note-item button:hover{color:var(--bad)}
+.meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.kv{background:#0f1828;border-radius:6px;padding:6px 8px}
+.kv b{display:block;font-size:11px;color:var(--dim);font-weight:500}
+.kv span{font-size:15px;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px}
+.t-ok{background:#064e3b;color:#6ee7b7}.t-warn{background:#4a3410;color:#fcd34d}
+.t-bad{background:#4c1d1d;color:#fca5a5}
+.ctl{display:flex;gap:10px;align-items:center;padding:0 12px 12px}
+input[type=range]{flex:1;accent-color:var(--acc)}
+.note{color:var(--dim);font-size:12px;line-height:1.75}
+.note code{background:#0f1828;padding:1px 5px;border-radius:4px}
+.hint{color:#4b6078;font-size:11px;margin-top:4px}
+</style></head><body>
+<header>
+  <h1>__TITLE__</h1>
+  <select id="sel"></select>
+  <span class="methods" id="methods"></span>
+  <button id="play">播放</button>
+  <button id="btnFit">复位视角</button>
+  <span id="pos" style="color:var(--dim);font-variant-numeric:tabular-nums"></span>
+  <span id="badge"></span>
+</header>
+<div class="wrap">
+  <div class="card left">
+    <h2>2D 输入（平台骨架 + 人框）</h2>
+    <div class="vidwrap">
+      <video id="v2d" muted playsinline preload="auto"></video>
+      <canvas id="c2d" width="620" height="349"></canvas>
+    </div>
+    <div class="hint">视频与骨架逐帧同步（拖时间轴/播放一起走）；绿色骨架 = 模型看到的 2D 点，橙色虚线 = 喂给 ViT/ViTPose 的人框</div>
+    <div class="annot">
+      <div class="annot-head">
+        <span class="cnt" id="noteCount">批注 0 条</span>
+        <span class="flash" id="noteFlash">已保存</span>
+        <span class="cnt" id="syncState"></span>
+        <span style="flex:1"></span>
+        <button id="btnExport">导出批注</button>
+      </div>
+      <input id="noteInput" placeholder="写批注回车即存；也可以直接点下面的标签">
+      <div class="note-ctx" id="noteCtx"></div>
+      <div class="chips" id="chips"></div>
+      <div class="note-list" id="noteList"></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>3D 骨架 <span>· 按住拖动旋转 · 滚轮缩放 · 双击复位</span></h2>
+    <canvas id="c3d" width="900" height="780"></canvas>
+    <div class="hint">已按这个人的包围球自动取景；近的骨节亮、远的暗</div>
+  </div>
+  <div class="card">
+    <h2>指标</h2>
+    <div class="meta" id="meta"></div>
+  </div>
+  <div class="card">
+    <h2>说明</h2>
+    <div class="note" id="noteDesc"></div>
+  </div>
+</div>
+<div class="ctl"><input id="rng" type="range" min="0" max="0" value="0"></div>
+<script id="data" type="application/json">__DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent);
+const bones = D.bones, joints = D.joints;
+let idx = 0, t = 0, timer = null;
+
+/* ---- 相机状态：照 3D查看.html 那套球坐标，手动旋转 ---- */
+let yaw = -1.55, pitch = 0.55, dist = 4, target = [0, 0, 0];
+let drag = null;
+
+function q(id){ return document.getElementById(id); }
+function fmt(v,n=2){ return v==null ? '—' : Number(v).toFixed(n); }
+
+/* 坐标系与 3D查看.html 完全一致：z 向上，up = [0,0,1]。
+   注意 makeBasis 里的退化判断必须跟着 up 走（判 f[2]）；
+   之前我把 up 改成 y 却没改这个判断，俯仰接近竖直时基向量会算歪。 */
+function camPos(){
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return [target[0] + dist*cp*Math.cos(yaw),
+          target[1] + dist*cp*Math.sin(yaw),
+          target[2] + dist*sp];
+}
+function makeBasis(cam){
+  let f = [target[0]-cam[0], target[1]-cam[1], target[2]-cam[2]];
+  let n = Math.hypot(f[0],f[1],f[2]) || 1; f = f.map(v=>v/n);
+  let up = [0,0,1];
+  if (Math.abs(f[2]) > 0.995) up = [0,1,0];   // 视线快贴到竖直时换个 up
+  let r = [f[1]*up[2]-f[2]*up[1], f[2]*up[0]-f[0]*up[2], f[0]*up[1]-f[1]*up[0]];
+  n = Math.hypot(r[0],r[1],r[2]) || 1; r = r.map(v=>v/n);
+  const u = [r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
+  return {f, r, u};
+}
+
+/* 地板网格：给一个空间参照，人站得正不正一眼能看出来 */
+function drawGrid(ctx, proj, cx, cy, z0){
+  const half = 1.6, step = 0.4;
+  for(let i = -half; i <= half + 1e-9; i += step){
+    const major = Math.abs(i) < 1e-9;
+    ctx.strokeStyle = major ? '#31465f' : '#1a2a3e';
+    ctx.lineWidth = major ? 1.4 : 1;
+    const a = proj([cx+i, cy-half, z0]), b = proj([cx+i, cy+half, z0]);
+    if(a && b){ ctx.beginPath(); ctx.moveTo(a[0],a[1]); ctx.lineTo(b[0],b[1]); ctx.stroke(); }
+    const c = proj([cx-half, cy+i, z0]), d = proj([cx+half, cy+i, z0]);
+    if(c && d){ ctx.beginPath(); ctx.moveTo(c[0],c[1]); ctx.lineTo(d[0],d[1]); ctx.stroke(); }
+  }
+}
+
+function draw2d(cv, kp, bbx, W, H, im){
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const s = Math.min(cv.width/W, cv.height/H);
+  const ox = (cv.width - W*s)/2, oy = (cv.height - H*s)/2;
+  const to = p => [ox+p[0]*s, oy+p[1]*s];
+  // 有视频时画布是透明的，让视频透出来；没有视频才用静态帧兜底
+  if(im){
+    ctx.fillStyle='#0a1020'; ctx.fillRect(0,0,cv.width,cv.height);
+    if(im.complete && im.naturalWidth) ctx.drawImage(im, ox, oy, W*s, H*s);
+  }
+  if(!kp) return;
+  if(bbx){
+    ctx.strokeStyle='#f59e0b'; ctx.lineWidth=1.2; ctx.setLineDash([5,4]);
+    const a=to([bbx[0],bbx[1]]), b=to([bbx[2],bbx[3]]);
+    ctx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]); ctx.setLineDash([]);
+  }
+  const K = kp;
+  // 先黑描边再画亮色：直接叠在画面上，浅色视频里也看得清
+  for(const [a,b] of bones){
+    if(K[a][2]<0.3||K[b][2]<0.3) continue;
+    const p=to(K[a]), r=to(K[b]);
+    ctx.lineWidth=4.5; ctx.strokeStyle='rgba(0,0,0,.55)';
+    ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.lineTo(r[0],r[1]); ctx.stroke();
+    ctx.lineWidth=2; ctx.strokeStyle='#22d3a5';
+    ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.lineTo(r[0],r[1]); ctx.stroke();
+  }
+  for(let i=0;i<17;i++){
+    if(K[i][2]<0.3) continue;
+    const p=to(K[i]);
+    ctx.fillStyle='#0b1220'; ctx.beginPath(); ctx.arc(p[0],p[1],3.6,0,7); ctx.fill();
+    ctx.fillStyle='#6ee7b7'; ctx.beginPath(); ctx.arc(p[0],p[1],2.4,0,7); ctx.fill();
+  }
+}
+
+/* ---- 3D：单个可旋转视图 ---- */
+function draw3D(cv, j, ensure){
+  const ctx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle='#0a1020'; ctx.fillRect(0,0,W,H);
+  if(!j) return;
+
+  const FOC = 0.9 * Math.min(W, H);
+  let d = dist, cam, basis, proj;
+
+  const build = (dd) => {
+    dist = dd;
+    cam = camPos(); basis = makeBasis(cam);
+    proj = P => {
+      const rx=P[0]-cam[0], ry=P[1]-cam[1], rz=P[2]-cam[2];
+      const xc = rx*basis.r[0]+ry*basis.r[1]+rz*basis.r[2];
+      const yc = rx*basis.u[0]+ry*basis.u[1]+rz*basis.u[2];
+      const zc = rx*basis.f[0]+ry*basis.f[1]+rz*basis.f[2];
+      if(zc < 0.02) return null;
+      return [W/2 + FOC*xc/zc, H/2 - FOC*yc/zc, zc];
+    };
+  };
+  build(d);
+
+  // 改变俯仰角后投影尺寸会变：变平视时人变高，会像之前那样冲出画面 111%。
+  // 这里按新角度重算一次，超界就临时拉远（只影响显示，滚轮仍可自由缩放）。
+  if(ensure){
+    for(let k=0; k<26; k++){
+      let bad = false;
+      for(const P of j){
+        const q = proj(P);
+        if(!q || q[0] < 2 || q[0] > W-2 || q[1] < 2 || q[1] > H-2){ bad = true; break; }
+      }
+      if(!bad) break;
+      d *= 1.05; build(d);
+    }
+  }
+
+  // 地板网格画在脚下（略低于该段最低点，避免穿进脚里）
+  const gz = (D.items[idx].ground_z != null ? D.items[idx].ground_z : -1.0) - 0.02;
+  drawGrid(ctx, proj, target[0], target[1], gz);
+
+  // 先按深度排序，远的先画，近的后画（遮挡关系大致对）
+  const segs = [];
+  for(const [a,b] of bones){
+    const pa = proj(j[a]), pb = proj(j[b]);
+    if(!pa || !pb) continue;
+    segs.push({pa, pb, z:(pa[2]+pb[2])/2, a, b});
+  }
+  segs.sort((m,n)=> n.z - m.z);
+  const zmin = Math.min(...segs.map(s=>s.z)), zmax = Math.max(...segs.map(s=>s.z));
+
+  for(const s of segs){
+    const k = zmax>zmin ? (s.z-zmin)/(zmax-zmin) : 1;   // 0 远 1 近
+    const torso = s.a>=5 && s.b<=16;
+    ctx.strokeStyle = torso
+      ? 'rgba(56,189,248,' + (0.45+0.55*k).toFixed(3) + ')'
+      : 'rgba(125,211,252,' + (0.40+0.50*k).toFixed(3) + ')';
+    ctx.lineWidth = 1.6 + 2.0*k;
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(s.pa[0],s.pa[1]); ctx.lineTo(s.pb[0],s.pb[1]); ctx.stroke();
+  }
+  // 关节
+  for(let i=0;i<j.length;i++){
+    const p = proj(j[i]);
+    if(!p) continue;
+    const k = zmax>zmin ? Math.min(1, Math.max(0, (p[2]-zmin)/(zmax-zmin))) : 1;
+    const big = (i===0||i===5||i===6||i===11||i===12);
+    ctx.fillStyle = 'rgba(248,250,252,' + (0.6+0.4*k).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(p[0], p[1], (big?4.2:3.0) * (0.8+0.4*k), 0, 7); ctx.fill();
+  }
+
+  dist = d;   // 记住这次实际用的距离，下次不用重复找
+  ctx.fillStyle='#4b6078'; ctx.font='11px -apple-system,"Microsoft YaHei",sans-serif';
+  ctx.fillText('水平角 ' + (yaw*180/Math.PI).toFixed(0) + '°，俯仰角 ' +
+               (pitch*180/Math.PI).toFixed(0) + '°', 10, H-10);
+}
+
+/* 取景：找「刚好不出界的最小距离」，让人尽量填满画面。
+   两个坑都踩过：① 只用包围球（正交近似）会让透视下靠近相机的关节顶出画面，
+   实测底部溢出 85 px；② 从包围球初值只增大不缩小，人只占 69%，看着太远。
+   所以这里用真实投影做二分：以半径为尺度搜一个最小可行距离，再留 3% 边。 */
+function fitFor(it){
+  target = it.center ? it.center.slice() : [0,0,0];
+  const cv = q('c3d'), W = cv.width, H = cv.height;
+  const FOC = 0.9 * Math.min(W, H);
+  const halfFov = Math.atan(Math.min(W, H)/2/FOC);
+  const base = (it.radius || 1.0) / Math.tan(halfFov);
+
+  const n = it.frames || 1;
+  // 探针要铺满整段：只用 5 帧会漏掉人走到边缘的中间帧（实测 7 个片段会出界）
+  const probes = [];
+  const step = Math.max(1, Math.floor(n / 48));
+  for(let f = 0; f < n; f += step) if(it.j[f]) probes.push(f);
+  if(it.j[n-1]) probes.push(n-1);
+
+  // 该距离下，探针帧是否都装得下（留 3% 边）
+  const fits = (d) => {
+    dist = d;
+    const cam = camPos(), basis = makeBasis(cam);
+    const margin = 0.97;
+    for(const fi of probes){
+      for(const P of it.j[fi]){
+        const rx=P[0]-cam[0], ry=P[1]-cam[1], rz=P[2]-cam[2];
+        const xc = rx*basis.r[0]+ry*basis.r[1]+rz*basis.r[2];
+        const yc = rx*basis.u[0]+ry*basis.u[1]+rz*basis.u[2];
+        const zc = rx*basis.f[0]+ry*basis.f[1]+rz*basis.f[2];
+        if(zc < 0.02) return false;
+        if(Math.abs(FOC*xc/zc) > (W/2)*margin) return false;
+        if(Math.abs(FOC*yc/zc) > (H/2)*margin) return false;
+      }
+    }
+    return true;
+  };
+
+  let lo = base * 0.35, hi = base * 3.0;
+  // 先保证 hi 一定可行（探针很多且人可能贴得很近）
+  let guard = 0;
+  while(!fits(hi) && guard++ < 12) { hi *= 1.6; }
+  if(!fits(hi)) { dist = hi; return; }
+  for(let k=0; k<18; k++){
+    const mid = (lo + hi) / 2;
+    if(fits(mid)) hi = mid; else lo = mid;
+  }
+  dist = hi;
+}
+
+/* 只有拿不到视频的片段才用静态帧兜底 */
+const IMG = {};
+D.items.forEach(it=>{
+  if(!it.img) return;
+  const im = new Image();
+  im.onload = ()=>{ if(D.items[idx] === it) render(); };
+  im.src = 'data:image/jpeg;base64,' + it.img;
+  IMG[it.name] = im;
+});
+
+/* ---------------- 视频：底图 + 与骨架逐帧同步 ---------------- */
+/* 视频以 base64 内嵌在 D.videos（按 video_id_start_end 去重，M2/M3 共用一份）。
+   不用 data: URL 直接播——某些浏览器 seek 不稳；这里解成 Blob 再取 objectURL。 */
+const VURL = {};
+let vidReady = false, playing = false, raf = 0, curVKey = '';
+function clipKeyOf(it){ return it.video_id + '_' + it.start + '_' + it.end; }
+function videoURL(key){
+  if(VURL[key]) return VURL[key];
+  const b64 = (D.videos || {})[key];
+  if(!b64) return '';
+  const bin = atob(b64), u8 = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  VURL[key] = URL.createObjectURL(new Blob([u8], {type: 'video/mp4'}));
+  return VURL[key];
+}
+function setClipVideo(){
+  const it = D.items[idx], key = clipKeyOf(it);
+  if(key === curVKey) return;
+  curVKey = key; vidReady = false;
+  const v = q('v2d'), url = videoURL(key);
+  if(!url){ v.removeAttribute('src'); v.load(); return; }
+  v.onloadedmetadata = ()=>{ vidReady = true; seekVideo(t); render(); };
+  v.onended = ()=>{ if(playing) stopPlay(); };
+  v.src = url;
+  v.load();
+}
+function seekVideo(f){
+  const v = q('v2d');
+  if(!vidReady) return;
+  const fps = D.items[idx].fps || 30;
+  const want = Math.min(f / fps, Math.max(0, (v.duration || 0) - 0.02));
+  // 只差一点点就不 seek，免得每帧都打断解码
+  if(Math.abs((v.currentTime || 0) - want) > 0.5 / fps) v.currentTime = want;
+}
+function stopPlay(){
+  playing = false; q('play').textContent = '播放';
+  const v = q('v2d'); if(v && v.pause) v.pause();
+  if(raf){ cancelAnimationFrame(raf); raf = 0; }
+  if(timer){ clearInterval(timer); timer = null; }
+}
+
+function badge(el, txt, cls){ el.className='tag '+(cls||''); el.textContent=txt; }
+
+function render(){
+  const it = D.items[idx];
+  if(it._fitted !== true){ fitFor(it); it._fitted = true; }
+  const j = it.j[t] || it.j[0];
+  const kp = it.kp ? it.kp[t] : null;
+  const bb = it.bbx ? it.bbx[t] : null;
+
+  const hasVid = !!((D.videos || {})[clipKeyOf(it)]);
+  draw2d(q('c2d'), kp, bb, it.width||1280, it.height||720, hasVid ? null : IMG[it.name]);
+  draw3D(q('c3d'), j, true);
+
+  q('pos').textContent = '第 ' + (t+1) + ' / ' + it.frames + ' 帧（源帧 ' +
+      (it.first_frame + t) + '）';
+  q('rng').max = it.frames - 1;
+  q('rng').value = t;
+  if(!playing) seekVideo(t);      // 播放时让视频带着骨架走，不能反过来 seek
+
+  const m = it.metrics || {};
+  const cells = [
+    ['重投影中位', fmt(m.reproj_px_median,1)+' px'],
+    ['折 1920 宽', fmt(m.reproj_1920_median,1)+' px'],
+    ['投影 IoU', fmt(m.iou_median,3)],
+    ['身高(鼻→踝)', fmt(m.height_m)+' m'],
+    ['骨长 CV', fmt(m.bone_cv,4)],
+    ['着地离散', fmt(m.ground_dev_m,4)+' m'],
+    ['深度', fmt(m.depth_mean_m)+'±'+fmt(m.depth_std_m)+' m'],
+    ['焦距', fmt(it.focal,0)],
+  ];
+  q('meta').innerHTML = cells.map(([k,v])=>
+    '<div class="kv"><b>'+k+'</b><span>'+v+'</span></div>').join('');
+
+  const fs = it.focal_source;
+  if(fs==='pnp') badge(q('badge'), '球台标定焦距', 't-ok');
+  else if(fs==='estimate') badge(q('badge'), '无标定·尺度不可信', 't-bad');
+  else if(fs==='manual') badge(q('badge'), '手动指定焦距', 't-warn');
+  else badge(q('badge'), fs||'未知', 't-warn');
+
+  updateNoteCtx();
+  q('noteDesc').innerHTML =
+    '方法 <code>'+(it.method||'—')+'</code><br>' +
+    '片段 <code>v'+it.video_id+' '+it.start+'–'+it.end+'</code>，'+
+    'track <code>'+it.track_id+'</code>（'+ (it.person_confidence||'?') +'，票型 '+
+    JSON.stringify(it.votes||{}) +'）<br>' +
+    'session <code>'+ (it.session_key||'—') +'</code>，焦距 '+ fmt(it.focal,2) +
+    '（'+ (it.focal_source||'?') +'）' + (it.focal_note? '：'+it.focal_note : '') + '<br>' +
+    '3D 视图按这个人的包围球自动取景，拖动可转、滚轮可远近；' +
+    '没有 3D 真值，只能看自洽性与合理量级，不能当精度结论。';
+}
+
+
+/* ---------------- 批注：回车即存（写进平台数据库） ---------------- */
+/* 平台后端在 8620。评审页可能是 file:// 双击打开，也可能从预览面板（另一个端口）
+   打开，两者都跨源，所以后端开了 CORS。
+   策略：回车 → 先写 localStorage（立刻有反馈、断网也不丢）→ 再推服务器；
+        打开页面时 GET 一次，以服务器为准合并，本地没推成功的自动补发。 */
+/* 接口地址自适应：
+   - 双击打开(file://) → 本机 8620；
+   - 从平台/隧道打开(https 或 8620 端口) → 同源，手机走外网域名也能存进库；
+   - 预览面板那种别的本地端口 → 回落本机 8620。 */
+const API = (function(){
+  const p = location.protocol, port = location.port, host = location.hostname;
+  if(p === 'https:') return location.origin;
+  if((p === 'http:') && (port === '8620' ||
+     host === '127.0.0.1' || host === 'localhost')) {
+    return (port === '8620') ? location.origin : 'http://127.0.0.1:8620';
+  }
+  return 'http://127.0.0.1:8620';
+})();
+const NKEY = 'hum32_notes_v1';
+let memNotes = [];
+let lsOK = true;
+
+function loadNotes(){
+  try { const raw = localStorage.getItem(NKEY); return raw ? JSON.parse(raw) : []; }
+  catch(_) { lsOK = false; return memNotes.slice(); }
+}
+let notes = loadNotes();
+function persistNotes(){
+  try { localStorage.setItem(NKEY, JSON.stringify(notes)); }
+  catch(_) { lsOK = false; memNotes = notes.slice(); }
+}
+function escHtml(s){
+  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+function tagOf(method){
+  const mm = method || '';
+  return mm.indexOf('M3_')===0 ? 'M3' : (mm.indexOf('M0_')===0 ? 'M0' : 'M2');
+}
+function curCtx(){
+  const it = D.items[idx];
+  return {
+    method: it.method || '', video_id: it.video_id,
+    start: it.start, end: it.end,
+    frame: (it.first_frame || 0) + t,   // 源视频帧号
+    clip_frame: t,
+    it_idx: idx, name: it.name
+  };
+}
+function setSync(txt, bad){
+  const el = q('syncState');
+  if(!el) return;
+  el.textContent = txt || '';
+  el.style.color = bad ? '#f87171' : '#34d399';
+}
+
+/* --- 后端 --- */
+async function postNote(n){
+  const r = await fetch(API + '/api/hum32_notes', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({
+      text: n.text, method: n.method, video_id: n.video_id,
+      start: n.start, end: n.end, frame: n.frame, clip_frame: n.clip_frame,
+      name: n.name, client: (navigator.platform || '') + '/' + (navigator.userAgent || '').slice(-40)
+    })
+  });
+  if(!r.ok) throw new Error('HTTP ' + r.status);
+  return await r.json();
+}
+async function deleteRemote(id){
+  try { await fetch(API + '/api/hum32_notes/' + id, {method: 'DELETE'}); } catch(_) {}
+}
+async function pushOne(n){
+  try {
+    const j = await postNote(n);
+    if(j && j.ok){ n.synced = true; n.server_id = j.id; persistNotes(); renderNotes(); }
+  } catch(_) { setSync('后端没响应，先存在本地（下次自动补推）', true); }
+}
+async function syncFromServer(){
+  try {
+    const r = await fetch(API + '/api/hum32_notes', {cache: 'no-store'});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    const remote = (j.notes || []).map(x => ({
+      server_id: x.id, ts: x.created_at, text: x.text, method: x.method,
+      video_id: x.video_id, start: x.clip_start, end: x.clip_end,
+      frame: x.src_frame, clip_frame: x.clip_frame, name: x.item_name, synced: true
+    }));
+    const pending = notes.filter(n => !n.synced);
+    notes = remote.concat(pending);
+    persistNotes(); renderNotes();
+    setSync('已连服务器 · 库里 ' + remote.length + ' 条' + (pending.length ? '，本地待推 ' + pending.length + ' 条' : ''));
+    for(const n of pending) pushOne(n);   // 补推离线时写的
+  } catch(_) {
+    setSync('连不上后端，批注先存本地', true);
+    renderNotes();
+  }
+}
+
+function renderNotes(){
+  q('noteCount').textContent = '批注 ' + notes.length + ' 条';
+  const box = q('noteList');
+  if(!notes.length){
+    box.innerHTML = '<div style="color:#4b6078;font-size:12px;padding:8px 4px">还没有批注。写完回车就会存到平台数据库。</div>';
+    return;
+  }
+  box.innerHTML = notes.map((n, i) =>
+    '<div class="note-item" data-i="' + i + '" title="点击跳到这一帧">' +
+      '<span class="nmeta">' + tagOf(n.method) + ' v' + n.video_id + ' · 帧' + n.frame +
+      (n.synced ? '' : ' ·<span style="color:#f59e0b">待同步</span>') + '</span>' +
+      '<span class="txt">' + escHtml(n.text) + '</span>' +
+      '<button data-del="' + i + '" title="删除">×</button></div>').join('');
+  box.querySelectorAll('[data-del]').forEach(b => {
+    b.onclick = (e) => {
+      e.stopPropagation();
+      const n = notes[+b.dataset.del];
+      if(n && n.server_id) deleteRemote(n.server_id);
+      notes.splice(+b.dataset.del, 1);
+      persistNotes(); renderNotes(); flash('已删除');
+    };
+  });
+  box.querySelectorAll('.note-item').forEach(row => {
+    row.onclick = () => {
+      const n = notes[+row.dataset.i];
+      if(!n) return;
+      t = Math.min(n.clip_frame || 0, (D.items[n.it_idx].frames || 1) - 1);
+      gotoItem(n.it_idx);          // 下拉与方法按钮一起对齐，别只改 idx
+      yaw = -1.55; pitch = 0.55; fitFor(D.items[idx]);
+      render();
+    };
+  });
+}
+function flash(msg){
+  const el = q('noteFlash');
+  el.textContent = msg || '已保存';
+  el.classList.add('on');
+  clearTimeout(el._t);
+  el._t = setTimeout(()=> el.classList.remove('on'), 1400);
+}
+/* txtOverride：点标签时直接把标签当正文存，不用打字 */
+function addNote(txtOverride){
+  const inp = q('noteInput');
+  const txt = String(txtOverride || inp.value).trim();
+  if(!txt) return;
+  const c = curCtx();
+  const n = Object.assign({ ts: new Date().toISOString(), text: txt, synced: false }, c);
+  notes.push(n);
+  persistNotes();          // 先落本地，保证断网也不丢
+  renderNotes();
+  if(!txtOverride) inp.value = '';
+  flash('已记：' + txt);
+  if(!txtOverride) inp.focus();
+  pushOne(n);              // 再推服务器（异步，不挡输入）
+}
+function exportNotes(){
+  if(!notes.length){ flash('还没有批注'); return; }
+  const name = '任务032-批注-' + new Date().toISOString().slice(0,16).replace(/[:T]/g,'') + '.json';
+  const blob = new Blob([JSON.stringify(notes, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name; a.click();
+  setTimeout(()=> URL.revokeObjectURL(a.href), 3000);
+  flash('已导出 ' + notes.length + ' 条');
+}
+function updateNoteCtx(){
+  const c = curCtx();
+  q('noteCtx').textContent = '这条会记在：' + tagOf(c.method) + ' · v' + c.video_id + ' ' +
+    c.start + '–' + c.end + ' · 源帧 ' + c.frame + '（片段内第 ' + (c.clip_frame + 1) + ' 帧）' +
+    (lsOK ? '' : ' · 浏览器禁用了本地存储，请及时导出');
+}
+q('noteInput').addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); addNote(); }
+});
+q('btnExport').onclick = exportNotes;
+
+/* 一键标签 = 「这一段该看什么」的清单。点一下立刻存一条，正文就是标签本身，
+   后面按标签就能统计（哪类问题最多、哪些片段不可用）。 */
+const CHIPS = [
+  ['锁错人', ''],
+  ['左右翻面', ''],
+  ['反关节', ''],
+  ['脚穿地/离地', ''],
+  ['抖动/跳变', ''],
+  ['尺度离谱', ''],
+  ['手肘/手腕别扭', ''],
+  ['✓ 可用', 'ok'],
+  ['✗ 不可用', 'bad'],
+];
+q('chips').innerHTML = CHIPS.map(([t2, cls], i) =>
+  '<button data-i="' + i + '" class="' + cls + '">' + t2 + '</button>').join('');
+q('chips').querySelectorAll('button').forEach(b => {
+  b.onclick = () => addNote(CHIPS[+b.dataset.i][0]);
+});
+
+/* 片段分组：同一个 video+start+end 只在下拉里出现一次，
+   它跑过的方案（M2/M3/M0）变成上面那排按钮。原先 30 项里一半是同片段重复，
+   看着像列表出错，其实只是方法不同。 */
+const CLIPS = (function(){
+  const map = new Map(), out = [];
+  D.items.forEach((it, i) => {
+    const k = it.video_id + '_' + it.start + '_' + it.end;
+    if(!map.has(k)){
+      const g = {key: k, video_id: it.video_id, start: it.start, end: it.end,
+                 track: it.track_id, frames: it.frames, items: []};
+      map.set(k, g); out.push(g);
+    }
+    map.get(k).items.push({i: i, tag: tagOf(it.method)});
+  });
+  return out;
+})();
+let clipIdx = 0;
+
+function buildSel(){
+  const sel = q('sel');
+  sel.innerHTML = CLIPS.map((c, ci) =>
+    'v'+c.video_id+' '+c.start+'–'+c.end+'  trk'+c.track+'  ('+c.frames+'帧)' +
+    (c.items.length > 1 ? '  · '+c.items.map(x=>x.tag).join('/') : '')
+  ).map((s, ci) => '<option value="'+ci+'">'+s+'</option>').join('');
+  sel.onchange = () => {
+    stopPlay();
+    clipIdx = +sel.value;
+    idx = CLIPS[clipIdx].items[0].i;
+    t = 0;
+    yaw = -1.55; pitch = 0.55;      // 换片段回到默认视角
+    buildMethods();
+    setClipVideo();
+    fitFor(D.items[idx]);
+    render();
+  };
+}
+
+/* 方案按钮：切换时保留当前帧和视角，方便同一帧直接对比 */
+function buildMethods(){
+  const box = q('methods'), c = CLIPS[clipIdx];
+  if(!c || c.items.length < 2){ box.innerHTML = ''; return; }
+  box.innerHTML = c.items.map(x =>
+    '<button data-i="'+x.i+'" class="'+(x.i === idx ? 'on' : '')+'">'+x.tag+'</button>'
+  ).join('');
+  box.querySelectorAll('button').forEach(b => {
+    b.onclick = () => {
+      idx = +b.dataset.i;
+      t = Math.min(t, (D.items[idx].frames || 1) - 1);   // 两方案帧数可能差一点
+      buildMethods();
+      render();
+    };
+  });
+}
+
+/* 跳到某个 item（批注列表点条目、或外部调用用），顺带把下拉和方法按钮对齐 */
+function gotoItem(i){
+  const ci = CLIPS.findIndex(c => c.items.some(x => x.i === i));
+  clipIdx = ci >= 0 ? ci : 0;
+  idx = i;
+  q('sel').value = clipIdx;
+  buildMethods();
+}
+
+/* ---- 交互 ---- */
+q('rng').oninput = e => { if(playing) stopPlay(); t = +e.target.value; render(); };
+q('play').onclick = ()=>{
+  const it = D.items[idx], v = q('v2d');
+  if(playing){ stopPlay(); return; }
+  playing = true; q('play').textContent = '暂停';
+  if(vidReady){
+    const fps = it.fps || 30;
+    // 播到末尾就从头
+    if(t >= it.frames - 2) { t = 0; render(); }
+    v.currentTime = Math.min(t / fps, Math.max(0, (v.duration || 0) - 0.02));
+    const pr = v.play(); if(pr && pr.catch) pr.catch(()=>{ stopPlay(); });
+    const loop = ()=>{
+      if(!playing) return;
+      const f = Math.min(it.frames - 1, Math.floor(v.currentTime * fps + 0.001));
+      if(f !== t){ t = f; render(); }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+  } else {
+    // 没视频（极少）：退回定时器翻帧
+    timer = setInterval(()=>{ t = (t+1) % it.frames; render(); }, 1000 / (it.fps || 30));
+  }
+};
+q('btnFit').onclick = ()=>{
+  const it = D.items[idx];
+  yaw = -1.55; pitch = 0.55; fitFor(it); render();
+};
+
+const cv3 = q('c3d');
+cv3.addEventListener('pointerdown', e=>{
+  drag = {x:e.clientX, y:e.clientY};
+  cv3.classList.add('drag');
+  cv3.setPointerCapture(e.pointerId);
+});
+cv3.addEventListener('pointermove', e=>{
+  if(!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY;
+  yaw -= dx * 0.008;
+  pitch = Math.max(-1.45, Math.min(1.45, pitch + dy * 0.008));
+  draw3D(cv3, D.items[idx].j[t] || D.items[idx].j[0], true);
+});
+cv3.addEventListener('pointerup', e=>{
+  drag = null; cv3.classList.remove('drag');
+  try{ cv3.releasePointerCapture(e.pointerId); }catch(_){}
+});
+cv3.addEventListener('dblclick', ()=>{ q('btnFit').onclick(); });
+cv3.addEventListener('wheel', e=>{
+  e.preventDefault();
+  const k = Math.exp(-e.deltaY * 0.0012);
+  const cv = q('c3d');
+  const FOC = 0.9 * Math.min(cv.width, cv.height);
+  const halfFov = Math.atan(Math.min(cv.width, cv.height)/2/FOC);
+  const rad = D.items[idx].radius || 1.0;
+  const base = rad / Math.tan(halfFov);
+  dist = Math.max(base*0.35, Math.min(base*4.0, dist * k));
+  draw3D(cv3, D.items[idx].j[t] || D.items[idx].j[0], false);
+}, {passive:false});
+
+buildSel(); buildMethods(); setClipVideo(); renderNotes(); render(); syncFromServer();
+</script></body></html>

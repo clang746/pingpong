@@ -1,0 +1,254 @@
+<!doctype html><meta charset="utf-8"><title>3D 骨架查看</title>
+<style>
+  html,body{margin:0;height:100%;background:#0f1115;color:#dfe3ea;
+    font:14px/1.5 system-ui,'Microsoft YaHei';overflow:hidden;user-select:none}
+  #cv{display:block;width:100vw;height:100vh;cursor:grab}
+  #cv:active{cursor:grabbing}
+  #hud{position:fixed;left:14px;top:12px;background:#171b22ee;border:1px solid #2a3038;
+    border-radius:8px;padding:10px 12px;max-width:330px}
+  #hud h1{font-size:14px;margin:0 0 8px;color:#fff;font-weight:600}
+  #hud .k{color:#8b95a5;font-size:12px}
+  #hud .v{color:#ffd166}
+  select,button{background:#232a33;color:#dfe3ea;border:1px solid #333c48;border-radius:5px;
+    padding:3px 6px;font-size:13px;margin:2px 0}
+  button:hover{background:#2c3540;cursor:pointer}
+  #thumb{position:fixed;right:14px;top:12px;width:300px;border:1px solid #2a3038;border-radius:8px;
+    overflow:hidden;background:#171b22;cursor:zoom-in}
+  #thumb img{display:block;width:100%;height:auto}
+  #thumb .cap{padding:4px 8px;font-size:11px;color:#8b95a5}
+  #big{position:fixed;inset:0;background:#000000e8;display:none;align-items:center;justify-content:center;
+    cursor:zoom-out;z-index:20}
+  #big img{max-width:96vw;max-height:94vh;border-radius:6px}
+  #legend{position:fixed;left:14px;bottom:12px;background:#171b22ee;border:1px solid #2a3038;
+    border-radius:8px;padding:8px 12px;font-size:12px;color:#9aa4b2}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+</style>
+<canvas id="cv"></canvas>
+
+<div id="hud">
+  <h1>3D 骨架 · 球台坐标系（可 360° 拖动）</h1>
+  <div style="margin:6px 0">
+    <select id="ses"></select>
+    <select id="frm"></select>
+  </div>
+  <div style="margin:4px 0">
+    <button id="btnTop">俯视</button>
+    <button id="btnSide">平视</button>
+    <button id="btnFit">复位取景</button>
+  </div>
+  <div class="k">球台 2.74 × 1.525 m，台面高 <span class="v">0.76</span>，地面 <span class="v">z=0</span></div>
+  <div class="k">3D 肘角 <span class="v" id="e3">-</span>　平台 2D 肘角 <span class="v" id="e2">-</span></div>
+  <div class="k" style="margin-top:6px">左键拖动＝转　滚轮＝远近　右键/Shift 拖动＝平移</div>
+</div>
+
+<div id="thumb" title="点一下看原图">
+  <img id="thumbImg" alt="">
+  <div class="cap" id="thumbCap"></div>
+</div>
+<div id="big"><img id="bigImg" alt=""></div>
+
+<div id="legend">
+  <span class="dot" style="background:#ff6b6b"></span><b>红</b>＝当前跟踪的球员　
+  <span class="dot" style="background:#ffa94d"></span><b>橙</b>＝另一位球员　
+  <span class="dot" style="background:#4a90d9"></span><b>蓝</b>＝球台　<span style="color:#8b95a5">腿脚画虚线＝画面里看不见、是模型猜的</span>
+</div>
+
+<script>
+const DATA = __DATA__;
+const BONES = [[0,1],[1,2],[1,5],[2,3],[3,4],[5,6],[6,7],[1,8],[8,9],[9,10],[10,11],[8,12],[12,13],[13,14],[11,24],[14,21]];
+const TH = 0.76, TL = 2.74, TW = 1.525;
+
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const DPR = Math.min(devicePixelRatio || 1, 2);
+let W = 0, H = 0, FOC = 1;
+
+const keys = Object.keys(DATA).sort((a, b) =>
+  (DATA[b].frames.some(f => f.p2) ? 1 : 0) - (DATA[a].frames.some(f => f.p2) ? 1 : 0));
+let si = 0, fi = 0;
+let yaw = -1.55, pitch = 1.12, dist = 6, target = [TL/2, TW/2, 0.9];
+
+function resize() {
+  W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  FOC = 0.85 * Math.min(W, H);
+  draw();
+}
+addEventListener('resize', resize);
+
+function camPos() {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return [target[0] + dist * cp * Math.cos(yaw),
+          target[1] + dist * cp * Math.sin(yaw),
+          target[2] + dist * sp];
+}
+function project(P, cam, basis) {
+  const rx = P[0]-cam[0], ry = P[1]-cam[1], rz = P[2]-cam[2];
+  const xc = rx*basis.r[0] + ry*basis.r[1] + rz*basis.r[2];
+  const yc = rx*basis.u[0] + ry*basis.u[1] + rz*basis.u[2];
+  const zc = rx*basis.f[0] + ry*basis.f[1] + rz*basis.f[2];
+  if (zc < 0.05) return null;
+  return [W/2 + FOC*xc/zc, H/2 - FOC*yc/zc, zc];
+}
+function makeBasis(cam) {
+  let f = [target[0]-cam[0], target[1]-cam[1], target[2]-cam[2]];
+  let n = Math.hypot(...f); f = f.map(v => v/n);
+  let up = [0,0,1];
+  if (Math.abs(f[2]) > 0.995) up = [0,1,0];
+  let r = [f[1]*up[2]-f[2]*up[1], f[2]*up[0]-f[0]*up[2], f[0]*up[1]-f[1]*up[0]];
+  n = Math.hypot(...r); r = r.map(v => v/n);
+  const u = [r[1]*f[2]-r[2]*f[1], r[2]*f[0]-r[0]*f[2], r[0]*f[1]-r[1]*f[0]];
+  return {f, r, u};
+}
+
+function fitView() {
+  const fr = DATA[keys[si]].frames[fi];
+  const pts = [[0,0,0],[TL,0,0],[TL,TW,0],[0,TW,0],[0,0,TH],[TL,0,TH],[TL,TW,TH],[0,TW,TH],
+               [TL/2,0,TH+0.15],[TL/2,TW,TH+0.15]];
+  for (const key of ['p','p2']) if (fr[key]) for (let i = 0; i <= 14; i++) pts.push(fr[key][i]);
+  const lo = [1e9,1e9,1e9], hi = [-1e9,-1e9,-1e9];
+  for (const p of pts) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k]); }
+  target = [(lo[0]+hi[0])/2, (lo[1]+hi[1])/2, (lo[2]+hi[2])/2];
+  let rad = 0;
+  for (const p of pts) rad = Math.max(rad, Math.hypot(p[0]-target[0], p[1]-target[1], p[2]-target[2]));
+  const halfFov = Math.atan(Math.min(W, H) / 2 / FOC);
+  dist = rad / Math.tan(halfFov) * 1.08;
+}
+
+const scene = [];
+function seg(a, b, color, w) { scene.push({ a, b, color, w }); }
+function buildScene(P, P2, camWorld) {
+  scene.length = 0;
+  // 地面网格
+  for (let x = -1.5; x <= TL + 1.5 + 1e-6; x += 0.5) seg([x,-1.2,0], [x,TW+1.2,0], '#20262f', 1);
+  for (let y = -1.2; y <= TW + 1.2 + 1e-6; y += 0.5) seg([-1.5,y,0], [TL+1.5,y,0], '#20262f', 1);
+  // 球台
+  const top = [[0,0,TH],[TL,0,TH],[TL,TW,TH],[0,TW,TH]];
+  for (let i = 0; i < 4; i++) seg(top[i], top[(i+1)%4], '#4a90d9', 3);
+  for (const [x, y] of [[0.12,0.12],[TL-0.12,0.12],[TL-0.12,TW-0.12],[0.12,TW-0.12]])
+    seg([x,y,TH], [x,y,0], '#2f5c86', 2.5);
+  seg([TL/2,0,TH], [TL/2,TW,TH], '#33506e', 1.5);
+  seg([TL/2,0,TH], [TL/2,0,TH+0.1525], '#6c7a8c', 2);
+  seg([TL/2,TW,TH], [TL/2,TW,TH+0.1525], '#6c7a8c', 2);
+  seg([TL/2,0,TH+0.1525], [TL/2,TW,TH+0.1525], '#6c7a8c', 2);
+  // 相机位置
+  const C = camWorld;
+  seg([C[0]-0.1,C[1],C[2]], [C[0]+0.1,C[1],C[2]], '#8b95a5', 2);
+  seg([C[0],C[1]-0.1,C[2]], [C[0],C[1]+0.1,C[2]], '#8b95a5', 2);
+  seg([C[0],C[1],C[2]-0.1], [C[0],C[1],C[2]+0.1], '#8b95a5', 2);
+  seg(C, [C[0],C[1],0], '#4a5060', 1);
+  // 身高尺：从脚底到 2 m，半米一格
+  const fb = [(P[11][0]+P[14][0])/2, (P[11][1]+P[14][1])/2];
+  seg([fb[0],fb[1],0], [fb[0],fb[1],2.0], '#2b3340', 1.5);
+  for (let z = 0; z <= 2.001; z += 0.5) seg([fb[0]-0.1,fb[1],z], [fb[0]+0.1,fb[1],z], '#3a4554', 1.5);
+  // 骨架
+  const sk = (PP, c1, c2) => {
+    for (const [a, b] of BONES) {
+      if (!PP[a] || !PP[b]) continue;
+      if (PP[a].some(v => Math.abs(v) > 50) || PP[b].some(v => Math.abs(v) > 50)) continue;
+      scene.push({ a: PP[a], b: PP[b], color: a < 8 ? c1 : c2,
+                   w: a < 8 ? 4 : 3.2, dash: a >= 8 });
+    }
+  };
+  sk(P, '#ff6b6b', '#e05252');
+  if (P2) sk(P2, '#ffa94d', '#e08a3c');
+}
+
+function draw() {
+  ctx.fillStyle = '#0f1115'; ctx.fillRect(0, 0, W, H);
+  const fr = DATA[keys[si]].frames[fi];
+  const P = fr.p, P2 = fr.p2 || null, C = DATA[keys[si]].cam;
+  const cam = camPos(), basis = makeBasis(cam);
+  buildScene(P, P2, C);
+
+  const list = [];
+  for (const s of scene) {
+    const pa = project(s.a, cam, basis), pb = project(s.b, cam, basis);
+    if (!pa || !pb) continue;
+    list.push({ pa, pb, c: s.color, w: s.w, d: (pa[2] + pb[2]) / 2, dash: !!s.dash });
+  }
+  list.sort((x, y) => y.d - x.d);
+  for (const s of list) {
+    ctx.strokeStyle = s.c;
+    ctx.lineWidth = Math.max(1, s.w * Math.min(1.7, 5.5 / s.d));
+    ctx.setLineDash(s.dash ? [5, 4] : []);
+    ctx.globalAlpha = s.dash ? 0.55 : 1;
+    ctx.beginPath(); ctx.moveTo(s.pa[0], s.pa[1]); ctx.lineTo(s.pb[0], s.pb[1]); ctx.stroke();
+    ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  const dots = (PP, warm) => {
+    for (let i = 0; i <= 14; i++) {
+      if (!PP[i] || PP[i].some(v => Math.abs(v) > 50)) continue;
+      const s = project(PP[i], cam, basis); if (!s) continue;
+      const r = Math.max(1.6, 4 * Math.min(1.6, 5.5 / s[2]));
+      ctx.fillStyle = (i === 4 || i === 7) ? (warm ? '#ffd166' : '#ffc98a') : (warm ? '#ffb3b3' : '#ffd6b0');
+      ctx.beginPath(); ctx.arc(s[0], s[1], r, 0, 7); ctx.fill();
+    }
+  };
+  dots(P, true); if (P2) dots(P2, false);
+
+  document.getElementById('e3').textContent = fr.e3 + '°';
+  document.getElementById('e2').textContent = fr.e2 === null ? '—' : fr.e2 + '°';
+  const ti = document.getElementById('thumbImg');
+  ti.src = fr.img ? 'frames/' + fr.img : '';
+  ti.style.display = fr.img ? 'block' : 'none';
+  const _k = DATA[keys[si]].k;
+  document.getElementById('thumbCap').textContent =
+    keys[si] + ' · 视频#' + DATA[keys[si]].video + ' · 帧 ' + fr.f +
+    (_k !== undefined ? ' · 尺度 k=' + _k.toFixed(3) : '') + '（点开放大）';
+  document.getElementById('bigImg').src = ti.src;
+}
+
+// 交互
+let drag = null;
+cv.addEventListener('mousedown', e => { drag = { x: e.clientX, y: e.clientY, b: e.button, sh: e.shiftKey }; e.preventDefault(); });
+addEventListener('mouseup', () => drag = null);
+addEventListener('mousemove', e => {
+  if (!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  drag.x = e.clientX; drag.y = e.clientY;
+  if (drag.b === 2 || drag.sh) {
+    const k = dist / FOC;
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    target[0] -= (dx * cy - dy * sy) * k;
+    target[1] -= (dx * sy + dy * cy) * k;
+  } else {
+    yaw -= dx * 0.007;
+    pitch = Math.max(-1.45, Math.min(1.45, pitch + dy * 0.007));
+  }
+  draw();
+});
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('wheel', e => {
+  dist = Math.max(1.2, Math.min(30, dist * (1 + Math.sign(e.deltaY) * 0.09)));
+  e.preventDefault(); draw();
+}, { passive: false });
+
+document.getElementById('thumb').onclick = () => { document.getElementById('big').style.display = 'flex'; };
+document.getElementById('big').onclick = () => { document.getElementById('big').style.display = 'none'; };
+
+const selS = document.getElementById('ses'), selF = document.getElementById('frm');
+keys.forEach((k, i) => { const o = document.createElement('option'); o.value = i; o.textContent = k; selS.appendChild(o); });
+function fillFrames() {
+  selF.innerHTML = '';
+  DATA[keys[si]].frames.forEach((f, i) => {
+    const o = document.createElement('option');
+    o.value = i;
+    o.textContent = '帧 ' + f.f + '（2D ' + (f.e2 === null ? '—' : f.e2 + '°') + ' / 3D ' + f.e3 + '°）';
+    selF.appendChild(o);
+  });
+  selF.value = 0; fi = 0;
+}
+selS.onchange = () => { si = +selS.value; fillFrames(); fitView(); draw(); };
+selF.onchange = () => { fi = +selF.value; fitView(); draw(); };
+document.getElementById('btnTop').onclick = () => { pitch = 1.44; draw(); };
+document.getElementById('btnSide').onclick = () => { pitch = 0.12; draw(); };
+document.getElementById('btnFit').onclick = () => { yaw = -1.55; pitch = 1.12; fitView(); draw(); };
+addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') { fi = Math.min(DATA[keys[si]].frames.length - 1, fi + 1); selF.value = fi; fitView(); draw(); }
+  if (e.key === 'ArrowLeft') { fi = Math.max(0, fi - 1); selF.value = fi; fitView(); draw(); }
+  if (e.key === 'Escape') document.getElementById('big').style.display = 'none';
+});
+
+fillFrames(); resize(); fitView(); draw();
+</script>

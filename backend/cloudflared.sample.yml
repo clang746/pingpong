@@ -1,0 +1,22 @@
+# Cloudflare 命名隧道配置 —— 填空模板
+#
+# 用法:把下面三个「要填」的地方换成你自己的,然后**另存为**
+#       E:\pingpong_data\platform\cloudflared.yml
+#       (文件名必须是 cloudflared.yml;要放别处就设环境变量 PINGPONG_CF_CONFIG)
+#
+# 这个文件一出现,backend/tunnel.py 就会自动从"快速隧道"切到"命名隧道" ——
+# 地址永久固定,不再需要 gate.py 那个跳转门。切完重启一次 tunnel 即可。
+
+# ① 隧道 UUID:`cloudflared tunnel create pingpong` 打印出来的那一串
+tunnel: 00000000-0000-0000-0000-000000000000
+
+# ② 凭据文件:`cloudflared tunnel create` 同时会在 %USERPROFILE%\.cloudflared\
+#    下生成 <UUID>.json,把它复制到 E:\pingpong_data\platform\ 并在这里写全路径
+credentials-file: E:\pingpong_data\platform\cloudflared-00000000-0000-0000-0000-000000000000.json
+
+# ③ 域名 → 本机平台端口。hostname 换成你自己的(建议用子域名,别用裸域名)
+ingress:
+  - hostname: pingpong.example.com
+    service: http://localhost:8620
+  # 平台端口要和 PINGPONG_PORT 一致,默认 8620
+  - service: http_status:404            # 兜底规则,Cloudflare 要求必须有
